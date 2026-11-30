@@ -44,12 +44,16 @@ class MemberController extends Controller
             'status' => ['nullable',Rule::in(['all','active','inactive'])],
             'password' => ['nullable',Rule::in(['all','not_set','set','unknown'])],
             'per_page' => ['nullable',Rule::in(['20','50','100'])],
+            'sort' => ['nullable',Rule::in(['name','email','role','status','account','password'])],
+            'direction' => ['nullable',Rule::in(['asc','desc'])],
         ]);
         $search = trim($filters['q'] ?? '');
         $roleFilter = $filters['role'] ?? '';
         $status = $filters['status'] ?? 'all';
         $passwordFilter = $filters['password'] ?? 'all';
         $perPage = (int) ($filters['per_page'] ?? 20);
+        $sort = $filters['sort'] ?? 'name';
+        $direction = $filters['direction'] ?? 'asc';
         $roles = $school->roles()->orderBy('name')->get();
         if ($roleFilter && ! $roles->contains('slug', $roleFilter)) {
             abort(422, 'Ongeldige schoolrol.');
@@ -71,15 +75,20 @@ class MemberController extends Controller
             ->when($passwordFilter === 'not_set', fn ($query) => $query->where('users.must_change_password', true))
             ->when($passwordFilter === 'set', fn ($query) => $query->whereNotNull('users.password_set_at')->where('users.must_change_password', false))
             ->when($passwordFilter === 'unknown', fn ($query) => $query->whereNull('users.password_set_at')->where('users.must_change_password', false))
-            ->orderBy('users.last_name')->orderBy('users.first_name')->orderBy('users.id')
-            ->paginate($perPage)->withQueryString();
+            ->when($sort === 'name', fn ($query) => $query->orderBy('users.last_name', $direction)->orderBy('users.first_name', $direction))
+            ->when($sort === 'email', fn ($query) => $query->orderBy('users.email', $direction))
+            ->when($sort === 'role', fn ($query) => $query->orderBy('school_user.role', $direction))
+            ->when($sort === 'status', fn ($query) => $query->orderBy('school_user.is_active', $direction))
+            ->when($sort === 'account', fn ($query) => $query->orderBy('users.is_active', $direction))
+            ->when($sort === 'password', fn ($query) => $query->orderBy('users.must_change_password', $direction)->orderBy('users.password_set_at', $direction))
+            ->orderBy('users.id')->paginate($perPage)->withQueryString();
         $canManage = SchoolAccess::allows($request->user(), $school, 'users.manage');
         $counts = [
             'total' => $school->users()->count(),
             'active' => $school->users()->where('school_user.is_active', true)->count(),
         ];
         return view('school.members.index', compact(
-            'school','members','roles','canManage','search','roleFilter','status','passwordFilter','perPage','counts'
+            'school','members','roles','canManage','search','roleFilter','status','passwordFilter','perPage','counts','sort','direction'
         ));
     }
 
