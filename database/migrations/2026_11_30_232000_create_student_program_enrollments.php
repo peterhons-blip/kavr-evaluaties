@@ -9,8 +9,8 @@ return new class extends Migration {
         Schema::create('student_program_enrollments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('student_school_year_id')->constrained('student_school_years')->cascadeOnDelete();
-            $table->foreignId('education_grade_year_id')->constrained('education_grade_years')->restrictOnDelete();
+            $table->foreignId('student_school_year_id')->constrained('student_school_years', indexName: 'spe_student_year_fk')->cascadeOnDelete();
+            $table->foreignId('education_grade_year_id')->constrained('education_grade_years', indexName: 'spe_grade_year_fk')->restrictOnDelete();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
             // Een leerling kan in één schooljaar zowel in 4.1 als in S.1 zitten.
