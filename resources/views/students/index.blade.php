@@ -44,12 +44,23 @@
     </form>
     @endif
     <div class="st-scroll"><table class="st-table">
-        <thead><tr>@if($canManage)<th><input type="checkbox" id="st-select-all" aria-label="Alle leerlingen op deze pagina selecteren"></th>@endif<th>Stamnummer</th><th>Familienaam</th><th>Voornaam</th><th>Status</th><th>Schooljaren</th><th>Vestigingsplaatsen (per vak)</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
+        <thead><tr>@if($canManage)<th><input type="checkbox" id="st-select-all" aria-label="Alle leerlingen op deze pagina selecteren"></th>@endif<th>Stamnummer</th><th>Familienaam</th><th>Voornaam</th><th>Status</th><th>Domeinen</th><th>Schooljaren</th><th>Vestigingsplaatsen (per vak)</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
         <tbody>@forelse($students as $student)<tr>
             @if($canManage)<td><input type="checkbox" class="st-select" name="student_ids[]" value="{{ $student->id }}" form="st-bulk" aria-label="Selecteer {{ $student->full_name }}"></td>@endif
             <td><strong>{{ $student->dko3_stamnummer }}</strong></td>
             <td>{{ $student->last_name }}</td><td>{{ $student->first_name }}</td>
             <td><span class="st-pill {{ $student->is_active ? 'st-on' : 'st-off' }}">{{ $student->trashed() ? 'Verwijderd' : ($student->is_active ? 'Actief' : 'Inactief') }}</span></td>
+            <td>
+                @php
+                    $domainNames = $student->schoolYears
+                        ->filter(fn ($year) => ! $schoolYearFilter || $year->school_year === $schoolYearFilter)
+                        ->flatMap(fn ($year) => $year->domainEnrollments)
+                        ->filter(fn ($enrollment) => $enrollment->is_active)
+                        ->map(fn ($enrollment) => $enrollment->domain?->name)
+                        ->filter()->unique()->sort()->values();
+                @endphp
+                @forelse($domainNames as $domainName)<span class="st-year">{{ $domainName }}</span>@empty<span class="st-muted">Nog geen domein</span>@endforelse
+            </td>
             <td>@forelse($student->schoolYears as $year)<span class="st-year">{{ $year->school_year }} ({{ $year->status === 'enrolled' ? 'ingeschreven' : 'afgesloten' }})</span>@empty<span class="st-muted">Nog niet gekoppeld</span>@endforelse</td>
             <td>
                 @php
@@ -63,7 +74,7 @@
                 @forelse($locationNames as $locationName)<span class="st-year">{{ $locationName }}</span>@empty<span class="st-muted">Nog geen vaklocatie</span>@endforelse
             </td>
             @if($canManage)<td>@if($student->trashed())<span class="st-muted">Selecteer om te herstellen</span>@else<a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.edit' : 'school.students.edit', ($platform ? ['school_id' => $school->id] : []) + ['student' => $student->id]) }}">Bewerken</a>@endif</td>@endif
-        </tr>@empty<tr><td colspan="{{ $canManage ? 8 : 6 }}" class="st-empty">Geen leerlingen gevonden. Importeer een DKO3-export of pas je filters aan.</td></tr>@endforelse</tbody>
+        </tr>@empty<tr><td colspan="{{ $canManage ? 9 : 7 }}" class="st-empty">Geen leerlingen gevonden. Importeer een DKO3-export of pas je filters aan.</td></tr>@endforelse</tbody>
     </table></div>
     <div class="st-pages">{{ $students->links('vendor.pagination.artelynx') }}</div>
 </div>
