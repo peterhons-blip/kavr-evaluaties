@@ -187,4 +187,28 @@ class UserDirectoryFilteringTest extends TestCase
         $this->post(route('schools.select.store'), ['school_id' => $other->id])
             ->assertNotFound();
     }
+    public function test_platform_personnel_sorting_works_with_live_result_fragment(): void
+    {
+        $school=$this->school('P-SORT');
+        $admin=User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);
+        $a=User::factory()->create(['first_name'=>'Anna','last_name'=>'Aerts','email'=>'platform-aerts@example.test']);
+        $z=User::factory()->create(['first_name'=>'Zoe','last_name'=>'Zwaan','email'=>'platform-zwaan@example.test']);
+        $a->schools()->attach($school->id,['role'=>'teacher','is_active'=>true]);
+        $z->schools()->attach($school->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($admin);
+        $response=$this->get(route('platform.users.index',[
+            'school_id'=>$school->id,'sort'=>'name','direction'=>'desc',
+        ]))->assertOk()->assertSee('data-sort="name"',false)->assertSee('Filters wissen');
+        $this->assertLessThan(
+            strpos($response->getContent(),'platform-aerts@example.test'),
+            strpos($response->getContent(),'platform-zwaan@example.test')
+        );
+        $this->withHeaders(['X-Requested-With'=>'XMLHttpRequest'])
+            ->get(route('platform.users.index',[
+                'school_id'=>$school->id,'q'=>'Zwaan','sort'=>'name','direction'=>'asc',
+            ]))->assertOk()->assertSee('platform-zwaan@example.test')
+                ->assertDontSee('platform-aerts@example.test')
+                ->assertSee('data-sort="name"',false);
+    }
+
 }
