@@ -361,8 +361,8 @@ class Dko3SchoolEducationAdminTest extends TestCase
             ->assertSee('data-sort="name"',false)
             ->assertSee('Filters wissen');
         $this->assertLessThan(
-            strpos($response->getContent(),'zwaan@example.test'),
-            strpos($response->getContent(),'aerts@example.test')
+            strpos($response->getContent(),'aerts@example.test'),
+            strpos($response->getContent(),'zwaan@example.test')
         );
         $this->get(route('school.members.index',['q'=>'aerts@example.test']))
             ->assertOk()->assertSee('aerts@example.test')->assertDontSee('zwaan@example.test');
