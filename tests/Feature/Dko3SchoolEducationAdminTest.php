@@ -131,6 +131,47 @@ class Dko3SchoolEducationAdminTest extends TestCase
         ]);
     }
 
+    public function test_student_can_follow_fourth_degree_and_specialization_in_same_year(): void
+    {
+        $school=$this->academy('CONCURRENT');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu']);
+        $regular=\App\Models\EducationProgram::create([
+            'school_id'=>$school->id,'education_domain_id'=>$domain->id,
+            'name'=>'Vertolkend muzikant','kind'=>'regular','audience'=>'youth',
+        ]);
+        $special=\App\Models\EducationProgram::create([
+            'school_id'=>$school->id,'education_domain_id'=>$domain->id,
+            'name'=>'Specialisatie Muziek','kind'=>'specialization','audience'=>'youth',
+        ]);
+        $fourth=\App\Models\EducationGradeYear::create([
+            'school_id'=>$school->id,'education_program_id'=>$regular->id,
+            'code'=>'4.1','grade'=>'4','study_year'=>1,
+        ]);
+        $spec=\App\Models\EducationGradeYear::create([
+            'school_id'=>$school->id,'education_program_id'=>$special->id,
+            'code'=>'S.1','grade'=>'S','study_year'=>1,
+        ]);
+        $student=Student::create([
+            'school_id'=>$school->id,'dko3_stamnummer'=>'90042',
+            'first_name'=>'Lina','last_name'=>'Voorbeeld','is_active'=>true,
+        ]);
+        $year=\App\Models\StudentSchoolYear::create([
+            'school_id'=>$school->id,'student_id'=>$student->id,
+            'school_year'=>'2026-2027','status'=>'enrolled',
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        foreach([$fourth,$spec] as $grade) {
+            $this->post(route('school.students.programs.store',$student),[
+                'student_school_year_id'=>$year->id,
+                'education_grade_year_id'=>$grade->id,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $this->assertDatabaseCount('student_program_enrollments',2);
+        $this->get(route('school.students.edit',$student))
+            ->assertOk()->assertSee('4.1')->assertSee('S.1');
+    }
+
     public function test_all_enrollments_export_creates_student_and_domain_in_single_import(): void
     {
         Storage::fake('local');
