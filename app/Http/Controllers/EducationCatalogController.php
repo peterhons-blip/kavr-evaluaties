@@ -48,13 +48,44 @@ class EducationCatalogController extends Controller
     public function index(Request $request): View
     {
         [$school, $platform] = $this->context($request);
+        $filters = $request->validate([
+            'q' => ['nullable','string','max:120'],
+            'domain_id' => ['nullable','integer'],
+            'status' => ['nullable', Rule::in(['all','active','inactive'])],
+            'sort' => ['nullable', Rule::in(['domain','name','status'])],
+            'direction' => ['nullable', Rule::in(['asc','desc'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $selectedDomain = $filters['domain_id'] ?? null;
+        $statusFilter = $filters['status'] ?? 'all';
+        $sort = $filters['sort'] ?? 'domain';
+        $direction = $filters['direction'] ?? 'asc';
+        if ($selectedDomain !== null) {
+            EducationDomain::where('school_id', $school->id)->findOrFail($selectedDomain);
+        }
         $domains = EducationDomain::where('school_id', $school->id)
             ->withCount('subjects')->orderBy('name')->get();
-        $subjects = EducationSubject::where('school_id', $school->id)
+        $subjectsQuery = EducationSubject::where('school_id', $school->id)
             ->with('domain')
-            ->orderBy(EducationDomain::select('name')
-                ->whereColumn('education_domains.id', 'education_subjects.education_domain_id'))
-            ->orderBy('name')->paginate(40)->withQueryString();
+            ->when($selectedDomain !== null, fn ($q) => $q->where('education_domain_id', $selectedDomain))
+            ->when($statusFilter !== 'all', fn ($q) => $q->where('is_active', $statusFilter === 'active'))
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%'.addcslashes($search, '%_\\\\').'%';
+                $q->where(fn ($nested) => $nested->where('name', 'like', $term)
+                    ->orWhere('code', 'like', $term)
+                    ->orWhere('discipline', 'like', $term)
+                    ->orWhereHas('domain', fn ($domain) => $domain->where('name', 'like', $term)));
+            });
+        if ($sort === 'domain') {
+            $subjectsQuery->orderBy(EducationDomain::select('name')
+                ->whereColumn('education_domains.id', 'education_subjects.education_domain_id'), $direction)
+                ->orderBy('name');
+        } elseif ($sort === 'status') {
+            $subjectsQuery->orderBy('is_active', $direction)->orderBy('name');
+        } else {
+            $subjectsQuery->orderBy('name', $direction);
+        }
+        $subjects = $subjectsQuery->orderBy('id')->paginate(40)->withQueryString();
         $canManage = $platform
             || SchoolAccess::allows($request->user(), $school, 'groups.manage')
             || SchoolAccess::allows($request->user(), $school, 'school.settings');
@@ -64,6 +95,7 @@ class EducationCatalogController extends Controller
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => $domains, 'subjects' => $subjects, 'canManage' => $canManage,
+            'catalogFilters' => compact('search','selectedDomain','statusFilter','sort','direction'),
         ]);
     }
 
