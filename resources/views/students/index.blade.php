@@ -2,7 +2,7 @@
 @section('title','Leerlingen')
 @section('page-title','Leerlingen')
 @section('content')
-<div class="page-header"><h1>Leerlingen</h1><p>DKO3-leerlingendossiers van {{ $school->name }}. Stamnummer is uniek binnen deze academie.</p></div>
+<div class="page-header"><h1>Leerlingen</h1><p>Leerlingen van {{ $school->name }}. Het DKO3-stamnummer is uniek binnen deze academie.</p></div>
 @if(session('success'))<div class="st-notice">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="st-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <div class="card">
@@ -17,26 +17,30 @@
         <label>Zoeken<input type="search" name="q" value="{{ $search }}" placeholder="Naam, voornaam of stamnummer"></label>
         <label>Schooljaar<select name="school_year"><option value="">Alle schooljaren</option>@foreach($schoolYears as $year)<option value="{{ $year }}" @selected($schoolYearFilter===$year)>{{ $year }}</option>@endforeach</select></label>
         <label>Vestigingsplaats<select name="location_id"><option value="">Alle vestigingen</option>@foreach($locations as $location)<option value="{{ $location->id }}" @selected((string)$locationId===(string)$location->id)>{{ $location->name }}</option>@endforeach</select></label>
-        <label>Dossierstatus<select name="status"><option value="all" @selected($status==='all')>Alle leerlingdossiers</option><option value="active" @selected($status==='active')>Dossier actief</option><option value="inactive" @selected($status==='inactive')>Dossier inactief</option><option value="deleted" @selected($status==='deleted')>Verwijderd (herstelbaar)</option></select></label>
+        <label>Status leerling<select name="status"><option value="all" @selected($status==='all')>Alle leerlingen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option><option value="deleted" @selected($status==='deleted')>Verwijderd (herstelbaar)</option></select></label>
         <button class="btn" type="submit">Zoeken</button>
     </form>
     @if($canManage)
     <form method="POST" id="st-bulk" class="st-bulk" action="{{ route($platform ? 'platform.students.bulk' : 'school.students.bulk', $platform ? ['school_id'=>$school->id] : []) }}">
         @csrf
-        <strong>Bulkacties</strong>
-        <label>Actie<select name="action" id="st-bulk-action" required>
-            <option value="">Kies actie</option>
-            @if($status === 'deleted')
-                <option value="restore">Leerlingen herstellen</option>
-            @else
-                <option value="activate">Dossiers activeren</option>
-                <option value="deactivate">Dossiers deactiveren</option>
-                <option value="delete">Verwijderen (herstelbaar)</option>
-            @endif
-        </select></label>
-        <label class="st-confirm" id="st-confirm-box" hidden><input type="checkbox" name="confirm_delete" value="1" id="st-confirm-delete"> Ik bevestig het verwijderen van de geselecteerde leerlingen uit de gewone lijst.</label>
-        <button type="submit" class="btn">Uitvoeren op selectie</button>
-        <small>Maximaal 100 aangevinkte leerlingen van deze pagina. Verwijderen is herstelbaar en bewaart de inschrijvingshistoriek.</small>
+        <div class="st-bulk-main">
+            <span class="st-bulk-count" id="st-selected-count" aria-live="polite">0 leerlingen geselecteerd</span>
+            <label class="st-bulk-action">
+                <select name="action" id="st-bulk-action" required aria-label="Actie voor geselecteerde leerlingen">
+                    <option value="">Kies een actie…</option>
+                    @if($status === 'deleted')
+                        <option value="restore">Leerlingen herstellen</option>
+                    @else
+                        <option value="activate">Leerlingen activeren</option>
+                        <option value="deactivate">Leerlingen deactiveren</option>
+                        <option value="delete">Leerlingen verwijderen (herstelbaar)</option>
+                    @endif
+                </select>
+            </label>
+            <button type="submit" class="btn">Toepassen</button>
+        </div>
+        <label class="st-confirm" id="st-confirm-box" hidden><input type="checkbox" name="confirm_delete" value="1" id="st-confirm-delete"> Ik bevestig dat ik de geselecteerde leerlingen wil verwijderen. Ze blijven herstelbaar.</label>
+        <p class="st-bulk-help">Vink leerlingen aan in de tabel. Je selecteert alleen leerlingen op deze pagina (maximaal 25).</p>
     </form>
     @endif
     <div class="st-scroll"><table class="st-table">
@@ -45,7 +49,7 @@
             @if($canManage)<td><input type="checkbox" class="st-select" name="student_ids[]" value="{{ $student->id }}" form="st-bulk" aria-label="Selecteer {{ $student->full_name }}"></td>@endif
             <td><strong>{{ $student->dko3_stamnummer }}</strong></td>
             <td>{{ $student->last_name }}</td><td>{{ $student->first_name }}</td>
-            <td><span class="st-pill {{ $student->is_active ? 'st-on' : 'st-off' }}">{{ $student->trashed() ? 'Verwijderd' : ($student->is_active ? 'Dossier actief' : 'Dossier inactief') }}</span></td>
+            <td><span class="st-pill {{ $student->is_active ? 'st-on' : 'st-off' }}">{{ $student->trashed() ? 'Verwijderd' : ($student->is_active ? 'Actief' : 'Inactief') }}</span></td>
             <td>@forelse($student->schoolYears as $year)<span class="st-year">{{ $year->school_year }} ({{ $year->status === 'enrolled' ? 'ingeschreven' : 'afgesloten' }})</span>@empty<span class="st-muted">Nog niet gekoppeld</span>@endforelse</td>
             <td>
                 @php
@@ -66,7 +70,18 @@
 @endsection
 @push('styles')
 <style>
- .st-bulk{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px;background:#eff8f8;border:1px solid #d5e7e9;border-radius:10px;margin-bottom:16px}.st-bulk label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700}.st-bulk select{height:40px;border:1px solid #cddbe4;border-radius:8px;padding:0 10px}.st-bulk small{font-size:11px;color:#62788a}.st-bulk .st-confirm{flex-direction:row;align-items:center;max-width:330px}.st-select,#st-select-all{width:16px;height:16px}.st-notice,.st-error{border-radius:9px;padding:13px 17px;margin-bottom:17px;background:#eaf7ef;color:#236e4d}.st-error{background:#fff0f0;color:#a32d39}
+
+.st-bulk{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px 17px;background:#eff8f8;border:1px solid #d5e7e9;border-radius:10px;margin-bottom:16px}
+.st-bulk-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%}
+.st-bulk-count{font-size:12px;font-weight:700;color:#284d60;min-width:170px}
+.st-bulk-action{display:block!important;min-width:250px}
+.st-bulk-action select{height:40px;width:100%;border:1px solid #cddbe4;border-radius:8px;background:#fff;padding:0 12px;color:#142b45;font-size:12px}
+.st-bulk .st-confirm{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:12px;font-weight:600;line-height:1.45;margin:4px 0}
+.st-bulk .st-confirm[hidden]{display:none!important}
+.st-bulk-help{font-size:11px;color:#62788a;margin:0}
+.st-select,#st-select-all{width:16px;height:16px}
+@media(max-width:600px){.st-bulk-main{align-items:stretch}.st-bulk-count{width:100%}.st-bulk-action{flex:1;min-width:180px}}
+.st-notice,.st-error{border-radius:9px;padding:13px 17px;margin-bottom:17px;background:#eaf7ef;color:#236e4d}.st-error{background:#fff0f0;color:#a32d39}
 .st-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:20px}.st-heading h2{margin:0;font-size:18px}.st-heading p{margin:5px 0;color:#718096;font-size:12px}.st-actions{display:flex;gap:9px;flex-wrap:wrap}
 .st-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;padding:17px;border:1px solid #e3ecf0;border-radius:10px;margin-bottom:20px}
 .st-filters label{display:flex;flex:1;min-width:170px;flex-direction:column;gap:6px;color:#475d73;font-size:11px;font-weight:700}
@@ -77,5 +92,16 @@
 @endpush
 
 @push('scripts')<script>
-(()=>{let all=document.getElementById('st-select-all'),checks=()=>[...document.querySelectorAll('.st-select')],action=document.getElementById('st-bulk-action'),box=document.getElementById('st-confirm-box'),confirmBox=document.getElementById('st-confirm-delete'),form=document.getElementById('st-bulk');if(!form)return;if(all)all.addEventListener('change',()=>checks().forEach(x=>x.checked=all.checked));if(action)action.addEventListener('change',()=>{let removing=action.value==='delete';box.hidden=!removing;confirmBox.required=removing;if(!removing)confirmBox.checked=false;});form.addEventListener('submit',e=>{let count=checks().filter(x=>x.checked).length;if(!count){e.preventDefault();alert('Selecteer minstens één leerling.');return}if(!window.confirm(action.value==='delete'?'Wil je '+count+' leerlingdossier(s) verwijderen? Ze blijven herstelbaar.':'Actie uitvoeren voor '+count+' leerlingdossier(s)?'))e.preventDefault();});})();
+(()=>{
+const all=document.getElementById('st-select-all'), checks=()=>[...document.querySelectorAll('.st-select')];
+const action=document.getElementById('st-bulk-action'),box=document.getElementById('st-confirm-box');
+const confirmation=document.getElementById('st-confirm-delete'),form=document.getElementById('st-bulk');
+const counter=document.getElementById('st-selected-count');
+if(!form)return;
+const refresh=()=>{const items=checks(),n=items.filter(x=>x.checked).length;counter.textContent=n+' '+(n===1?'leerling geselecteerd':'leerlingen geselecteerd');if(all){all.checked=items.length>0&&n===items.length;all.indeterminate=n>0&&n<items.length;}};
+if(all)all.addEventListener('change',()=>{checks().forEach(x=>x.checked=all.checked);refresh();});
+checks().forEach(x=>x.addEventListener('change',refresh));refresh();
+if(action)action.addEventListener('change',()=>{const removing=action.value==='delete';box.hidden=!removing;confirmation.required=removing;if(!removing)confirmation.checked=false;});
+form.addEventListener('submit',e=>{const n=checks().filter(x=>x.checked).length;if(!n){e.preventDefault();alert('Selecteer minstens één leerling.');return;}if(!window.confirm(action.value==='delete'?'Wil je '+n+' '+(n===1?'leerling':'leerlingen')+' verwijderen? Dit kan later hersteld worden.':'Actie uitvoeren voor '+n+' '+(n===1?'leerling':'leerlingen')+'?'))e.preventDefault();});
+})();
 </script>@endpush
