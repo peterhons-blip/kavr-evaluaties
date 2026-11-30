@@ -14,14 +14,15 @@
         <div><h2>Personeelsledenoverzicht</h2><p>Zoek, filter, controleer wachtwoordinstellingen en beheer schoolgebonden rollen.</p></div>
         @if($canManage)<a class="btn btn-secondary" href="#school-add-member">+ Personeelslid koppelen</a>@endif
     </div>
-    <form method="GET" action="{{ route('school.members.index') }}" class="sm-filter">
+    <form method="GET" action="{{ route('school.members.index') }}" class="sm-filter" id="sm-filter-form">
         <label class="sm-wide">Zoeken<input name="q" type="search" value="{{ $search }}" placeholder="Naam of e-mailadres"></label>
         <label>Schoolrol<select name="role"><option value="">Alle rollen</option>@foreach($roles as $role)<option value="{{ $role->slug }}" @selected($roleFilter===$role->slug)>{{ $role->name }}</option>@endforeach</select></label>
         <label>Schoolstatus<select name="status"><option value="all" @selected($status==='all')>Alle statussen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option></select></label>
         <label>Wachtwoord<select name="password"><option value="all" @selected($passwordFilter==='all')>Alle wachtwoordstatussen</option><option value="not_set" @selected($passwordFilter==='not_set')>Nog in te stellen</option><option value="set" @selected($passwordFilter==='set')>Ingesteld</option><option value="unknown" @selected($passwordFilter==='unknown')>Onbekend</option></select></label>
         <label>Aantal per pagina<select name="per_page"><option value="20" @selected($perPage===20)>20</option><option value="50" @selected($perPage===50)>50</option><option value="100" @selected($perPage===100)>100</option></select></label>
-        <button type="submit" class="btn">Filteren</button>
-        <a href="{{ route('school.members.index') }}" class="btn btn-secondary">Wissen</a>
+        <input type="hidden" name="sort" value="{{ $sort }}">
+        <input type="hidden" name="direction" value="{{ $direction }}">
+        <a href="{{ route('school.members.index') }}" class="btn btn-secondary sm-clear-filters">Filters wissen</a>
     </form>
     @if($canManage)
     <form id="sm-bulk" class="sm-bulk" method="POST" action="{{ route('school.members.bulk') }}" onsubmit="return confirm('Bulkactie uitvoeren voor de geselecteerde personeelsleden van deze academie?');">
@@ -41,15 +42,16 @@
         <small>Alleen aangevinkte personeelsleden op deze pagina; maximaal 100. Geen globale accountwijzigingen.</small>
     </form>
     @endif
+    <div id="sm-results">
     <div class="sm-scroll">
       <table class="sm-table">
         <thead><tr>
             @if($canManage)<th><input type="checkbox" id="sm-select-all" aria-label="Alle bewerkbare personeelsleden op deze pagina selecteren"></th>@endif
-            <th>Personeelslid</th>
-            <th>Schoolrol</th>
-            <th>Schoolstatus</th>
-            <th>Accountstatus</th>
-            <th>Wachtwoord</th>
+            <th><button type="button" class="sm-sort" data-sort="name" aria-label="Sorteer op Personeelslid">Personeelslid <span class="sm-arrow" aria-hidden="true">{{ $sort==='name' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+            <th><button type="button" class="sm-sort" data-sort="role" aria-label="Sorteer op Schoolrol">Schoolrol <span class="sm-arrow" aria-hidden="true">{{ $sort==='role' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+            <th><button type="button" class="sm-sort" data-sort="status" aria-label="Sorteer op Schoolstatus">Schoolstatus <span class="sm-arrow" aria-hidden="true">{{ $sort==='status' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+            <th><button type="button" class="sm-sort" data-sort="account" aria-label="Sorteer op Accountstatus">Accountstatus <span class="sm-arrow" aria-hidden="true">{{ $sort==='account' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+            <th><button type="button" class="sm-sort" data-sort="password" aria-label="Sorteer op Wachtwoord">Wachtwoord <span class="sm-arrow" aria-hidden="true">{{ $sort==='password' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>
             @if($canManage)<th>Acties</th>@endif
         </tr></thead>
         <tbody>
@@ -120,6 +122,7 @@
       </table>
     </div>
     <div class="sm-pages">{{ $members->links('vendor.pagination.artelynx') }}</div>
+    </div>
 </div>
 
 @if($canManage)
@@ -140,7 +143,7 @@
 <style>
 .sm-bulk{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f0f7f8;padding:14px;border:1px solid #d5e6e9;border-radius:10px;margin-bottom:16px}.sm-bulk label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#50677c}.sm-bulk select{height:40px;padding:0 10px;border:1px solid #cddfe6;border-radius:8px}.sm-bulk small{font-size:11px;color:#62788a}.sm-check,#sm-select-all{width:16px;height:16px}.sm-panel{margin-bottom:22px}.sm-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:15px;margin-bottom:20px}
 .sm-head h2{font-size:18px;margin:0 0 5px}.sm-head p,.sm-help{color:#718096;font-size:12px;line-height:1.7;margin:0}
-.sm-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;border-radius:10px;padding:16px;margin-bottom:20px;border:1px solid #e6edf0}
+.sm-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;border-radius:10px;padding:16px;margin-bottom:20px;border:1px solid #e6edf0}.sm-filter .sm-clear-filters{height:40px;white-space:nowrap}.sm-results-loading{opacity:.55;pointer-events:none}.sm-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-transform:uppercase;white-space:nowrap;padding:5px 2px;cursor:pointer}.sm-sort:hover,.sm-sort:focus-visible{color:#168b93}.sm-arrow{font-size:11px;color:#0b8d93;margin-left:4px}@media(max-width:730px){.sm-filter label{flex:1 1 100%;min-width:0}.sm-filter .sm-clear-filters{width:100%}}
 .sm-filter label,.sm-add label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:700;color:#50677c;flex:1;min-width:145px}
 .sm-filter .sm-wide{flex:2;min-width:210px}.sm-filter input,.sm-filter select,.sm-add input,.sm-add select,.sm-inline select{height:40px;border:1px solid #d1dfe6;border-radius:8px;padding:0 10px;background:#fff;color:#142b45;font:inherit;font-size:12px}
 .sm-scroll{overflow-x:auto}.sm-table{border-collapse:collapse;width:100%}.sm-table td,.sm-table th{text-align:left;padding:14px 10px;border-bottom:1px solid #e7edf2;font-size:12px;vertical-align:middle}
@@ -155,6 +158,90 @@
 @endpush
 @push('scripts')
 <script>
-(()=>{let all=document.getElementById('sm-select-all');if(all)all.addEventListener('change',()=>document.querySelectorAll('.sm-check:not(:disabled)').forEach(c=>c.checked=all.checked));let a=document.getElementById('sm-bulk-action'),box=document.getElementById('sm-bulk-role-label'),role=document.getElementById('sm-bulk-role');if(a&&box&&role){let f=()=>{box.hidden=a.value!=='set_role';role.required=a.value==='set_role'};a.addEventListener('change',f);f()}})();
+(()=>{
+const filter=document.getElementById('sm-filter-form'),results=document.getElementById('sm-results');
+const action=document.getElementById('sm-bulk-action'),box=document.getElementById('sm-bulk-role-label'),role=document.getElementById('sm-bulk-role');
+const all=()=>document.getElementById('sm-select-all');
+const checks=()=>[...document.querySelectorAll('#sm-results .sm-check:not(:disabled)')];
+if(action&&box&&role){
+  const showRole=()=>{box.hidden=action.value!=='set_role';role.required=action.value==='set_role';};
+  action.addEventListener('change',showRole);showRole();
+}
+if(!filter||!results)return;
+let timer=null,controller=null;
+const buildUrl=()=>{
+  const params=new URLSearchParams(new FormData(filter));
+  params.delete('page');
+  return filter.action+'?'+params.toString();
+};
+const load=async(url,push=true)=>{
+  controller?.abort();
+  const current=new AbortController();controller=current;
+  results.classList.add('sm-results-loading');
+  try{
+    const response=await fetch(url,{
+      headers:{'X-Requested-With':'XMLHttpRequest','Accept':'text/html'},
+      credentials:'same-origin',signal:current.signal
+    });
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const markup=await response.text();
+    const parsed=new DOMParser().parseFromString(markup,'text/html');
+    const next=parsed.getElementById('sm-results');
+    if(!next)throw Error('Personeelsgegevens ontbreken');
+    results.innerHTML=next.innerHTML;
+    if(all())all().checked=false;
+    // Selecties gelden uitsluitend voor de zichtbare pagina; wis ze bij filteren.
+    if(action)action.value='';
+    if(box&&role){box.hidden=true;role.required=false;role.value='';}
+    if(push)history.pushState({members:true},'',url);
+  }catch(error){
+    if(error.name!=='AbortError')window.location.assign(url);
+  }finally{
+    if(controller===current)results.classList.remove('sm-results-loading');
+  }
+};
+const schedule=()=>{clearTimeout(timer);timer=setTimeout(()=>load(buildUrl()),280);};
+filter.addEventListener('submit',event=>{
+  event.preventDefault();clearTimeout(timer);load(buildUrl());
+});
+filter.querySelector('input[name=q]')?.addEventListener('input',schedule);
+filter.querySelectorAll('select').forEach(select=>select.addEventListener('change',schedule));
+filter.querySelector('.sm-clear-filters')?.addEventListener('click',event=>{
+  event.preventDefault();clearTimeout(timer);filter.reset();
+  filter.querySelector('input[name=sort]').value='name';
+  filter.querySelector('input[name=direction]').value='asc';
+  load(buildUrl());
+});
+results.addEventListener('click',event=>{
+  const button=event.target.closest('.sm-sort');
+  if(button){
+    event.preventDefault();
+    const sort=filter.querySelector('input[name=sort]'),direction=filter.querySelector('input[name=direction]');
+    direction.value=sort.value===button.dataset.sort&&direction.value==='asc'?'desc':'asc';
+    sort.value=button.dataset.sort;
+    load(buildUrl());return;
+  }
+  const link=event.target.closest('.sm-pages a[href]');
+  if(link){event.preventDefault();load(link.href);}
+});
+results.addEventListener('change',event=>{
+  if(event.target.id==='sm-select-all'){
+    checks().forEach(item=>item.checked=event.target.checked);
+  } else if(event.target.classList.contains('sm-check')&&all()){
+    const current=checks(),n=current.filter(item=>item.checked).length;
+    all().checked=n>0&&n===current.length;
+    all().indeterminate=n>0&&n<current.length;
+  }
+});
+window.addEventListener('popstate',()=>{
+  const params=new URLSearchParams(location.search);
+  const defaults={q:'',role:'',status:'all',password:'all',per_page:'20',sort:'name',direction:'asc'};
+  for(const [name,value] of Object.entries(defaults)){
+    const field=filter.elements.namedItem(name);
+    if(field)field.value=params.get(name)??value;
+  }
+  load(location.href,false);
+});
+})();
 </script>
 @endpush
