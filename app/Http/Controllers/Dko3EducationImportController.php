@@ -94,7 +94,17 @@ class Dko3EducationImportController extends Controller
             if ($type === 'domains') {
                 $student = $byNumber->get($row['number']);
                 $domain = $domains->get(self::normalized($row['domain_code']));
-                if (! $student) $issues[] = 'Onbekend stamnummer';
+                if (! $student) {
+                    if (($row['first_name'] ?? '') === '' || ($row['last_name'] ?? '') === '') {
+                        $issues[] = 'Onbekend stamnummer: naam en voornaam ontbreken om leerling aan te maken';
+                    } else {
+                        $mapped['new_student'] = [
+                            'dko3_stamnummer'=>$row['number'],
+                            'first_name'=>$row['first_name'],
+                            'last_name'=>$row['last_name'],
+                        ];
+                    }
+                }
                 if (! $domain || self::normalized($domain->name) !== self::normalized($row['domain_name'])) {
                     $issues[] = 'Domein/code niet gevonden ('. $row['domain'].')';
                 }
@@ -157,6 +167,17 @@ class Dko3EducationImportController extends Controller
             return back()->withErrors(['file'=>'De export bevat '.$parsed['total_errors'].' ongeldige rijen; niets opgeslagen.'])
                 ->with('import_errors',$parsed['errors']);
         }
+        if ($type === 'domains') {
+            $byNumber=[];
+            foreach ($parsed['rows'] as $entry) {
+                if (!isset($entry['first_name'],$entry['last_name'])) continue;
+                $identity=mb_strtolower(trim($entry['last_name']).'|'.trim($entry['first_name']));
+                if(isset($byNumber[$entry['number']]) && $byNumber[$entry['number']]!==$identity) {
+                    return back()->withErrors(['file'=>'Hetzelfde stamnummer heeft verschillende leerlingnamen in de export. Controleer het bestand.']);
+                }
+                $byNumber[$entry['number']]=$identity;
+            }
+        }
         [$resolved,$issues,$blocked] = $this->resolve($school,$year,$type,$parsed['rows']);
         $token=Str::random(48);
         Storage::disk('local')->put('education-imports/'.$token.'.json',json_encode([
@@ -213,6 +234,17 @@ class Dko3EducationImportController extends Controller
             $count=0;
             foreach ($resolved as $row) {
                 $ids=$row['ids'];
+                if ($type === 'domains' && isset($ids['new_student'])) {
+                    $student=Student::firstOrCreate([
+                        'school_id'=>$school->id,
+                        'dko3_stamnummer'=>$ids['new_student']['dko3_stamnummer'],
+                    ],[
+                        'first_name'=>$ids['new_student']['first_name'],
+                        'last_name'=>$ids['new_student']['last_name'],
+                        'is_active'=>true,
+                    ]);
+                    $ids['student_id']=$student->id;
+                }
                 $studentYear=StudentSchoolYear::firstOrCreate(
                     ['student_id'=>$ids['student_id'],'school_year'=>$year],
                     ['school_id'=>$school->id,'status'=>'enrolled']);
