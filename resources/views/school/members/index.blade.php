@@ -22,6 +22,7 @@
         <label>Aantal per pagina<select name="per_page"><option value="20" @selected($perPage===20)>20</option><option value="50" @selected($perPage===50)>50</option><option value="100" @selected($perPage===100)>100</option></select></label>
         <input type="hidden" name="sort" value="{{ $sort }}">
         <input type="hidden" name="direction" value="{{ $direction }}">
+        <button class="btn sm-filter-apply" type="submit">Zoeken</button>
         <a href="{{ route('school.members.index') }}" class="btn btn-secondary sm-clear-filters">Filters wissen</a>
     </form>
     @if($canManage)
@@ -143,7 +144,7 @@
 <style>
 .sm-bulk{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f0f7f8;padding:14px;border:1px solid #d5e6e9;border-radius:10px;margin-bottom:16px}.sm-bulk label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#50677c}.sm-bulk select{height:40px;padding:0 10px;border:1px solid #cddfe6;border-radius:8px}.sm-bulk small{font-size:11px;color:#62788a}.sm-check,#sm-select-all{width:16px;height:16px}.sm-panel{margin-bottom:22px}.sm-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:15px;margin-bottom:20px}
 .sm-head h2{font-size:18px;margin:0 0 5px}.sm-head p,.sm-help{color:#718096;font-size:12px;line-height:1.7;margin:0}
-.sm-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;border-radius:10px;padding:16px;margin-bottom:20px;border:1px solid #e6edf0}.sm-filter .sm-clear-filters{height:40px;white-space:nowrap}.sm-results-loading{opacity:.55;pointer-events:none}.sm-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-transform:uppercase;white-space:nowrap;padding:5px 2px;cursor:pointer}.sm-sort:hover,.sm-sort:focus-visible{color:#168b93}.sm-arrow{font-size:11px;color:#0b8d93;margin-left:4px}@media(max-width:730px){.sm-filter label{flex:1 1 100%;min-width:0}.sm-filter .sm-clear-filters{width:100%}}
+.sm-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;border-radius:10px;padding:16px;margin-bottom:20px;border:1px solid #e6edf0}.sm-filter .sm-clear-filters,.sm-filter .sm-filter-apply{height:40px;white-space:nowrap}.sm-results-loading{opacity:.55;pointer-events:none}.sm-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-transform:uppercase;white-space:nowrap;padding:5px 2px;cursor:pointer}.sm-sort:hover,.sm-sort:focus-visible{color:#168b93}.sm-arrow{font-size:11px;color:#0b8d93;margin-left:4px}@media(max-width:730px){.sm-filter label{flex:1 1 100%;min-width:0}.sm-filter .sm-clear-filters,.sm-filter .sm-filter-apply{width:100%}}
 .sm-filter label,.sm-add label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:700;color:#50677c;flex:1;min-width:145px}
 .sm-filter .sm-wide{flex:2;min-width:210px}.sm-filter input,.sm-filter select,.sm-add input,.sm-add select,.sm-inline select{height:40px;border:1px solid #d1dfe6;border-radius:8px;padding:0 10px;background:#fff;color:#142b45;font:inherit;font-size:12px}
 .sm-scroll{overflow-x:auto}.sm-table{border-collapse:collapse;width:100%}.sm-table td,.sm-table th{text-align:left;padding:14px 10px;border-bottom:1px solid #e7edf2;font-size:12px;vertical-align:middle}
@@ -188,6 +189,7 @@ const load=async(url,push=true)=>{
     const parsed=new DOMParser().parseFromString(markup,'text/html');
     const next=parsed.getElementById('sm-results');
     if(!next)throw Error('Personeelsgegevens ontbreken');
+    if(current!==controller)return;
     results.innerHTML=next.innerHTML;
     if(all())all().checked=false;
     // Selecties gelden uitsluitend voor de zichtbare pagina; wis ze bij filteren.
