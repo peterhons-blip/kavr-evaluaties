@@ -138,3 +138,7 @@ Zie PROJECT_CONTEXT.md > 'Aanvulling eind november 2026'. `student_program_enrol
 ## Student bulk and DKO curriculum rules (Nov 30, 2026)
 
 See PROJECT_CONTEXT.md > 'Leerlingbulkbeheer en DKO-structuur'. Students are soft-deleted only; do not cascade/delete enrollment history. School and platform bulk routes validate IDs and school_id. Restore removed pupils before DKO3 imports. Keep education grade lengths configurable; Flemish DKO duration sometimes depends on specific studierichting, and specialization/short curricula are outside standard four grades. Tests must run locally after pull.
+
+## Gelijke functionaliteit in school- en platformbeheer (december 2026)
+
+Wanneer een beheerfunctie op zowel een schoolgebonden pagina als in Platformbeheer bestaat (zoals Personeelsleden, Leerlingen, domeinen/vakken), voer UX- en functionele verbeteringen **steeds op beide plaatsen** door. Controleer expliciet beide controllers, views, routes, filters, tabelsortering, AJAX/paginering, schoolscoping en regressietests. Geef aan wanneer een pagina bewust afwijkende rechten of een andere scope heeft. Personeelsleden: schoolpagina `resources/views/school/members/index.blade.php`, platformpagina `resources/views/platform/users/index.blade.php` inclusief `partials/results.blade.php`.
