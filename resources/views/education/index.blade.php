@@ -33,7 +33,12 @@
     </form>
     @endif
 
-    <div class="ec-scroll"><table class="ec-table ec-domain-table">
+    <div class="ec-quickbar">
+      <label>Zoek domein<input id="ec-domain-search" type="search" placeholder="Zoek op naam of code…" autocomplete="off"></label>
+      <label>Sorteer domeinen<select id="ec-domain-sort"><option value="name">Naam A–Z</option><option value="name-desc">Naam Z–A</option><option value="count-desc">Meeste vakken eerst</option><option value="count-asc">Minste vakken eerst</option></select></label>
+      <span class="ec-filter-count" id="ec-domain-count"></span>
+    </div>
+    <div class="ec-scroll"><table class="ec-table ec-domain-table" id="ec-domain-table">
       <thead><tr>
         <th>Domein</th><th>Aantal vakken</th>
         @if($canManage)<th>Naam aanpassen</th><th>Domeincode</th><th>Status wijzigen</th><th>Acties</th>
@@ -41,7 +46,7 @@
       </tr></thead>
       <tbody>
       @forelse($domains as $domain)
-      <tr>
+      <tr data-name="{{ mb_strtolower($domain->name) }}" data-code="{{ mb_strtolower($domain->code ?? '') }}" data-count="{{ $domain->subjects_count }}">
         <td><strong>{{ $domain->name }}</strong><small>Code: {{ $domain->code ?: 'niet ingesteld' }}</small></td>
         <td>{{ $domain->subjects_count }}</td>
         @if($canManage)
@@ -83,6 +88,17 @@
     </form>
     @endif
 
+    <form class="ec-quickbar" id="ec-subject-filter" method="GET" action="{{ route($platform ? 'platform.education.index' : 'school.education.index') }}">
+      @if($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
+      <label>Zoek vak<input type="search" name="q" value="{{ $catalogFilters['search'] }}" placeholder="Vak, instrument of code…" autocomplete="off"></label>
+      <label>Domein<select name="domain_id"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected((string)$catalogFilters['selectedDomain']===(string)$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
+      <label>Status<select name="status"><option value="all" @selected($catalogFilters['statusFilter']==='all')>Alle statussen</option><option value="active" @selected($catalogFilters['statusFilter']==='active')>Actief</option><option value="inactive" @selected($catalogFilters['statusFilter']==='inactive')>Inactief</option></select></label>
+      <label>Sorteren<select name="sort"><option value="domain" @selected($catalogFilters['sort']==='domain')>Domein</option><option value="name" @selected($catalogFilters['sort']==='name')>Vaknaam</option><option value="status" @selected($catalogFilters['sort']==='status')>Status</option></select></label>
+      <label>Volgorde<select name="direction"><option value="asc" @selected($catalogFilters['direction']==='asc')>Oplopend</option><option value="desc" @selected($catalogFilters['direction']==='desc')>Aflopend</option></select></label>
+      <button class="btn" type="submit">Filteren</button>
+      <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.index' : 'school.education.index', $platform ? ['school_id'=>$school->id] : []) }}">Wissen</a>
+      <span class="ec-filter-count">{{ $subjects->total() }} vakken gevonden</span>
+    </form>
     <div class="ec-scroll"><table class="ec-table ec-subject-table">
       <thead><tr><th>Domein</th><th>Vaknaam</th><th>Instrument / specialisatie</th>
         @if($canManage)<th>DKO3-code</th><th>Evaluatievorm</th><th>Status wijzigen</th><th>Acties</th>
@@ -126,7 +142,7 @@
 </div>
 @endsection
 @push('styles')<style>
-.ec-links{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.ec-panel{margin:0 0 21px}.ec-school-switch{margin-bottom:20px;display:flex;align-items:end;gap:15px}.ec-school-switch label{min-width:260px}
+.ec-quickbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:#f6fafb;border:1px solid #e5edf2;border-radius:10px;padding:13px 15px;margin-bottom:15px}.ec-quickbar label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:11px;color:#52677e;min-width:145px;flex:1}.ec-quickbar label:first-child{min-width:190px;flex:1.6}.ec-quickbar input,.ec-quickbar select{height:39px;border:1px solid #d5e0e8;background:#fff;border-radius:8px;padding:0 10px;font:inherit;font-size:12px;width:100%;color:#142b45}.ec-filter-count{font-size:11px;color:#70829c;white-space:nowrap;margin-bottom:11px}.ec-links{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.ec-panel{margin:0 0 21px}.ec-school-switch{margin-bottom:20px;display:flex;align-items:end;gap:15px}.ec-school-switch label{min-width:260px}
 .ec-header{margin-bottom:20px}.ec-panel h2{font-size:18px;margin:0 0 7px}.ec-header p,.ec-panel>p{font-size:12px;line-height:1.8;color:#718096;margin:0 0 16px}
 .ec-add{display:flex;align-items:end;gap:11px;flex-wrap:wrap;background:#f6fafb;border:1px solid #e5edf2;padding:16px;border-radius:10px;margin-bottom:16px}
 .ec-add label,.ec-school-switch label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:750;color:#52677e;flex:1;min-width:150px}.ec-add small{font-weight:400}
@@ -138,3 +154,18 @@
 .ec-message,.ec-errors{padding:14px;border-radius:9px;margin-bottom:17px;background:#eaf7ef;color:#256c50}.ec-errors{background:#fff0f0;color:#9f3540}.ec-pages{margin-top:16px}
 @media(max-width:650px){.ec-school-switch{flex-direction:column;align-items:stretch}.ec-inline{min-width:400px}}
 </style>@endpush
+
+@push('scripts')
+<script>
+(()=>{
+const table=document.getElementById('ec-domain-table'),search=document.getElementById('ec-domain-search'),sort=document.getElementById('ec-domain-sort'),count=document.getElementById('ec-domain-count');
+if(table && search && sort){
+const body=table.querySelector('tbody'),rows=[...body.querySelectorAll('tr[data-name]')];
+const update=()=>{const q=search.value.toLocaleLowerCase().trim();const filtered=rows.filter(r=>r.dataset.name.includes(q)||r.dataset.code.includes(q));const mode=sort.value;
+filtered.sort((a,b)=>mode==='count-desc' ? Number(b.dataset.count)-Number(a.dataset.count) : mode==='count-asc' ? Number(a.dataset.count)-Number(b.dataset.count) : mode==='name-desc' ? b.dataset.name.localeCompare(a.dataset.name,'nl') : a.dataset.name.localeCompare(b.dataset.name,'nl'));
+rows.forEach(r=>r.hidden=true);filtered.forEach(r=>{r.hidden=false;body.appendChild(r);});count.textContent=filtered.length+' domeinen zichtbaar';};
+search.addEventListener('input',update);sort.addEventListener('change',update);update();
+}
+})();
+</script>
+@endpush
