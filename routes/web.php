@@ -116,6 +116,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/school/leerlingen/{student}/bewerken', [StudentController::class, 'edit'])->name('school.students.edit');
         Route::put('/school/leerlingen/{student}', [StudentController::class, 'update'])->name('school.students.update');
 
+        Route::post('/school/gebruikers/bulk', [MemberController::class, 'bulk'])
+            ->middleware('throttle:5,1')->name('school.members.bulk');
         Route::get('/school/gebruikers', [MemberController::class, 'index'])
             ->name('school.members.index');
         Route::post('/school/gebruikers', [MemberController::class, 'store'])
