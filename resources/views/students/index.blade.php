@@ -20,8 +20,9 @@
         <label>Status leerling<select name="status"><option value="all" @selected($status==='all')>Alle leerlingen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option><option value="deleted" @selected($status==='deleted')>Verwijderd (herstelbaar)</option></select></label>
         <input type="hidden" name="sort" value="{{ $sort }}">
         <input type="hidden" name="direction" value="{{ $direction }}">
+        <button class="btn st-filter-apply" type="submit">Zoeken</button>
         <a class="btn btn-secondary st-clear-filters" href="{{ route($platform ? 'platform.students.index' : 'school.students.index', $platform ? ['school_id'=>$school->id] : []) }}">Filters wissen</a>
-        <span class="st-filter-hint">Resultaten verschijnen automatisch</span>
+        <span class="st-filter-hint" id="st-filter-status" role="status" aria-live="polite">Filters worden automatisch toegepast</span>
     </form>
     @if($canManage)
     <form method="POST" id="st-bulk" class="st-bulk" action="{{ route($platform ? 'platform.students.bulk' : 'school.students.bulk', $platform ? ['school_id'=>$school->id] : []) }}">
@@ -99,7 +100,7 @@
 @media(max-width:600px){.st-bulk-main{align-items:stretch}.st-bulk-count{width:100%}.st-bulk-action{flex:1;min-width:180px}}
 .st-notice,.st-error{border-radius:9px;padding:13px 17px;margin-bottom:17px;background:#eaf7ef;color:#236e4d}.st-error{background:#fff0f0;color:#a32d39}
 .st-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:20px}.st-heading h2{margin:0;font-size:18px}.st-heading p{margin:5px 0;color:#718096;font-size:12px}.st-actions{display:flex;gap:9px;flex-wrap:wrap}
-.st-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;padding:16px;border:1px solid #e3ecf0;border-radius:10px;margin-bottom:20px}.st-filters .st-clear-filters{height:41px;white-space:nowrap}.st-filter-hint{align-self:center;color:#718096;font-size:11px;white-space:nowrap;margin-top:16px}@media(max-width:700px){.st-filters label{flex:1 1 100%!important}.st-filters .st-clear-filters{width:100%}.st-filter-hint{margin:0}}
+.st-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;padding:16px;border:1px solid #e3ecf0;border-radius:10px;margin-bottom:20px}.st-filters .st-clear-filters,.st-filters .st-filter-apply{height:41px;white-space:nowrap}.st-filter-hint{align-self:center;color:#718096;font-size:11px;white-space:nowrap;margin-top:16px}@media(max-width:700px){.st-filters label{flex:1 1 100%!important}.st-filters .st-clear-filters,.st-filters .st-filter-apply{width:100%}.st-filter-hint{margin:0}}
 .st-filters label{display:flex;flex:1;min-width:170px;flex-direction:column;gap:6px;color:#475d73;font-size:11px;font-weight:700}
 .st-filters input,.st-filters select{height:41px;border:1px solid #cddbe4;border-radius:8px;padding:0 12px;font:inherit;color:#142b45;background:white}
 .st-scroll{overflow-x:auto}.st-table{border-collapse:collapse;width:100%}.st-table th,.st-table td{padding:13px 11px;border-bottom:1px solid #edf1f5;text-align:left;font-size:12px}.st-table th{color:#718096;font-size:10px;text-transform:uppercase}.st-table tr:hover td{background:#f9fbfc}
@@ -109,7 +110,7 @@
 
 @push('scripts')<script>
 (()=>{
-const filter=document.getElementById('st-filter-form'),results=document.getElementById('st-student-results'),total=document.getElementById('st-total-count');
+const filter=document.getElementById('st-filter-form'),results=document.getElementById('st-student-results'),total=document.getElementById('st-total-count'),filterStatus=document.getElementById('st-filter-status');
 const bulk=document.getElementById('st-bulk'),action=document.getElementById('st-bulk-action');
 const confirmation=document.getElementById('st-confirm-delete'),confirmationBox=document.getElementById('st-confirm-box');
 const counter=document.getElementById('st-selected-count');
@@ -135,24 +136,32 @@ if(!filter||!results)return;
 let timeout=null,controller=null;
 const buildUrl=()=>{const params=new URLSearchParams(new FormData(filter));params.delete('page');return filter.action+'?'+params.toString();};
 const fetchResults=async(url,push=true)=>{
-  controller?.abort();controller=new AbortController();
+  controller?.abort();
+  const current=new AbortController();controller=current;
   results.classList.add('st-results-loading');
+  if(filterStatus)filterStatus.textContent='Zoeken…';
   try{
-    const response=await fetch(url,{headers:{'X-Requested-With':'XMLHttpRequest','Accept':'text/html'},credentials:'same-origin',signal:controller.signal});
+    const response=await fetch(url,{headers:{'X-Requested-With':'XMLHttpRequest','Accept':'text/html'},credentials:'same-origin',signal:current.signal});
     if(!response.ok)throw Error('HTTP '+response.status);
     const markup=await response.text();
     const parsed=new DOMParser().parseFromString(markup,'text/html');
     const next=parsed.getElementById('st-student-results');
     if(!next)throw Error('Ontbrekende leerlingresultaten');
+    if(current!==controller)return;
     results.innerHTML=next.innerHTML;
     const updated=parsed.getElementById('st-total-count');
     if(updated&&total)total.textContent=updated.textContent;
     const options=parsed.getElementById('st-bulk-action');
     if(options&&action){action.innerHTML=options.innerHTML;action.value='';confirmationBox.hidden=true;confirmation.required=false;confirmation.checked=false;}
     refreshSelection();
+    if(filterStatus)filterStatus.textContent='Resultaten bijgewerkt';
     if(push)history.pushState({students:true},'',url);
-  }catch(error){if(error.name!=='AbortError')window.location.assign(url);}
-  finally{results.classList.remove('st-results-loading');}
+  }catch(error){
+    if(error.name!=='AbortError'){
+      if(filterStatus)filterStatus.textContent='Automatisch zoeken lukt niet; gebruik Zoeken om de pagina te openen.';
+      window.location.assign(url);
+    }
+  }finally{if(current===controller)results.classList.remove('st-results-loading');}
 };
 const schedule=()=>{clearTimeout(timeout);timeout=setTimeout(()=>fetchResults(buildUrl()),260);};
 filter.addEventListener('submit',event=>{event.preventDefault();clearTimeout(timeout);fetchResults(buildUrl());});
