@@ -6,18 +6,20 @@
 @if(session('success'))<div class="st-notice">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="st-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <div class="card">
-    <div class="st-heading"><div><h2>Leerlingenoverzicht</h2><p>{{ $students->total() }} leerlingen volgens de huidige filters</p></div>
+    <div class="st-heading"><div><h2>Leerlingenoverzicht</h2><p id="st-total-count">{{ $students->total() }} leerlingen volgens de huidige filters</p></div>
         @if($canManage)<div class="st-actions">
             <a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id' => $school->id] : []) }}">↓ Importeren uit DKO3</a>
             <a class="btn" href="{{ route($platform ? 'platform.students.create' : 'school.students.create', $platform ? ['school_id' => $school->id] : []) }}">+ Leerling toevoegen</a>
         </div>@endif
     </div>
-    <form method="GET" class="st-filters" action="{{ route($platform ? 'platform.students.index' : 'school.students.index') }}">
+    <form method="GET" id="st-filter-form" class="st-filters" action="{{ route($platform ? 'platform.students.index' : 'school.students.index') }}">
         @if($platform)<label>Academie<select name="school_id" onchange="this.form.submit()">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id === $school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach</select></label>@endif
         <label>Zoeken<input type="search" name="q" value="{{ $search }}" placeholder="Naam, voornaam of stamnummer"></label>
         <label>Schooljaar<select name="school_year"><option value="">Alle schooljaren</option>@foreach($schoolYears as $year)<option value="{{ $year }}" @selected($schoolYearFilter===$year)>{{ $year }}</option>@endforeach</select></label>
         <label>Vestigingsplaats<select name="location_id"><option value="">Alle vestigingen</option>@foreach($locations as $location)<option value="{{ $location->id }}" @selected((string)$locationId===(string)$location->id)>{{ $location->name }}</option>@endforeach</select></label>
         <label>Status leerling<select name="status"><option value="all" @selected($status==='all')>Alle leerlingen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option><option value="deleted" @selected($status==='deleted')>Verwijderd (herstelbaar)</option></select></label>
+        <input type="hidden" name="sort" value="{{ $sort }}">
+        <input type="hidden" name="direction" value="{{ $direction }}">
         <button class="btn" type="submit">Zoeken</button>
     </form>
     @if($canManage)
@@ -43,8 +45,9 @@
         <p class="st-bulk-help">Vink leerlingen aan in de tabel. Je selecteert alleen leerlingen op deze pagina (maximaal 25).</p>
     </form>
     @endif
+    <div id="st-student-results">
     <div class="st-scroll"><table class="st-table">
-        <thead><tr>@if($canManage)<th><input type="checkbox" id="st-select-all" aria-label="Alle leerlingen op deze pagina selecteren"></th>@endif<th>Stamnummer</th><th>Familienaam</th><th>Voornaam</th><th>Status</th><th>Domeinen</th><th>Schooljaren</th><th>Vestigingsplaatsen (per vak)</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
+        <thead><tr>@if($canManage)<th><input type="checkbox" id="st-select-all" aria-label="Alle leerlingen op deze pagina selecteren"></th>@endif<th><button type="button" class="st-sort" data-sort="number" aria-label="Sorteer op number">Stamnummer <span class="st-arrow" aria-hidden="true">{{ $sort==='number' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="last_name" aria-label="Sorteer op last_name">Familienaam <span class="st-arrow" aria-hidden="true">{{ $sort==='last_name' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="first_name" aria-label="Sorteer op first_name">Voornaam <span class="st-arrow" aria-hidden="true">{{ $sort==='first_name' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="status" aria-label="Sorteer op status">Status <span class="st-arrow" aria-hidden="true">{{ $sort==='status' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Domeinen</th><th>Schooljaren</th><th>Vestigingsplaatsen (per vak)</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
         <tbody>@forelse($students as $student)<tr>
             @if($canManage)<td><input type="checkbox" class="st-select" name="student_ids[]" value="{{ $student->id }}" form="st-bulk" aria-label="Selecteer {{ $student->full_name }}"></td>@endif
             <td><strong>{{ $student->dko3_stamnummer }}</strong></td>
@@ -77,12 +80,13 @@
         </tr>@empty<tr><td colspan="{{ $canManage ? 9 : 7 }}" class="st-empty">Geen leerlingen gevonden. Importeer een DKO3-export of pas je filters aan.</td></tr>@endforelse</tbody>
     </table></div>
     <div class="st-pages">{{ $students->links('vendor.pagination.artelynx') }}</div>
+    </div>
 </div>
 @endsection
 @push('styles')
 <style>
 
-.st-bulk{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px 17px;background:#eff8f8;border:1px solid #d5e7e9;border-radius:10px;margin-bottom:16px}
+.st-sort{font:inherit;font-weight:800;text-transform:uppercase;white-space:nowrap;cursor:pointer;border:0;background:transparent;color:inherit;padding:5px 2px}.st-sort:hover,.st-sort:focus-visible{color:#168b93}.st-arrow{color:#14999f;margin-left:4px;font-size:11px}.st-results-loading{opacity:.55;pointer-events:none}.st-bulk{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px 17px;background:#eff8f8;border:1px solid #d5e7e9;border-radius:10px;margin-bottom:16px}
 .st-bulk-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%}
 .st-bulk-count{font-size:12px;font-weight:700;color:#284d60;min-width:170px}
 .st-bulk-action{display:block!important;min-width:250px}
@@ -104,15 +108,78 @@
 
 @push('scripts')<script>
 (()=>{
-const all=document.getElementById('st-select-all'), checks=()=>[...document.querySelectorAll('.st-select')];
-const action=document.getElementById('st-bulk-action'),box=document.getElementById('st-confirm-box');
-const confirmation=document.getElementById('st-confirm-delete'),form=document.getElementById('st-bulk');
+const filter=document.getElementById('st-filter-form'),results=document.getElementById('st-student-results'),total=document.getElementById('st-total-count');
+const bulk=document.getElementById('st-bulk'),action=document.getElementById('st-bulk-action');
+const confirmation=document.getElementById('st-confirm-delete'),confirmationBox=document.getElementById('st-confirm-box');
 const counter=document.getElementById('st-selected-count');
-if(!form)return;
-const refresh=()=>{const items=checks(),n=items.filter(x=>x.checked).length;counter.textContent=n+' '+(n===1?'leerling geselecteerd':'leerlingen geselecteerd');if(all){all.checked=items.length>0&&n===items.length;all.indeterminate=n>0&&n<items.length;}};
-if(all)all.addEventListener('change',()=>{checks().forEach(x=>x.checked=all.checked);refresh();});
-checks().forEach(x=>x.addEventListener('change',refresh));refresh();
-if(action)action.addEventListener('change',()=>{const removing=action.value==='delete';box.hidden=!removing;confirmation.required=removing;if(!removing)confirmation.checked=false;});
-form.addEventListener('submit',e=>{const n=checks().filter(x=>x.checked).length;if(!n){e.preventDefault();alert('Selecteer minstens één leerling.');return;}if(!window.confirm(action.value==='delete'?'Wil je '+n+' '+(n===1?'leerling':'leerlingen')+' verwijderen? Dit kan later hersteld worden.':'Actie uitvoeren voor '+n+' '+(n===1?'leerling':'leerlingen')+'?'))e.preventDefault();});
+const all=()=>document.getElementById('st-select-all'),checks=()=>[...document.querySelectorAll('#st-student-results .st-select')];
+const refreshSelection=()=>{
+  const items=checks(),n=items.filter(item=>item.checked).length;
+  if(counter)counter.textContent=n+' '+(n===1?'leerling geselecteerd':'leerlingen geselecteerd');
+  if(all()){all().checked=n>0&&n===items.length;all().indeterminate=n>0&&n<items.length;}
+};
+if(bulk){
+  bulk.addEventListener('submit',event=>{
+    const n=checks().filter(item=>item.checked).length;
+    if(!n){event.preventDefault();alert('Selecteer minstens één leerling.');return;}
+    if(!window.confirm(action.value==='delete'?'Wil je '+n+' '+(n===1?'leerling':'leerlingen')+' verwijderen? Dit kan later hersteld worden.':'Actie uitvoeren voor '+n+' '+(n===1?'leerling':'leerlingen')+'?'))event.preventDefault();
+  });
+  action.addEventListener('change',()=>{
+    const removing=action.value==='delete';
+    confirmationBox.hidden=!removing;confirmation.required=removing;
+    if(!removing)confirmation.checked=false;
+  });
+}
+if(!filter||!results)return;
+let timeout=null,controller=null;
+const buildUrl=()=>{const params=new URLSearchParams(new FormData(filter));params.delete('page');return filter.action+'?'+params.toString();};
+const fetchResults=async(url,push=true)=>{
+  controller?.abort();controller=new AbortController();
+  results.classList.add('st-results-loading');
+  try{
+    const response=await fetch(url,{headers:{'X-Requested-With':'XMLHttpRequest','Accept':'text/html'},credentials:'same-origin',signal:controller.signal});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const markup=await response.text();
+    const parsed=new DOMParser().parseFromString(markup,'text/html');
+    const next=parsed.getElementById('st-student-results');
+    if(!next)throw Error('Ontbrekende leerlingresultaten');
+    results.innerHTML=next.innerHTML;
+    const updated=parsed.getElementById('st-total-count');
+    if(updated&&total)total.textContent=updated.textContent;
+    const options=parsed.getElementById('st-bulk-action');
+    if(options&&action){action.innerHTML=options.innerHTML;action.value='';confirmationBox.hidden=true;confirmation.required=false;confirmation.checked=false;}
+    refreshSelection();
+    if(push)history.pushState({students:true},'',url);
+  }catch(error){if(error.name!=='AbortError')window.location.assign(url);}
+  finally{results.classList.remove('st-results-loading');}
+};
+const schedule=()=>{clearTimeout(timeout);timeout=setTimeout(()=>fetchResults(buildUrl()),260);};
+filter.addEventListener('submit',event=>{event.preventDefault();clearTimeout(timeout);fetchResults(buildUrl());});
+filter.querySelector('input[name=q]')?.addEventListener('input',schedule);
+filter.querySelectorAll('select:not([name=school_id])').forEach(element=>element.addEventListener('change',schedule));
+results.addEventListener('click',event=>{
+  const sort=event.target.closest('.st-sort');
+  if(sort){event.preventDefault();
+    const field=filter.querySelector('input[name=sort]'),direction=filter.querySelector('input[name=direction]');
+    direction.value=field.value===sort.dataset.sort&&direction.value==='asc'?'desc':'asc';
+    field.value=sort.dataset.sort;
+    fetchResults(buildUrl());return;
+  }
+  const link=event.target.closest('.st-pages a[href]');
+  if(link){event.preventDefault();fetchResults(link.href);}
+});
+results.addEventListener('change',event=>{
+  if(event.target.id==='st-select-all'){checks().forEach(item=>item.checked=event.target.checked);}
+  if(event.target.id==='st-select-all'||event.target.classList.contains('st-select'))refreshSelection();
+});
+window.addEventListener('popstate',()=>{
+  const params=new URLSearchParams(location.search);
+  for(const name of ['q','school_year','location_id','status','sort','direction']){
+    const field=filter.elements.namedItem(name);
+    if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'last_name':name==='direction'?'asc':'');
+  }
+  fetchResults(location.href,false);
+});
+refreshSelection();
 })();
 </script>@endpush
