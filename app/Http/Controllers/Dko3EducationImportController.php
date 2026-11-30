@@ -207,6 +207,10 @@ class Dko3EducationImportController extends Controller
             'school_year'=>$year,'type'=>$type,'rows'=>$parsed['rows'],
         ],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
         $request->session()->put('education_import_token',$token);
+        $deletedStudentNumbers = $type === 'domains'
+            ? collect($resolved)->filter(fn ($row) => collect($row['issues'])->contains(fn ($issue) => str_starts_with($issue, 'Leerlingdossier is verwijderd')))
+                ->pluck('source.number')->unique()->values()->all()
+            : [];
         $canResolve = $type === 'subjects' && $blocked > 0 &&
             collect($resolved)->every(fn ($entry) =>
                 ! $entry['issues'] || (
@@ -227,7 +231,71 @@ class Dko3EducationImportController extends Controller
                     ->pluck('source.number')->unique()->count()
                 : 0,
             'schoolYear'=>$year,'type'=>$type,'total'=>count($parsed['rows']),
+            'deletedStudentCount'=>count($deletedStudentNumbers),
+            'canRestoreDeleted'=>$type === 'domains' && count($deletedStudentNumbers) > 0
+                && collect($resolved)->every(fn ($row) => collect($row['issues'])->every(
+                    fn ($issue) => str_starts_with($issue, 'Leerlingdossier is verwijderd')
+                ))
+                && ($this->platform($request) || SchoolAccess::allows($request->user(), $school, 'students.manage')),
         ]);
+    }
+
+    /**
+     * Herstel uitsluitend dossiers die in de actuele, ondertekende importsnapshot
+     * voorkomen. Doe de import zelf daarna nog via de normale bevestigingsstap.
+     */
+    public function restoreDeleted(Request $request): RedirectResponse
+    {
+        $school = $this->school($request);
+        abort_unless($this->platform($request)
+            || SchoolAccess::allows($request->user(), $school, 'students.manage'), 403);
+        $data = $request->validate([
+            'token' => ['required', 'string', 'size:48'],
+            'confirm_restore' => ['required', 'accepted'],
+        ]);
+        abort_unless(hash_equals((string) $request->session()->get('education_import_token', ''), $data['token']), 419);
+        $path = 'education-imports/'.$data['token'].'.json';
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 419);
+        $snapshot = json_decode($disk->get($path), true, 512, JSON_THROW_ON_ERROR);
+        abort_unless((int) ($snapshot['school_id'] ?? 0) === (int) $school->id
+            && (int) ($snapshot['user_id'] ?? 0) === (int) $request->user()->id
+            && now()->timestamp - (int) ($snapshot['time'] ?? 0) <= 3600, 419);
+        abort_unless(($snapshot['type'] ?? '') === 'domains', 422);
+        $rows = $snapshot['rows'] ?? [];
+        abort_unless(is_array($rows) && count($rows) > 0 && count($rows) <= 20000, 422);
+        [$resolved, , $blocked] = $this->resolve(
+            $school, $this->year((string) ($snapshot['school_year'] ?? '')), 'domains', $rows
+        );
+        // Geen verborgen andere importfouten negeren: enkel verwijderde dossiers herstellen.
+        foreach ($resolved as $entry) {
+            foreach ($entry['issues'] as $issue) {
+                if (! str_starts_with($issue, 'Leerlingdossier is verwijderd')) {
+                    throw ValidationException::withMessages([
+                        'file' => 'Er zijn ook andere importproblemen. Corrigeer die eerst en controleer de import opnieuw.',
+                    ]);
+                }
+            }
+        }
+        $numbers = collect($resolved)->filter(fn ($entry) => count($entry['issues']) > 0)
+            ->pluck('source.number')->unique()->values()->all();
+        if (! count($numbers)) {
+            return back()->with('success', 'Er zijn geen verwijderde leerlingen meer in dit bestand.');
+        }
+        $count = DB::transaction(function () use ($school, $numbers) {
+            DB::table('schools')->where('id', $school->id)->lockForUpdate()->first();
+            $students = Student::onlyTrashed()
+                ->where('school_id', $school->id)->whereIn('dko3_stamnummer', $numbers)->get();
+            foreach ($students as $student) {
+                $student->restore();
+                AccessAudit::record('school.student.restored_from_dko3_preview', $school, null, [
+                    'student_id' => $student->id,
+                ]);
+            }
+            return $students->count();
+        });
+        // Snapshot en token blijven geldig: gebruiker kan de normale import bevestigen.
+        return back()->with('success', $count.' verwijderde leerlingen hersteld. Controleer het importvoorbeeld opnieuw voordat je definitief importeert.');
     }
 
     public function commit(Request $request): RedirectResponse
