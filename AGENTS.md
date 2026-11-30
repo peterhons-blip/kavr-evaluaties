@@ -134,3 +134,7 @@ Lees PROJECT_CONTEXT.md > 'ToDo schoolstructuur en beheer'. Gebruik nieuwe gedee
 ## Parallelle 4e graad en specialisatie (30 nov 2026)
 
 Zie PROJECT_CONTEXT.md > 'Aanvulling eind november 2026'. `student_program_enrollments` laat verschillende opleidingsleerjaren in één schooljaar toe, ook 4.1 + S.1. De leerling-bewerkpagina voor school/platform biedt de manuele koppeling. Import leidt trajecten NIET af uit domeinexport. De latere ICJ/KCJ-entiteiten moeten altijd trajectgebonden zijn, want een leerling kan hetzelfde instrumentvak binnen 4e graad en specialisatie volgen. Behoud tenant checks en tests.
+
+## Student bulk and DKO curriculum rules (Nov 30, 2026)
+
+See PROJECT_CONTEXT.md > 'Leerlingbulkbeheer en DKO-structuur'. Students are soft-deleted only; do not cascade/delete enrollment history. School and platform bulk routes validate IDs and school_id. Restore removed pupils before DKO3 imports. Keep education grade lengths configurable; Flemish DKO duration sometimes depends on specific studierichting, and specialization/short curricula are outside standard four grades. Tests must run locally after pull.
