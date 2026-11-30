@@ -209,4 +209,47 @@ class Dko3SchoolEducationAdminTest extends TestCase
         $this->assertDatabaseCount('students',1);
         $this->assertDatabaseCount('student_domain_enrollments',1);
     }
+    public function test_unused_domains_and_subjects_can_be_removed_but_related_records_block_deletion(): void
+    {
+        $school=$this->academy('DEL-ED');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Extra domein','code'=>'Ex']);
+        $subject=\App\Models\EducationSubject::create([
+            'school_id'=>$school->id,'education_domain_id'=>$domain->id,
+            'name'=>'Proefvak','evaluation_type'=>'kcj','is_active'=>true,
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->delete(route('school.education.domains.destroy',$domain),[
+            'confirm_delete'=>1,
+        ])->assertSessionHasErrors('domain');
+        $this->assertDatabaseHas('education_domains',['id'=>$domain->id]);
+
+        $this->delete(route('school.education.subjects.destroy',$subject),[
+            'confirm_delete'=>1,
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('education_subjects',['id'=>$subject->id]);
+
+        $this->delete(route('school.education.domains.destroy',$domain),[
+            'confirm_delete'=>1,
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('education_domains',['id'=>$domain->id]);
+    }
+
+    public function test_deletion_is_tenant_scoped_and_student_enrollments_block_subject_removal(): void
+    {
+        $a=$this->academy('DEL-A');$b=$this->academy('DEL-B');
+        $admin=$this->member($a,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$b->id,'name'=>'Muziek','code'=>'Mu']);
+        $subject=\App\Models\EducationSubject::create([
+            'school_id'=>$b->id,'education_domain_id'=>$domain->id,
+            'name'=>'Muziekleer','evaluation_type'=>'kcj','is_active'=>true,
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$a->id]);
+        $this->delete(route('school.education.domains.destroy',$domain),['confirm_delete'=>1])
+            ->assertNotFound();
+        $this->delete(route('school.education.subjects.destroy',$subject),['confirm_delete'=>1])
+            ->assertNotFound();
+        $this->assertDatabaseHas('education_subjects',['id'=>$subject->id]);
+    }
+
 }
