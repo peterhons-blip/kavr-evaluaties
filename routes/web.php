@@ -107,6 +107,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/school/onderwijsaanbod/import/bevestig', [Dko3EducationImportController::class, 'commit'])->name('school.education.imports.commit');
 
         // Leerlingen: alleen toegang binnen de actieve school met passende rechten.
+        Route::post('/school/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('school.students.bulk');
         Route::get('/school/leerlingen', [StudentController::class, 'index'])->name('school.students.index');
         Route::get('/school/leerlingen/nieuw', [StudentController::class, 'create'])->name('school.students.create');
         Route::post('/school/leerlingen', [StudentController::class, 'store'])->name('school.students.store');
@@ -215,6 +216,7 @@ Route::middleware(['auth', 'platform.admin'])
         Route::post('/onderwijsaanbod/import/voorbeeld', [Dko3EducationImportController::class, 'preview'])->name('education.imports.preview');
         Route::post('/onderwijsaanbod/import/bevestig', [Dko3EducationImportController::class, 'commit'])->name('education.imports.commit');
 
+        Route::post('/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('students.bulk');
         Route::get('/leerlingen', [StudentController::class, 'index'])->name('students.index');
         Route::get('/leerlingen/nieuw', [StudentController::class, 'create'])->name('students.create');
         Route::post('/leerlingen', [StudentController::class, 'store'])->name('students.store');
