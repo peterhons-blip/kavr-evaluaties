@@ -44,7 +44,7 @@ class StudentBulkManagementTest extends TestCase
         StudentSchoolYear::create(['school_id'=>$school->id,'student_id'=>$student->id,
             'school_year'=>'2026-2027','status'=>'enrolled']);
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
-            ->get(route('school.students.index'))->assertOk()->assertSee('Bulkacties');
+            ->get(route('school.students.index'))->assertOk()->assertSee('0 leerlingen geselecteerd')->assertSee('Kies een actie');
 
         $this->post(route('school.students.bulk'),[
             'student_ids'=>[$student->id],'action'=>'delete','confirm_delete'=>'1',
