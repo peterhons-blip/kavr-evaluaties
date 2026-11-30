@@ -278,6 +278,65 @@ class MemberController extends Controller
             ->with('success', 'Personeelsgegevens en schoolkoppeling bijgewerkt.');
     }
 
+    /**
+     * Bulkbeheer verandert alleen het lidmaatschap bij de actieve academie.
+     * Nooit users.is_active of schoolkoppelingen van andere academies wijzigen.
+     */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $school=$this->authorizeSchool($request, 'users.manage');
+        $data=$request->validate([
+            'user_ids'=>['required','array','min:1','max:100'],
+            'user_ids.*'=>['required','integer','distinct','exists:users,id'],
+            'action'=>['required',Rule::in(['activate','deactivate','set_role','send_setup_links'])],
+            'role'=>['required_if:action,set_role','nullable','string','max:30'],
+        ]);
+        $members=$school->users()->whereIn('users.id',$data['user_ids'])->get();
+        if($members->count() !== count($data['user_ids'])) {
+            throw ValidationException::withMessages(['user_ids'=>'Niet alle geselecteerde personeelsleden horen bij deze academie.']);
+        }
+        if($members->contains(fn ($m) => $m->pivot->dko3_hidden_at !== null)) {
+            throw ValidationException::withMessages(['user_ids'=>'Gearchiveerde DKO3-medewerkers kunnen niet in bulk worden aangepast.']);
+        }
+        if($data['action']==='deactivate' && $members->contains(fn ($m)=>$m->is($request->user()))) {
+            throw ValidationException::withMessages(['user_ids'=>'Je kunt je eigen schooltoegang niet uitschakelen.']);
+        }
+        if($data['action']==='set_role') {
+            $role=$school->roles()->where('slug',$data['role'])->first();
+            if(!$role) throw ValidationException::withMessages(['role'=>'Kies een geldige schoolrol.']);
+            if($members->contains(fn ($m)=>$m->is($request->user())) &&
+               !in_array('users.manage',(array)$role->permissions,true)) {
+                throw ValidationException::withMessages(['role'=>'Je kunt je eigen schoolbeheerrechten niet verwijderen.']);
+            }
+        }
+        if($data['action']==='send_setup_links') {
+            $sent=0;$failed=0;
+            foreach($members as $member) {
+                if(!$school->is_active || !$member->is_active || !$member->pivot->is_active) { $failed++;continue; }
+                try {
+                    $status=Password::sendResetLink(['email'=>$member->email]);
+                    if($status===Password::RESET_LINK_SENT) {
+                        $sent++;
+                        \App\Support\\AccessAudit::record('school.member.bulk_link',$school,$member);
+                    } else $failed++;
+                } catch (\Throwable $e) { report($e);$failed++; }
+            }
+            return back()->with('success',"Wachtwoordlinks: {$sent} verstuurd, {$failed} niet verstuurd.");
+        }
+        DB::transaction(function () use ($request,$school,$members,$data) {
+            foreach($members as $member) {
+                $values=match($data['action']) {
+                    'activate'=>['is_active'=>true],
+                    'deactivate'=>['is_active'=>false],
+                    'set_role'=>['role'=>$data['role']],
+                };
+                $school->users()->updateExistingPivot($member->id,$values);
+                \App\Support\\AccessAudit::record('school.member.bulk_'.$data['action'],$school,$member);
+            }
+        });
+        return back()->with('success',$members->count().' personeelsleden bijgewerkt voor deze academie.');
+    }
+
     public function update(Request $request, User $user): RedirectResponse
     {
         $school = $this->authorizeSchool($request, 'users.manage');
