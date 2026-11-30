@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\EducationDomain;
+use App\Models\EducationDomainGrade;
 use App\Models\EducationProgram;
 use App\Models\EducationOption;
 use App\Models\EducationGradeYear;
@@ -50,12 +51,44 @@ class EducationProgramController extends Controller
             'school' => $school, 'platform' => $platform,
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => EducationDomain::where('school_id', $school->id)->orderBy('name')->get(),
+            'domainGrades' => EducationDomainGrade::where('school_id', $school->id)->with('domain')->orderBy('grade_code')->get()->groupBy('education_domain_id'),
             'programs' => EducationProgram::where('school_id', $school->id)->with(['domain','options','gradeYears.option','gradeYears.offerings.subject'])
                 ->orderBy('name')->get(),
             'subjects' => EducationSubject::where('school_id', $school->id)->orderBy('name')->get(),
             'canManage' => $platform || SchoolAccess::allows($request->user(), $school, 'groups.manage')
                 || SchoolAccess::allows($request->user(), $school, 'school.settings'),
         ]);
+    }
+
+    public function saveDomainGrade(Request $r): RedirectResponse
+    {
+        $school=$this->school($r,true);
+        $data=$r->validate([
+            'education_domain_id'=>['required','integer'],
+            'grade_code'=>['required','string','max:12','regex:/^(?:[1-4]|[CS])$/iD'],
+            'label'=>['required','string','max:100'],
+            'years_youth'=>['nullable','integer','min:1','max:9'],
+            'years_adult'=>['nullable','integer','min:1','max:9'],
+            'can_combine_with_fourth'=>['nullable','boolean'],
+            'is_active'=>['nullable','boolean'],
+        ]);
+        EducationDomain::where('school_id',$school->id)->findOrFail($data['education_domain_id']);
+        if (empty($data['years_youth']) && empty($data['years_adult'])) {
+            throw ValidationException::withMessages(['years_youth'=>'Geef minstens één trajectlengte op.']);
+        }
+        $grade=EducationDomainGrade::updateOrCreate([
+            'school_id'=>$school->id,
+            'education_domain_id'=>$data['education_domain_id'],
+            'grade_code'=>strtoupper($data['grade_code']),
+        ],[
+            'label'=>$data['label'],
+            'years_youth'=>$data['years_youth']??null,
+            'years_adult'=>$data['years_adult']??null,
+            'can_combine_with_fourth'=>$r->boolean('can_combine_with_fourth'),
+            'is_active'=>$r->boolean('is_active',true),
+        ]);
+        AccessAudit::record('education.domain_grade.saved',$school,null,['grade_id'=>$grade->id]);
+        return $this->done($r,$school,'Graad en aantal leerjaren opgeslagen.');
     }
 
     public function storeProgram(Request $r): RedirectResponse
