@@ -3,13 +3,13 @@
 @section('page-title','DKO3 onderwijsimports')
 @section('content')
 <div class="page-header"><h1>DKO3 - inschrijvingen importeren</h1>
-<p>{{ $school->name }}. Importeer leerlingen eerst apart. Daarna kun je domein- en vakinschrijvingen per schooljaar importeren.</p></div>
+<p>{{ $school->name }}. Met <strong>Alle inschrijvingen</strong> kun je leerlingen én hun domeinen in één keer importeren. Daarna importeer je de vakken afzonderlijk.</p></div>
 @if(session('success'))<div class="di-ok">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="di-error"><strong>Import niet uitgevoerd.</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach@if(session('import_errors'))@foreach(session('import_errors') as $err)<p>{{ $err }}</p>@endforeach@endif</div>@endif
 <div class="di-grid">
 @foreach([
  ['type'=>'domains','title'=>'2. Domeininschrijvingen','filename'=>'alle_inschrijvingen_2026-2027.xlsx',
-  'columns'=>'stamnummer, domein', 'explanation'=>'Per leerling en schooljaar Muziek (Mu), Beeld (Be) en Woord (Wo) koppelen. Eén leerling kan meerdere domeinen volgen. Adresvelden worden genegeerd.'],
+  'columns'=>'stamnummer, domein', 'explanation'=>'Eén import volstaat: stamnummer, naam, voornaam en domein. Ontbrekende leerlingdossiers worden toegevoegd; per schooljaar worden Beeld (Be), Muziek (Mu) en Woord (Wo) gekoppeld. Adresvelden worden genegeerd. Geen dubbele leerlingdossiers.'],
  ['type'=>'subjects','title'=>'3. Vakken per leerling','filename'=>'werklijst_allevakken.xlsx',
   'columns'=>'leerling, vak, graad, vestigingsplaats, leerkracht',
   'explanation'=>'Koppel per jaar vak, tekstcode van graad/leerjaar, vestigingsplaats en leerkracht. Leerlingen, vakken, personeelsleden en vestigingen moeten al bestaan. Dubbele of ontbrekende koppelingen blokkeren de import.'],
