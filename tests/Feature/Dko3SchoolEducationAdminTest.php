@@ -345,4 +345,27 @@ class Dko3SchoolEducationAdminTest extends TestCase
         ]))->assertOk()->assertSee('Muziekleer')->assertDontSee('value="Beeldatelier"');
     }
 
+    public function test_school_personnel_filters_and_sort_arrows_work_across_members(): void
+    {
+        $school=$this->academy('MEM-FILTER');
+        $admin=$this->member($school,'school_admin');
+        $a=$this->member($school,'teacher');
+        $a->update(['first_name'=>'Anna','last_name'=>'Aerts','email'=>'aerts@example.test']);
+        $z=$this->member($school,'teacher');
+        $z->update(['first_name'=>'Zoë','last_name'=>'Zwaan','email'=>'zwaan@example.test']);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $response=$this->get(route('school.members.index',[
+            'sort'=>'name','direction'=>'desc','per_page'=>'20',
+        ]))->assertOk()->assertSee('id="sm-filter-form"',false)
+            ->assertSee('id="sm-results"',false)
+            ->assertSee('data-sort="name"',false)
+            ->assertSee('Filters wissen');
+        $this->assertLessThan(
+            strpos($response->getContent(),'zwaan@example.test'),
+            strpos($response->getContent(),'aerts@example.test')
+        );
+        $this->get(route('school.members.index',['q'=>'aerts@example.test']))
+            ->assertOk()->assertSee('aerts@example.test')->assertDontSee('zwaan@example.test');
+    }
+
 }
