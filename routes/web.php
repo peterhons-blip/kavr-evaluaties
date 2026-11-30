@@ -88,8 +88,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/school/onderwijsaanbod', [EducationCatalogController::class, 'index'])->name('school.education.index');
         Route::post('/school/onderwijsaanbod/domeinen', [EducationCatalogController::class, 'storeDomain'])->name('school.education.domains.store');
         Route::put('/school/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'updateDomain'])->name('school.education.domains.update');
+        Route::delete('/school/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'destroyDomain'])->name('school.education.domains.destroy');
         Route::post('/school/onderwijsaanbod/vakken', [EducationCatalogController::class, 'storeSubject'])->name('school.education.subjects.store');
         Route::put('/school/onderwijsaanbod/vakken/{subject}', [EducationCatalogController::class, 'updateSubject'])->name('school.education.subjects.update');
+        Route::delete('/school/onderwijsaanbod/vakken/{subject}', [EducationCatalogController::class, 'destroySubject'])->name('school.education.subjects.destroy');
 
         Route::post('/school/onderwijsaanbod/graden', [EducationProgramController::class, 'saveDomainGrade'])->name('school.education.grades.save');
         Route::get('/school/onderwijsaanbod/opleidingen', [EducationProgramController::class, 'index'])->name('school.education.programs');
@@ -198,8 +200,10 @@ Route::middleware(['auth', 'platform.admin'])
         Route::get('/onderwijsaanbod', [EducationCatalogController::class, 'index'])->name('education.index');
         Route::post('/onderwijsaanbod/domeinen', [EducationCatalogController::class, 'storeDomain'])->name('education.domains.store');
         Route::put('/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'updateDomain'])->name('education.domains.update');
+        Route::delete('/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'destroyDomain'])->name('education.domains.destroy');
         Route::post('/onderwijsaanbod/vakken', [EducationCatalogController::class, 'storeSubject'])->name('education.subjects.store');
         Route::put('/onderwijsaanbod/vakken/{subject}', [EducationCatalogController::class, 'updateSubject'])->name('education.subjects.update');
+        Route::delete('/onderwijsaanbod/vakken/{subject}', [EducationCatalogController::class, 'destroySubject'])->name('education.subjects.destroy');
 
         Route::post('/onderwijsaanbod/graden', [EducationProgramController::class, 'saveDomainGrade'])->name('education.grades.save');
         Route::get('/onderwijsaanbod/opleidingen', [EducationProgramController::class, 'index'])->name('education.programs');
