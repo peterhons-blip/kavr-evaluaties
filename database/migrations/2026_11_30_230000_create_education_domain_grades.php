@@ -9,7 +9,7 @@ return new class extends Migration {
         Schema::create('education_domain_grades', function (Blueprint $table) {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('education_domain_id')->constrained('education_domains')->restrictOnDelete();
+            $table->foreignId('education_domain_id')->constrained('education_domains', indexName: 'edg_domain_fk')->restrictOnDelete();
             $table->string('grade_code', 12); // 1, 2, 3, 4, C, S
             $table->string('label', 100);
             $table->unsignedTinyInteger('years_youth')->nullable();
