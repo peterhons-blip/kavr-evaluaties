@@ -3,13 +3,14 @@
 @section('page-title','Onderwijsstructuur')
 @section('content')
 <div class="page-header"><h1>Onderwijsstructuur</h1>
-<p>Richt het aanbod van {{ $school->name }} in. Begin bij domeinen en graden; maak pas daarna opleidingen, opties, leerjaren en vakprogramma's aan.</p></div>
+<p>Beheer de opbouw van het onderwijsaanbod van {{ $school->name }}: domeinen en graden, studierichtingen, opties, leerjaren en vakken. Leerlingen en hun inschrijvingen importeer je afzonderlijk via DKO3.</p></div>
 @if(session('success'))<div class="ed-alert">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="ed-alert ed-error"><strong>Niet opgeslagen:</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <div class="ed-links">
 <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.index' : 'school.education.index', $platform ? ['school_id'=>$school->id] : []) }}">Domeinen en vakken</a>
-<a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', $platform ? ['school_id'=>$school->id] : []) }}">DKO3-imports</a>
+<a class="btn" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', $platform ? ['school_id'=>$school->id] : []) }}">Leerlingen en domeinen importeren uit DKO3</a>
 </div>
+<div class="ed-import-help"><strong>Leerlingen importeren?</strong> Ga naar <strong>Leerlingen en domeinen importeren uit DKO3</strong> en upload bij stap 1 de export <strong>Lijsten → Alle inschrijvingen</strong> (kolommen stamnummer, naam, voornaam en domein). Daarmee voeg je leerlingen en hun domeininschrijvingen in één keer toe. De export <strong>Lijsten → Alle vakken</strong> importeer je daarna in stap 2. De onderdelen hieronder dienen om het onderwijsaanbod in te richten, niet om leerlingen te uploaden.</div>
 @if($platform)
 <form method="GET" action="{{ route('platform.education.programs') }}" class="card ed-switch">
 <label>Academie<select name="school_id">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id===$school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach</select></label>
@@ -64,8 +65,8 @@
 @empty<p>Er zijn nog geen domeinen. Voeg eerst een domein toe via <strong>Domeinen en vakken</strong>.</p>@endforelse
 </div>
 
-<details class="card ed-section" id="opleidingen"><summary><strong>2. Opleidingen en studierichtingen</strong><small>Bijvoorbeeld Vertolkend muzikant, Creërend muzikant, Schrijver</small></summary>
-<div class="ed-inner"><p class="ed-help">Maak alleen aparte opleidingen wanneer leerlingen daadwerkelijk een ander leertraject volgen. Een domein is geen opleiding: binnen Muziek kunnen meerdere studierichtingen bestaan.</p>
+<details class="card ed-section" id="opleidingen"><summary><span class="ed-summary"><strong>2. Studierichtingen en opleidingen</strong><small>Welke opleidingen biedt de academie binnen elk domein aan? Bijvoorbeeld Vertolkend muzikant, Creërend muzikant of Schrijver.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
+<div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Bepaal per domein welke studierichtingen of opleidingen bestaan. Het domein Muziek is bijvoorbeeld niet hetzelfde als de studierichting Vertolkend muzikant. Maak alleen afzonderlijke studierichtingen aan als ze inhoudelijk een ander traject vormen. Dit is aanbodbeheer; hier worden nog geen leerlingen ingeschreven.</p>
 @if($canManage)
 <form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.programs.store' : 'school.education.programs.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Domein<select name="education_domain_id" required>@foreach($domains as $domain)<option value="{{ $domain->id }}">{{ $domain->name }}</option>@endforeach</select></label>
@@ -88,8 +89,8 @@
 </div>@endforeach
 </div></details>
 
-<details class="card ed-section" id="opties"><summary><strong>3. Opties</strong><small>Bijvoorbeeld Klassiek of Jazz-Pop-Rock, enkel waar nodig</small></summary>
-<div class="ed-inner"><p class="ed-help">Een optie hoort bij een opleiding, niet rechtstreeks bij een domein. Bij een opleiding zonder opties mag dit onderdeel leeg blijven.</p>
+<details class="card ed-section" id="opties"><summary><span class="ed-summary"><strong>3. Opties binnen een studierichting</strong><small>Optionele onderverdeling van een studierichting, bijvoorbeeld Klassiek of Jazz-Pop-Rock.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
+<div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Een optie is een verdere onderverdeling van een specifieke studierichting. Niet iedere studierichting heeft opties nodig: als er geen onderverdeling is, mag dit onderdeel leeg blijven.</p>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.options.store' : 'school.education.options.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Opleiding<select name="education_program_id" required>@foreach($programs as $program)<option value="{{ $program->id }}">{{ $program->domain?->name }} — {{ $program->name }}</option>@endforeach</select></label>
 <label>Optie<input name="name" required placeholder="Bijv. Klassiek"></label><button class="btn">Optie toevoegen</button></form>@endif
@@ -100,8 +101,8 @@
 </div>@endforeach @endforeach
 </div></details>
 
-<details class="card ed-section" id="leerjaren"><summary><strong>4. Leerjaren binnen een opleiding</strong><small>Bijvoorbeeld 3.2, 4.1, C.1 of S.2</small></summary>
-<div class="ed-inner"><p class="ed-help">Het aantal leerjaren stel je hierboven per domeingraad in. Hier kies je de opleiding en geef je alleen de code in, bijvoorbeeld <strong>3.2</strong>. Artelynx herkent automatisch graad 3, leerjaar 2 en controleert of dit binnen het ingestelde aantal jaren valt.</p>
+<details class="card ed-section" id="leerjaren"><summary><span class="ed-summary"><strong>4. Graden en leerjaren koppelen aan studierichtingen</strong><small>Leg vast welke leerjaren bij een studierichting of optie horen, bijvoorbeeld 3.2, 4.1, C.1 of S.2.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
+<div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Koppel een graad en leerjaar aan de juiste studierichting. De code <strong>3.2</strong> betekent derde graad, tweede leerjaar; <strong>S.1</strong> is het eerste jaar van een specialisatietraject. De bovenliggende domeininstellingen bepalen voorlopig de toegelaten aantallen leerjaren; die kunnen later per studierichting verfijnd worden.</p>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.years.store' : 'school.education.years.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Opleiding<select name="education_program_id" id="ep-year-program" required><option value="">Kies opleiding</option>@foreach($programs as $program)<option value="{{ $program->id }}">{{ $program->name }}</option>@endforeach</select></label>
 <label>Optie<select name="education_option_id" id="ep-year-option"><option value="">Geen optie</option>@foreach($programs as $program)@foreach($program->options as $option)<option value="{{ $option->id }}" data-program="{{ $program->id }}">{{ $option->name }}</option>@endforeach @endforeach</select></label>
@@ -117,8 +118,8 @@
 <button class="btn btn-secondary">Bewaren</button></form>@endif
 </div>@endforeach @endforeach</div></details>
 
-<details class="card ed-section" id="vakken"><summary><strong>5. Vakken per leerjaar en schooljaar</strong><small>Verplicht of keuzevak, lesuren, alternatieve leercontext</small></summary>
-<div class="ed-inner"><p class="ed-help">Dit bepaalt welke vakken binnen een opleiding worden aangeboden. Leerlingen worden hier niet automatisch ingeschreven.</p>
+<details class="card ed-section" id="vakken"><summary><span class="ed-summary"><strong>5. Vakkenaanbod per leerjaar en schooljaar</strong><small>Bepaal welke vakken je aanbiedt, of ze verplicht of keuze zijn en hoeveel lesuren ze tellen.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
+<div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Stel per studierichting, leerjaar en schooljaar het aangeboden vakkenpakket samen, inclusief keuzevak of verplicht vak, lesuren en eventuele alternatieve leercontext. <strong>Dit schrijft geen leerlingen in.</strong> Hun concrete vakinschrijvingen komen uit de tweede DKO3-import: <em>Alle vakken</em>.</p>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.offerings.store' : 'school.education.offerings.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Opleiding / leerjaar<select name="education_grade_year_id" required>@foreach($programs as $program)@foreach($program->gradeYears as $year)<option value="{{ $year->id }}">{{ $program->name }} / {{ $year->code }}</option>@endforeach @endforeach</select></label>
 <label>Vak<select name="education_subject_id" required>@foreach($subjects as $subject)<option value="{{ $subject->id }}">{{ $subject->name }}</option>@endforeach</select></label>
@@ -138,7 +139,7 @@
 @endforeach @endforeach @endforeach</div></details>
 
 @push('styles')<style>
-.ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.ed-section{margin-bottom:16px}.ed-section>summary{cursor:pointer;list-style:auto;font-size:16px;padding:4px 0}.ed-section>summary small{display:block;color:#708395;font-size:12px;font-weight:400;margin:6px 0 0 15px}
+.ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ed-import-help{font-size:12px;line-height:1.75;color:#34546a;background:#edf8f7;border:1px solid #d5eae8;border-radius:10px;padding:14px 17px;margin-bottom:18px}.ed-section{margin-bottom:16px}.ed-section>summary{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer;list-style:none!important;font-size:16px;padding:5px 0}.ed-section>summary::-webkit-details-marker{display:none}.ed-section>summary::marker{content:""}.ed-section>summary .ed-summary{display:block;min-width:0}.ed-section>summary strong{font-size:16px}.ed-section>summary small{display:block;color:#708395;font-size:12px;font-weight:400;margin:7px 0 0;line-height:1.5}.ed-chevron{font-size:21px;color:#57798c;transition:transform .15s ease}.ed-section[open] .ed-chevron{transform:rotate(180deg)}
 .ed-legend{background:#f2f8f9;border:1px solid #dcecef;border-radius:10px;padding:12px 15px;margin-bottom:16px;font-size:12px;color:#405d70;line-height:1.75}.ed-legend p{margin:4px 0 0}.ed-section h2{margin:0 0 8px;font-size:18px}.ed-help{font-size:12px;color:#62758a;line-height:1.75;margin:8px 0 18px}.ed-domain{padding:16px 0;border-top:1px solid #e8eff3}.ed-domain-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.ed-domain h3{margin:0 0 10px;font-size:16px}.ed-domain-title span,.ed-domain-title small{font-size:11px;color:#73869b}.ed-scroll{overflow-x:auto}.ed-table{width:100%;border-collapse:collapse}.ed-table th,.ed-table td{padding:9px 5px;text-align:left;border-bottom:1px solid #e7eef3;font-size:11px}.ed-table{table-layout:fixed;min-width:1110px}.ed-table th{color:#60748a;white-space:nowrap}.ed-table th:nth-child(1){width:27%}.ed-table th:nth-child(2){width:6%}.ed-table th:nth-child(3),.ed-table th:nth-child(4){width:12%}.ed-table th:nth-child(5){width:20%}.ed-table th:nth-child(6){width:11%}.ed-table th:nth-child(7){width:12%}.ed-cell-input,.ed-form input,.ed-form select,.ed-switch select{border:1px solid #d2e0e8;border-radius:8px;min-width:0;width:100%;height:37px;padding:6px 9px;background:#fff;color:#152f45;font:inherit;font-size:12px}.ed-cell-input{box-sizing:border-box}.ed-table td form{margin:0}.ed-table td .btn{white-space:nowrap}.ed-check{display:flex!important;align-items:center;flex-direction:row!important;gap:7px;min-width:0;font-size:11px}.ed-check input{width:auto;height:auto}.ed-add-grade{padding:10px 0}.ed-add-grade>summary{cursor:pointer;font-size:12px;color:#197a84;font-weight:700}.ed-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}.ed-form label,.ed-switch label{display:flex;flex:1;flex-direction:column;gap:5px;min-width:155px;font-size:11px;font-weight:700;color:#5a7187}.ed-form>input,.ed-form>select{flex:1;min-width:110px;max-width:220px}.ed-inner{padding:16px 0 3px}.ed-item{border-top:1px solid #e8eff3;padding:13px 0;font-size:12px}.ed-item span,.ed-item small{color:#718096;font-size:11px}.ed-alert{padding:14px;background:#e7f6ec;color:#236c49;border-radius:8px;margin-bottom:14px}.ed-error{background:#fff0f0;color:#a52e40}.ed-error p{margin:5px 0}.ed-switch{display:flex;gap:10px;align-items:end;margin-bottom:16px}.ed-muted{color:#7a8a99}@media(max-width:850px){.ed-form>input,.ed-form>select{max-width:none}.ed-switch{flex-wrap:wrap}}
 </style>@endpush
 @push('scripts')<script>
