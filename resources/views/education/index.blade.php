@@ -32,24 +32,42 @@
        <button class="btn" type="submit">+ Domein toevoegen</button>
     </form>
     @endif
-    <div class="ec-scroll"><table class="ec-table"><thead><tr><th>Domein</th><th>Vakken</th><th>Status</th>@if($canManage)<th>Beheer</th>@endif</tr></thead><tbody>
-    @forelse($domains as $domain)<tr>
-       <td><strong>{{ $domain->name }}</strong><small>{{ $domain->code ?: 'Geen code' }}</small></td>
-       <td>{{ $domain->subjects_count }}</td>
-       <td><span class="ec-pill {{ $domain->is_active ? 'ec-on' : 'ec-off' }}">{{ $domain->is_active ? 'Actief' : 'Inactief' }}</span></td>
-       @if($canManage)<td>
-           <form class="ec-inline" method="POST" action="{{ route($platform ? 'platform.education.domains.update' : 'school.education.domains.update', ($platform ? ['school_id'=>$school->id] : []) + ['domain'=>$domain->id]) }}">@csrf @method('PUT')
-             <input name="name" value="{{ $domain->name }}" required maxlength="150" aria-label="Domeinnaam">
-             <input name="code" value="{{ $domain->code }}" maxlength="50" aria-label="Domeincode" placeholder="Code">
-             <select name="is_active" aria-label="Domeinstatus"><option value="1" @selected($domain->is_active)>Actief</option><option value="0" @selected(! $domain->is_active)>Inactief</option></select>
-             <button class="btn btn-secondary" type="submit">Opslaan</button>
-           </form>
-           <form class="ec-delete" method="POST" action="{{ route($platform ? 'platform.education.domains.destroy' : 'school.education.domains.destroy', ($platform ? ['school_id'=>$school->id] : []) + ['domain'=>$domain->id]) }}" onsubmit="return confirm('Domein {{ $domain->name }} verwijderen? Dit kan alleen als er geen gekoppelde gegevens zijn.')">@csrf @method('DELETE')
-             <input type="hidden" name="confirm_delete" value="1"><button class="btn ec-delete-btn" type="submit">Verwijderen</button>
-           </form>
-       </td>@endif
-    </tr>@empty<tr><td colspan="{{ $canManage ? 4 : 3 }}">Nog geen domeinen toegevoegd.</td></tr>@endforelse
-    </tbody></table></div>
+
+    <div class="ec-scroll"><table class="ec-table ec-domain-table">
+      <thead><tr>
+        <th>Domein</th><th>Aantal vakken</th>
+        @if($canManage)<th>Naam aanpassen</th><th>Domeincode</th><th>Status wijzigen</th><th>Acties</th>
+        @else<th>Status</th>@endif
+      </tr></thead>
+      <tbody>
+      @forelse($domains as $domain)
+      <tr>
+        <td><strong>{{ $domain->name }}</strong><small>Code: {{ $domain->code ?: 'niet ingesteld' }}</small></td>
+        <td>{{ $domain->subjects_count }}</td>
+        @if($canManage)
+        <td>
+          <form id="ec-domain-{{ $domain->id }}" method="POST" action="{{ route($platform ? 'platform.education.domains.update' : 'school.education.domains.update', ($platform ? ['school_id'=>$school->id] : []) + ['domain'=>$domain->id]) }}">@csrf @method('PUT')
+            <input name="name" value="{{ $domain->name }}" required maxlength="150" aria-label="Naam van {{ $domain->name }} aanpassen">
+          </form>
+        </td>
+        <td><input form="ec-domain-{{ $domain->id }}" name="code" value="{{ $domain->code }}" maxlength="50" aria-label="Code van {{ $domain->name }}" placeholder="Bijv. Mu"></td>
+        <td><select form="ec-domain-{{ $domain->id }}" name="is_active" aria-label="Status van {{ $domain->name }}"><option value="1" @selected($domain->is_active)>Actief</option><option value="0" @selected(! $domain->is_active)>Inactief</option></select></td>
+        <td>
+          <div class="ec-row-actions">
+            <button form="ec-domain-{{ $domain->id }}" class="btn btn-secondary" type="submit">Opslaan</button>
+            <form method="POST" action="{{ route($platform ? 'platform.education.domains.destroy' : 'school.education.domains.destroy', ($platform ? ['school_id'=>$school->id] : []) + ['domain'=>$domain->id]) }}" onsubmit="return confirm('Domein {{ $domain->name }} verwijderen? Dit kan alleen als er geen gekoppelde gegevens zijn.')">@csrf @method('DELETE')
+              <input type="hidden" name="confirm_delete" value="1"><button class="btn ec-delete-btn" type="submit">Verwijderen</button>
+            </form>
+          </div>
+        </td>
+        @else
+        <td><span class="ec-pill {{ $domain->is_active ? 'ec-on' : 'ec-off' }}">{{ $domain->is_active ? 'Actief' : 'Inactief' }}</span></td>
+        @endif
+      </tr>
+      @empty<tr><td colspan="{{ $canManage ? 6 : 3 }}">Nog geen domeinen toegevoegd.</td></tr>
+      @endforelse
+      </tbody>
+    </table></div>
 </div>
 
 <div class="card ec-panel">
@@ -64,28 +82,42 @@
        <button class="btn" type="submit" @disabled($domains->where('is_active',true)->isEmpty())>+ Vak toevoegen</button>
     </form>
     @endif
-    <div class="ec-scroll"><table class="ec-table"><thead><tr><th>Domein</th><th>Vak</th><th>Specialisatie</th><th>Evaluatie</th><th>Status</th>@if($canManage)<th>Beheer</th>@endif</tr></thead><tbody>
-    @forelse($subjects as $subject)<tr>
-        <td>{{ $subject->domain?->name }}</td><td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td>
-        <td>{{ $subject->discipline ?: '—' }}</td>
-        <td><span class="ec-pill {{ $subject->evaluation_type === 'icj' ? 'ec-on' : '' }}">{{ strtoupper($subject->evaluation_type ?? 'kcj') }}</span></td>
+
+    <div class="ec-scroll"><table class="ec-table ec-subject-table">
+      <thead><tr><th>Domein</th><th>Vaknaam</th><th>Instrument / specialisatie</th>
+        @if($canManage)<th>DKO3-code</th><th>Evaluatievorm</th><th>Status wijzigen</th><th>Acties</th>
+        @else<th>Evaluatievorm</th><th>Status</th>@endif
+      </tr></thead>
+      <tbody>
+      @forelse($subjects as $subject)
+      <tr>
+        @if($canManage)
+        <td>
+          <form id="ec-subject-{{ $subject->id }}" method="POST" action="{{ route($platform ? 'platform.education.subjects.update' : 'school.education.subjects.update', ($platform ? ['school_id'=>$school->id] : []) + ['subject'=>$subject->id]) }}">@csrf @method('PUT')
+            <select name="education_domain_id" aria-label="Domein voor {{ $subject->name }}">@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected($domain->id===$subject->education_domain_id)>{{ $domain->name }}</option>@endforeach</select>
+          </form>
+        </td>
+        <td><input form="ec-subject-{{ $subject->id }}" name="name" value="{{ $subject->name }}" required maxlength="200" aria-label="Vaknaam aanpassen"></td>
+        <td><input form="ec-subject-{{ $subject->id }}" name="discipline" value="{{ $subject->discipline }}" maxlength="120" aria-label="Instrument of specialisatie" placeholder="Geen"></td>
+        <td><input form="ec-subject-{{ $subject->id }}" name="code" value="{{ $subject->code }}" maxlength="60" aria-label="DKO3-code" placeholder="Optioneel"></td>
+        <td><select form="ec-subject-{{ $subject->id }}" name="evaluation_type" aria-label="Evaluatievorm"><option value="kcj" @selected($subject->evaluation_type==='kcj')>KCJ — klassikaal</option><option value="icj" @selected($subject->evaluation_type==='icj')>ICJ — individueel</option></select></td>
+        <td><select form="ec-subject-{{ $subject->id }}" name="is_active" aria-label="Status van {{ $subject->name }}"><option value="1" @selected($subject->is_active)>Actief</option><option value="0" @selected(! $subject->is_active)>Inactief</option></select></td>
+        <td><div class="ec-row-actions">
+          <button form="ec-subject-{{ $subject->id }}" class="btn btn-secondary" type="submit">Opslaan</button>
+          <form method="POST" action="{{ route($platform ? 'platform.education.subjects.destroy' : 'school.education.subjects.destroy', ($platform ? ['school_id'=>$school->id] : []) + ['subject'=>$subject->id]) }}" onsubmit="return confirm('Vak {{ $subject->name }} verwijderen? Dit kan alleen als er geen gekoppelde inschrijvingen of vakkenaanbod zijn.')">@csrf @method('DELETE')
+            <input type="hidden" name="confirm_delete" value="1"><button class="btn ec-delete-btn" type="submit">Verwijderen</button>
+          </form>
+        </div></td>
+        @else
+        <td>{{ $subject->domain?->name }}</td><td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td><td>{{ $subject->discipline ?: '—' }}</td>
+        <td>{{ strtoupper($subject->evaluation_type ?? 'kcj') }}</td>
         <td><span class="ec-pill {{ $subject->is_active ? 'ec-on' : 'ec-off' }}">{{ $subject->is_active ? 'Actief' : 'Inactief' }}</span></td>
-        @if($canManage)<td>
-            <form class="ec-inline" method="POST" action="{{ route($platform ? 'platform.education.subjects.update' : 'school.education.subjects.update', ($platform ? ['school_id'=>$school->id] : []) + ['subject'=>$subject->id]) }}">@csrf @method('PUT')
-                <select name="education_domain_id" aria-label="Domein">@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected($domain->id===$subject->education_domain_id)>{{ $domain->name }}</option>@endforeach</select>
-                <input name="name" value="{{ $subject->name }}" required maxlength="200" aria-label="Vaknaam">
-                <input name="discipline" value="{{ $subject->discipline }}" maxlength="120" aria-label="Specialisatie" placeholder="Instrument">
-                <input name="code" value="{{ $subject->code }}" maxlength="60" aria-label="Code" placeholder="Code">
-                <select name="evaluation_type" aria-label="Evaluatiefiche"><option value="kcj" @selected($subject->evaluation_type==='kcj')>KCJ</option><option value="icj" @selected($subject->evaluation_type==='icj')>ICJ</option></select>
-                <select name="is_active" aria-label="Vakstatus"><option value="1" @selected($subject->is_active)>Actief</option><option value="0" @selected(! $subject->is_active)>Inactief</option></select>
-                <button class="btn btn-secondary" type="submit">Opslaan</button>
-            </form>
-            <form class="ec-delete" method="POST" action="{{ route($platform ? 'platform.education.subjects.destroy' : 'school.education.subjects.destroy', ($platform ? ['school_id'=>$school->id] : []) + ['subject'=>$subject->id]) }}" onsubmit="return confirm('Vak {{ $subject->name }} verwijderen? Dit kan alleen als er geen gekoppelde inschrijvingen of vakkenaanbod zijn.')">@csrf @method('DELETE')
-                <input type="hidden" name="confirm_delete" value="1"><button class="btn ec-delete-btn" type="submit">Verwijderen</button>
-            </form>
-        </td>@endif
-    </tr>@empty<tr><td colspan="{{ $canManage ? 6 : 5 }}">Nog geen vakken toegevoegd.</td></tr>@endforelse
-    </tbody></table></div>
+        @endif
+      </tr>
+      @empty<tr><td colspan="{{ $canManage ? 7 : 5 }}">Nog geen vakken toegevoegd.</td></tr>
+      @endforelse
+      </tbody>
+    </table></div>
     <div class="ec-pages">{{ $subjects->links('vendor.pagination.artelynx') }}</div>
 </div>
 
@@ -101,7 +133,7 @@
 .ec-add input,.ec-add select,.ec-inline input,.ec-inline select,.ec-school-switch select{height:39px;min-width:0;width:100%;border:1px solid #d5e0e8;border-radius:8px;background:#fff;padding:0 10px;font:inherit;font-size:12px;color:#142b45}
 .ec-scroll{overflow-x:auto}.ec-table{width:100%;border-collapse:collapse}.ec-table th,.ec-table td{padding:13px 10px;border-bottom:1px solid #e9eef2;font-size:12px;text-align:left;vertical-align:middle}
 .ec-table th{font-size:10px;text-transform:uppercase;color:#718096}.ec-table small{display:block;color:#8090a0;margin-top:4px}
-.ec-inline{display:flex;gap:6px;align-items:center;min-width:420px}.ec-inline input{min-width:90px}.ec-inline select{min-width:90px}.ec-inline .btn{white-space:nowrap}.ec-delete{margin-top:7px}.ec-delete-btn{background:transparent!important;color:#a33c46!important;border:1px solid #e8c9cd!important;font-size:11px!important;padding:7px 12px!important}.ec-delete-btn:hover{background:#fff0f1!important}
+.ec-table input,.ec-table select{height:39px;min-width:0;width:100%;border:1px solid #d5e0e8;border-radius:8px;background:#fff;padding:0 10px;font:inherit;font-size:12px;color:#142b45}.ec-table form{margin:0}.ec-table .btn{white-space:nowrap}.ec-row-actions{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}.ec-row-actions .btn{min-height:39px}.ec-domain-table{min-width:940px}.ec-subject-table{min-width:1250px}.ec-domain-table th:nth-child(1){min-width:150px}.ec-domain-table th:nth-child(2){min-width:105px}.ec-domain-table th:nth-child(3){min-width:180px}.ec-domain-table th:nth-child(4){min-width:130px}.ec-domain-table th:nth-child(5){min-width:130px}.ec-domain-table th:nth-child(6){min-width:210px}.ec-subject-table th:nth-child(1){min-width:125px}.ec-subject-table th:nth-child(2){min-width:195px}.ec-subject-table th:nth-child(3){min-width:175px}.ec-subject-table th:nth-child(4){min-width:120px}.ec-subject-table th:nth-child(5){min-width:155px}.ec-subject-table th:nth-child(6){min-width:125px}.ec-subject-table th:nth-child(7){min-width:215px}.ec-delete-btn{background:transparent!important;color:#a33c46!important;border:1px solid #e8c9cd!important;font-size:11px!important;padding:9px 12px!important}.ec-delete-btn:hover{background:#fff0f1!important}
 .ec-pill{font-size:10px;font-weight:700;padding:5px 9px;border-radius:15px}.ec-on{background:#e6f5ef;color:#277653}.ec-off{background:#fcecec;color:#ac4848}
 .ec-message,.ec-errors{padding:14px;border-radius:9px;margin-bottom:17px;background:#eaf7ef;color:#256c50}.ec-errors{background:#fff0f0;color:#9f3540}.ec-pages{margin-top:16px}
 @media(max-width:650px){.ec-school-switch{flex-direction:column;align-items:stretch}.ec-inline{min-width:400px}}
