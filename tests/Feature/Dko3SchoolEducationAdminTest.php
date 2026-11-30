@@ -294,4 +294,55 @@ class Dko3SchoolEducationAdminTest extends TestCase
         ])->assertOk()->assertSee('Alle 1 regels konden eenduidig gekoppeld worden');
     }
 
+    public function test_domain_import_can_restore_only_deleted_students_in_current_preview(): void
+    {
+        Storage::fake('local');
+        $school=$this->academy('PREVIEW-RESTORE');
+        $admin=$this->member($school,'school_admin');
+        EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $deleted=Student::create(['school_id'=>$school->id,'dko3_stamnummer'=>'00001001',
+            'first_name'=>'Lina','last_name'=>'Voorbeeld','is_active'=>true]);
+        $unrelated=Student::create(['school_id'=>$school->id,'dko3_stamnummer'=>'00001002',
+            'first_name'=>'Mila','last_name'=>'Voorbeeld','is_active'=>true]);
+        $deleted->delete();
+        $unrelated->delete();
+
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $source="stamnummer;naam;voornaam;domein\n00001001;Voorbeeld;Lina;Muziek (Mu)\n";
+        $this->post(route('school.education.imports.preview'),[
+            'type'=>'domains','school_year'=>'2026-2027',
+            'file'=>UploadedFile::fake()->createWithContent('inschrijvingen.csv',$source),
+        ])->assertOk()->assertSee('Deze 1 leerlingen herstellen');
+
+        $token=session('education_import_token');
+        $this->post(route('school.education.imports.restore'),[
+            'token'=>$token,'confirm_restore'=>'1',
+        ])->assertOk()->assertSee('Alle 1 regels konden eenduidig gekoppeld worden');
+        $this->assertDatabaseHas('students',['id'=>$deleted->id,'deleted_at'=>null]);
+        $this->assertSoftDeleted('students',['id'=>$unrelated->id]);
+        $this->assertDatabaseCount('student_domain_enrollments',0);
+        $this->post(route('school.education.imports.commit'),[
+            'token'=>$token,'confirm'=>'1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('student_domain_enrollments',1);
+        $this->get(route('school.students.index'))->assertOk()->assertSee('Muziek');
+    }
+
+    public function test_subject_catalog_can_filter_by_domain_search_and_sort(): void
+    {
+        $school=$this->academy('FILTER-SUBJECTS');
+        $admin=$this->member($school,'school_admin');
+        $music=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $visual=EducationDomain::create(['school_id'=>$school->id,'name'=>'Beeld','code'=>'Be','is_active'=>true]);
+        \App\Models\EducationSubject::create(['school_id'=>$school->id,
+            'education_domain_id'=>$music->id,'name'=>'Muziekleer','evaluation_type'=>'kcj','is_active'=>true]);
+        \App\Models\EducationSubject::create(['school_id'=>$school->id,
+            'education_domain_id'=>$visual->id,'name'=>'Beeldatelier','evaluation_type'=>'kcj','is_active'=>false]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->get(route('school.education.index',[
+            'domain_id'=>$music->id,'q'=>'muziek','status'=>'active',
+            'sort'=>'name','direction'=>'desc',
+        ]))->assertOk()->assertSee('Muziekleer')->assertDontSee('value="Beeldatelier"');
+    }
+
 }
