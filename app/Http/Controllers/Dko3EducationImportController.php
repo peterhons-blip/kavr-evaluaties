@@ -80,7 +80,7 @@ class Dko3EducationImportController extends Controller
     {
         $errors = [];
         $resolved = [];
-        $students = Student::where('school_id',$school->id)->get();
+        $students = Student::withTrashed()->where('school_id',$school->id)->get();
         $byNumber = $students->keyBy('dko3_stamnummer');
         $byName = $students->groupBy(fn ($s) => self::normalized($s->last_name.', '.$s->first_name));
         $domains = EducationDomain::where('school_id',$school->id)->get()->keyBy(fn ($d) => self::normalized($d->code ?? ''));
@@ -94,6 +94,9 @@ class Dko3EducationImportController extends Controller
             if ($type === 'domains') {
                 $student = $byNumber->get($row['number']);
                 $domain = $domains->get(self::normalized($row['domain_code']));
+                if ($student && $student->trashed()) {
+                    $issues[] = 'Leerlingdossier is verwijderd: herstel deze leerling eerst via Leerlingen → Status Verwijderd';
+                }
                 if (! $student) {
                     if (($row['first_name'] ?? '') === '' || ($row['last_name'] ?? '') === '') {
                         $issues[] = 'Onbekend stamnummer: naam en voornaam ontbreken om leerling aan te maken';
@@ -115,6 +118,7 @@ class Dko3EducationImportController extends Controller
                 $choice = isset($overrides[$row['line']]) ? (int)$overrides[$row['line']] : null;
                 $chosen = $choice ? $matches->first(fn ($candidate) => (int)$candidate->id === $choice) : null;
                 $student = $matches->count() === 1 ? $matches->first() : $chosen;
+                if ($student && $student->trashed()) $issues[] = 'Leerlingdossier is verwijderd: herstel de leerling eerst';
                 if (! $student) $issues[] = $matches->count() === 0
                     ? 'Leerling niet gevonden'
                     : 'Dubbele leerlingnaam: kies het juiste stamnummer';
