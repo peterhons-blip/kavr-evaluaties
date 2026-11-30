@@ -7,11 +7,11 @@
         <thead>
             <tr>
                 <th><input type="checkbox" id="um-select-all" aria-label="Selecteer alle personeelsleden op deze pagina"></th>
-                <th>Personeelslid</th>
-                <th>School / rol</th>
-                <th>Platform</th>
-                <th>Toegang / account</th>
-                <th>Wachtwoord</th>
+                <th><button type="button" class="um-sort" data-sort="name" aria-label="Sorteer op Personeelslid">Personeelslid <span class="um-sort-arrow" aria-hidden="true">{{ $sort === 'name' ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+                <th><button type="button" class="um-sort" data-sort="role" aria-label="Sorteer op School / rol">School / rol <span class="um-sort-arrow" aria-hidden="true">{{ $sort === 'role' ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+                <th><button type="button" class="um-sort" data-sort="platform" aria-label="Sorteer op Platform">Platform <span class="um-sort-arrow" aria-hidden="true">{{ $sort === 'platform' ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+                <th><button type="button" class="um-sort" data-sort="account" aria-label="Sorteer op Toegang / account">Toegang / account <span class="um-sort-arrow" aria-hidden="true">{{ $sort === 'account' ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span></button></th>
+                <th><button type="button" class="um-sort" data-sort="password" aria-label="Sorteer op Wachtwoord">Wachtwoord <span class="um-sort-arrow" aria-hidden="true">{{ $sort === 'password' ? ($direction === 'asc' ? '▲' : '▼') : '↕' }}</span></button></th>
                 <th>Acties</th>
             </tr>
         </thead>
