@@ -73,6 +73,19 @@ class Dko3EducationImportController extends Controller
     }
 
     /**
+     * Sommige oudere domeinrecords bewaren "Muziek(Mu)" als code in plaats
+     * van "Mu". Interpreteer beide zonder de originele database te wijzigen.
+     */
+    private static function normalizedDomainCode(?string $code): string
+    {
+        $code = trim((string) $code);
+        if (preg_match('/\\(([A-Za-z]{2,8})\\)\\s*$/u', $code, $matches)) {
+            return self::normalized($matches[1]);
+        }
+        return self::normalized($code);
+    }
+
+    /**
      * Niet matchen op een gedeeltelijke naam. In het echte DKO3-vakkenbestand
      * ontbreken stamnummers; dubbelzinnige namen blijven dus onopgelost.
      */
@@ -83,7 +96,7 @@ class Dko3EducationImportController extends Controller
         $students = Student::withTrashed()->where('school_id',$school->id)->get();
         $byNumber = $students->keyBy('dko3_stamnummer');
         $byName = $students->groupBy(fn ($s) => self::normalized($s->last_name.', '.$s->first_name));
-        $domains = EducationDomain::where('school_id',$school->id)->get()->keyBy(fn ($d) => self::normalized($d->code ?? ''));
+        $domains = EducationDomain::where('school_id',$school->id)->get();
         $subjects = EducationSubject::where('school_id',$school->id)->get();
         $locations = SchoolLocation::where('school_id',$school->id)->get();
         $teachers = $school->users()->where('school_user.is_active',true)
@@ -93,7 +106,10 @@ class Dko3EducationImportController extends Controller
             $mapped = [];
             if ($type === 'domains') {
                 $student = $byNumber->get($row['number']);
-                $domain = $domains->get(self::normalized($row['domain_code']));
+                $domainMatches = $domains->filter(fn ($candidate) =>
+                    self::normalizedDomainCode($candidate->code) === self::normalized($row['domain_code'])
+                    && self::normalized($candidate->name) === self::normalized($row['domain_name']));
+                $domain = $domainMatches->count() === 1 ? $domainMatches->first() : null;
                 if ($student && $student->trashed()) {
                     $issues[] = 'Leerlingdossier is verwijderd: herstel deze leerling eerst via Leerlingen → Status Verwijderd';
                 }
@@ -108,8 +124,10 @@ class Dko3EducationImportController extends Controller
                         ];
                     }
                 }
-                if (! $domain || self::normalized($domain->name) !== self::normalized($row['domain_name'])) {
-                    $issues[] = 'Domein/code niet gevonden ('. $row['domain'].')';
+                if (! $domain) {
+                    $issues[] = $domainMatches->count() > 1
+                        ? 'Meerdere domeinen met dezelfde naam en code: '.$row['domain'].'; maak de dubbele domeinen eenduidig'
+                        : 'Domein/code niet gevonden ('.$row['domain'].'). Controleer de domeinnaam en code bij Domeinen en vakken';
                 }
                 if ($student) $mapped['student_id'] = $student->id;
                 if ($domain) $mapped['domain_id'] = $domain->id;
