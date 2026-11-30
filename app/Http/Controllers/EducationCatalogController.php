@@ -13,6 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 
 class EducationCatalogController extends Controller
 {
@@ -148,4 +150,75 @@ class EducationCatalogController extends Controller
         AccessAudit::record('education.subject.updated', $school, null, ['subject_id' => $subject->id]);
         return $this->redirectTo($request, $school)->with('success', 'Vak bijgewerkt.');
     }
+    /**
+     * Verwijder uitsluitend een ongebruikt domein. Bestaande vakken,
+     * graden, opleidingen of leerlinginschrijvingen blokkeren de actie.
+     */
+    public function destroyDomain(Request $request, EducationDomain $domain): RedirectResponse
+    {
+        [$school] = $this->context($request, true);
+        abort_unless((int) $domain->school_id === (int) $school->id, 404);
+        $request->validate(['confirm_delete' => ['required', 'accepted']]);
+
+        try {
+            DB::transaction(function () use ($domain, $school) {
+                DB::table('schools')->where('id', $school->id)->lockForUpdate()->first();
+                $dependencies = [
+                    'vakken' => DB::table('education_subjects')->where('school_id', $school->id)->where('education_domain_id', $domain->id)->exists(),
+                    'graden' => DB::table('education_domain_grades')->where('school_id', $school->id)->where('education_domain_id', $domain->id)->exists(),
+                    'studierichtingen' => DB::table('education_programs')->where('school_id', $school->id)->where('education_domain_id', $domain->id)->exists(),
+                    'leerlinginschrijvingen' => DB::table('student_domain_enrollments')->where('school_id', $school->id)->where('education_domain_id', $domain->id)->exists(),
+                ];
+                $used = array_keys(array_filter($dependencies));
+                if ($used) {
+                    throw ValidationException::withMessages([
+                        'domain' => 'Dit domein heeft gekoppelde '.implode(', ', $used).'. Zet het op Inactief om de historiek te bewaren.',
+                    ]);
+                }
+                $domain->delete();
+                AccessAudit::record('education.domain.deleted', $school, null, ['domain_id' => $domain->id]);
+            });
+        } catch (QueryException $e) {
+            throw ValidationException::withMessages([
+                'domain' => 'Verwijderen is niet mogelijk omdat er nog gekoppelde gegevens bestaan. Zet het domein op Inactief.',
+            ]);
+        }
+
+        return $this->redirectTo($request, $school)->with('success', 'Ongebruikt domein verwijderd.');
+    }
+
+    /**
+     * Verwijder alleen vakken zonder aanbod- of inschrijvingshistoriek.
+     */
+    public function destroySubject(Request $request, EducationSubject $subject): RedirectResponse
+    {
+        [$school] = $this->context($request, true);
+        abort_unless((int) $subject->school_id === (int) $school->id, 404);
+        $request->validate(['confirm_delete' => ['required', 'accepted']]);
+
+        try {
+            DB::transaction(function () use ($subject, $school) {
+                DB::table('schools')->where('id', $school->id)->lockForUpdate()->first();
+                $dependencies = [
+                    'leerlinginschrijvingen' => DB::table('student_subject_enrollments')->where('school_id', $school->id)->where('education_subject_id', $subject->id)->exists(),
+                    'vakkenaanbod' => DB::table('education_subject_offerings')->where('school_id', $school->id)->where('education_subject_id', $subject->id)->exists(),
+                ];
+                $used = array_keys(array_filter($dependencies));
+                if ($used) {
+                    throw ValidationException::withMessages([
+                        'subject' => 'Dit vak heeft gekoppelde '.implode(' en ', $used).'. Zet het op Inactief om de historiek te bewaren.',
+                    ]);
+                }
+                $subject->delete();
+                AccessAudit::record('education.subject.deleted', $school, null, ['subject_id' => $subject->id]);
+            });
+        } catch (QueryException $e) {
+            throw ValidationException::withMessages([
+                'subject' => 'Verwijderen is niet mogelijk omdat er nog gekoppelde gegevens bestaan. Zet het vak op Inactief.',
+            ]);
+        }
+
+        return $this->redirectTo($request, $school)->with('success', 'Ongebruikt vak verwijderd.');
+    }
+
 }
