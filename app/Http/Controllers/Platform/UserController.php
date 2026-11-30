@@ -27,6 +27,8 @@ class UserController extends Controller
             'school_status' => ['nullable', Rule::in(['active', 'inactive'])],
             'password' => ['nullable', Rule::in(['not_set', 'set', 'unknown'])],
             'per_page' => ['nullable', Rule::in(['20','50','100'])],
+            'sort' => ['nullable', Rule::in(['name','role','platform','account','password'])],
+            'direction' => ['nullable', Rule::in(['asc','desc'])],
         ]);
 
         $search = trim($filters['q'] ?? '');
@@ -36,6 +38,8 @@ class UserController extends Controller
         $schoolStatusFilter = $filters['school_status'] ?? '';
         $passwordFilter = $filters['password'] ?? '';
         $perPage = (int)($filters['per_page'] ?? 20);
+        $sort = $filters['sort'] ?? '';
+        $direction = $filters['direction'] ?? 'asc';
 
         // Combineer school en rol op DEZELFDE koppeling, zodat rollen van
         // een tweede school geen foutieve matches opleveren.
@@ -67,29 +71,47 @@ class UserController extends Controller
             ->when($passwordFilter === 'not_set', fn ($query) => $query->where('must_change_password', true))
             ->when($passwordFilter === 'set', fn ($query) => $query->whereNotNull('password_set_at'))
             ->when($passwordFilter === 'unknown', fn ($query) => $query->whereNull('password_set_at')->where('must_change_password',false))
-            // Platformbeheerders eerst, daarna hoogste actieve schoolrol.
-            // Bij filter op school telt uitsluitend de rol in die school mee.
-            ->orderByDesc('is_platform_admin')
-            ->orderByRaw(
-                "COALESCE((SELECT MIN(CASE rank_su.role
-                    WHEN 'school_admin' THEN 1
-                    WHEN 'director' THEN 2
-                    WHEN 'administration' THEN 3
-                    WHEN 'coordinator' THEN 4
-                    WHEN 'teacher' THEN 5
-                    WHEN 'jury' THEN 6
-                    WHEN 'viewer' THEN 7
-                    ELSE 8 END)
-                    FROM school_user AS rank_su
-                    WHERE rank_su.user_id = users.id
-                      AND rank_su.is_active = 1
-                      AND rank_su.dko3_hidden_at IS NULL"
-                . ($schoolId !== null ? " AND rank_su.school_id = ?" : "")
-                . "), 99)",
-                $schoolId !== null ? [$schoolId] : []
-            )
-            ->orderBy('last_name')
-            ->orderBy('first_name')
+            // Standaard: platformbeheerders, daarna hoogste actieve schoolrol.
+            // Expliciete kolomsortering geldt voor alle gevonden personeelsleden.
+            ->when($sort === '', function ($query) use ($schoolId) {
+                $query->orderByDesc('is_platform_admin')
+                    ->orderByRaw(
+                        "COALESCE((SELECT MIN(CASE rank_su.role
+                            WHEN 'school_admin' THEN 1
+                            WHEN 'director' THEN 2
+                            WHEN 'administration' THEN 3
+                            WHEN 'coordinator' THEN 4
+                            WHEN 'teacher' THEN 5
+                            WHEN 'jury' THEN 6
+                            WHEN 'viewer' THEN 7
+                            ELSE 8 END)
+                            FROM school_user AS rank_su
+                            WHERE rank_su.user_id = users.id
+                              AND rank_su.is_active = 1
+                              AND rank_su.dko3_hidden_at IS NULL"
+                        . ($schoolId !== null ? " AND rank_su.school_id = ?" : "")
+                        . "), 99)",
+                        $schoolId !== null ? [$schoolId] : []
+                    )->orderBy('last_name')->orderBy('first_name');
+            })
+            ->when($sort === 'name', fn ($query) => $query->orderBy('last_name', $direction)->orderBy('first_name', $direction))
+            ->when($sort === 'role', function ($query) use ($direction, $schoolId) {
+                $query->orderByRaw(
+                    "COALESCE((SELECT MIN(CASE rank_su.role
+                        WHEN 'school_admin' THEN 1 WHEN 'director' THEN 2
+                        WHEN 'administration' THEN 3 WHEN 'coordinator' THEN 4
+                        WHEN 'teacher' THEN 5 WHEN 'jury' THEN 6
+                        WHEN 'viewer' THEN 7 ELSE 8 END)
+                        FROM school_user AS rank_su WHERE rank_su.user_id = users.id
+                        AND rank_su.is_active = 1 AND rank_su.dko3_hidden_at IS NULL"
+                    . ($schoolId !== null ? " AND rank_su.school_id = ?" : "")
+                    . "), 99) ".($direction === 'desc' ? 'DESC' : 'ASC'),
+                    $schoolId !== null ? [$schoolId] : []
+                )->orderBy('last_name');
+            })
+            ->when($sort === 'platform', fn ($query) => $query->orderBy('is_platform_admin', $direction)->orderBy('last_name'))
+            ->when($sort === 'account', fn ($query) => $query->orderBy('is_active', $direction)->orderBy('last_name'))
+            ->when($sort === 'password', fn ($query) => $query->orderBy('must_change_password', $direction)->orderBy('password_set_at', $direction)->orderBy('last_name'))
             ->orderBy('id')
             ->paginate($perPage)
             ->withQueryString();
@@ -100,11 +122,11 @@ class UserController extends Controller
             ->get(['school_id', 'slug', 'name']);
 
         if ($request->ajax()) {
-            return view('platform.users.partials.results', compact('users', 'roleFilter', 'roles', 'schoolId'));
+            return view('platform.users.partials.results', compact('users', 'roleFilter', 'roles', 'schoolId', 'sort', 'direction'));
         }
 
         return view('platform.users.index', compact(
-            'users', 'search', 'schoolId', 'roleFilter', 'statusFilter', 'schoolStatusFilter', 'passwordFilter', 'perPage', 'schools', 'roles'
+            'users', 'search', 'schoolId', 'roleFilter', 'statusFilter', 'schoolStatusFilter', 'passwordFilter', 'perPage', 'schools', 'roles', 'sort', 'direction'
         ));
     }
 
