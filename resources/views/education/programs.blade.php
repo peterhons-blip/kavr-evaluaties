@@ -24,20 +24,24 @@
 <div class="ed-domain">
 <div class="ed-domain-title"><h3>{{ $domain->name }} <small>({{ $domain->code }})</small></h3><span>{{ ($domainGrades[$domain->id] ?? collect())->count() }} graden/trajecten</span></div>
 <div class="ed-scroll"><table class="ed-table">
-<thead><tr><th>Graad / traject</th><th>Code</th><th>Jongeren</th><th>Volwassenen</th><th>Bij 4e graad mogelijk?</th><th>Status</th>@if($canManage)<th></th>@endif</tr></thead>
+<thead><tr><th>Graad / traject</th><th>Code</th><th>Jongeren</th><th>Volwassenen</th><th>Bij 4e graad mogelijk?</th><th>Status</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
 <tbody>
 @forelse(($domainGrades[$domain->id] ?? collect()) as $grade)
 @if($canManage)
-<tr><td colspan="7"><form class="ed-edit-row" method="POST" action="{{ route($platform ? 'platform.education.grades.save' : 'school.education.grades.save', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
+<tr>
+<td>
+<form id="ed-grade-{{ $grade->id }}" method="POST" action="{{ route($platform ? 'platform.education.grades.save' : 'school.education.grades.save', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <input type="hidden" name="education_domain_id" value="{{ $domain->id }}">
-<input name="label" value="{{ $grade->label }}" required maxlength="100" aria-label="Graadnaam">
-<input name="grade_code" value="{{ $grade->grade_code }}" required maxlength="12" aria-label="Graadcode" readonly>
-<input name="years_youth" value="{{ $grade->years_youth }}" type="number" min="1" max="9" placeholder="—" aria-label="Leerjaren jongeren">
-<input name="years_adult" value="{{ $grade->years_adult }}" type="number" min="1" max="9" placeholder="—" aria-label="Leerjaren volwassenen">
-<label class="ed-check"><input name="can_combine_with_fourth" value="1" type="checkbox" @checked($grade->can_combine_with_fourth)> Ja</label>
-<select name="is_active" aria-label="Status"><option value="1" @selected($grade->is_active)>Actief</option><option value="0" @selected(! $grade->is_active)>Inactief</option></select>
-<button class="btn btn-secondary" type="submit">Opslaan</button>
-</form></td></tr>
+<input class="ed-cell-input" name="label" value="{{ $grade->label }}" required maxlength="100" aria-label="Graadnaam">
+</form>
+</td>
+<td><input class="ed-cell-input" form="ed-grade-{{ $grade->id }}" name="grade_code" value="{{ $grade->grade_code }}" required maxlength="12" aria-label="Graadcode" readonly></td>
+<td><input class="ed-cell-input" form="ed-grade-{{ $grade->id }}" name="years_youth" value="{{ $grade->years_youth }}" type="number" min="1" max="9" placeholder="—" aria-label="Leerjaren jongeren"></td>
+<td><input class="ed-cell-input" form="ed-grade-{{ $grade->id }}" name="years_adult" value="{{ $grade->years_adult }}" type="number" min="1" max="9" placeholder="—" aria-label="Leerjaren volwassenen"></td>
+<td><label class="ed-check"><input form="ed-grade-{{ $grade->id }}" name="can_combine_with_fourth" value="1" type="checkbox" @checked($grade->can_combine_with_fourth)> Ja</label></td>
+<td><select class="ed-cell-input" form="ed-grade-{{ $grade->id }}" name="is_active" aria-label="Status"><option value="1" @selected($grade->is_active)>Actief</option><option value="0" @selected(! $grade->is_active)>Inactief</option></select></td>
+<td><button class="btn btn-secondary" form="ed-grade-{{ $grade->id }}" type="submit">Opslaan</button></td>
+</tr>
 @else
 <tr><td>{{ $grade->label }}</td><td>{{ $grade->grade_code }}</td><td>{{ $grade->years_youth ?? '—' }}</td><td>{{ $grade->years_adult ?? '—' }}</td><td>{{ $grade->can_combine_with_fourth ? 'Ja' : 'Nee' }}</td><td>{{ $grade->is_active ? 'Actief' : 'Inactief' }}</td></tr>
 @endif
@@ -134,7 +138,7 @@
 
 @push('styles')<style>
 .ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.ed-section{margin-bottom:16px}.ed-section>summary{cursor:pointer;list-style:auto;font-size:16px;padding:4px 0}.ed-section>summary small{display:block;color:#708395;font-size:12px;font-weight:400;margin:6px 0 0 15px}
-.ed-section h2{margin:0 0 8px;font-size:18px}.ed-help{font-size:12px;color:#62758a;line-height:1.75;margin:8px 0 18px}.ed-domain{padding:16px 0;border-top:1px solid #e8eff3}.ed-domain-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.ed-domain h3{margin:0 0 10px;font-size:16px}.ed-domain-title span,.ed-domain-title small{font-size:11px;color:#73869b}.ed-scroll{overflow-x:auto}.ed-table{width:100%;border-collapse:collapse}.ed-table th,.ed-table td{padding:9px 5px;text-align:left;border-bottom:1px solid #e7eef3;font-size:11px}.ed-table th{color:#60748a;white-space:nowrap}.ed-edit-row{display:grid;grid-template-columns: minmax(110px,2fr) 65px 80px 80px minmax(90px,1fr) 100px 80px;gap:8px;align-items:center}.ed-edit-row input,.ed-edit-row select,.ed-form input,.ed-form select,.ed-switch select{border:1px solid #d2e0e8;border-radius:8px;min-width:0;width:100%;height:37px;padding:6px 9px;background:#fff;color:#152f45;font:inherit;font-size:12px}.ed-check{display:flex!important;align-items:center;flex-direction:row!important;gap:7px;min-width:130px;font-size:11px}.ed-check input{width:auto;height:auto}.ed-add-grade{padding:10px 0}.ed-add-grade>summary{cursor:pointer;font-size:12px;color:#197a84;font-weight:700}.ed-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}.ed-form label,.ed-switch label{display:flex;flex:1;flex-direction:column;gap:5px;min-width:155px;font-size:11px;font-weight:700;color:#5a7187}.ed-form>input,.ed-form>select{flex:1;min-width:110px;max-width:220px}.ed-inner{padding:16px 0 3px}.ed-item{border-top:1px solid #e8eff3;padding:13px 0;font-size:12px}.ed-item span,.ed-item small{color:#718096;font-size:11px}.ed-alert{padding:14px;background:#e7f6ec;color:#236c49;border-radius:8px;margin-bottom:14px}.ed-error{background:#fff0f0;color:#a52e40}.ed-error p{margin:5px 0}.ed-switch{display:flex;gap:10px;align-items:end;margin-bottom:16px}.ed-muted{color:#7a8a99}@media(max-width:850px){.ed-edit-row{min-width:760px}.ed-form>input,.ed-form>select{max-width:none}.ed-switch{flex-wrap:wrap}}
+.ed-section h2{margin:0 0 8px;font-size:18px}.ed-help{font-size:12px;color:#62758a;line-height:1.75;margin:8px 0 18px}.ed-domain{padding:16px 0;border-top:1px solid #e8eff3}.ed-domain-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.ed-domain h3{margin:0 0 10px;font-size:16px}.ed-domain-title span,.ed-domain-title small{font-size:11px;color:#73869b}.ed-scroll{overflow-x:auto}.ed-table{width:100%;border-collapse:collapse}.ed-table th,.ed-table td{padding:9px 5px;text-align:left;border-bottom:1px solid #e7eef3;font-size:11px}.ed-table{table-layout:fixed;min-width:860px}.ed-table th{color:#60748a;white-space:nowrap}.ed-table th:nth-child(1){width:35%}.ed-table th:nth-child(2){width:6%}.ed-table th:nth-child(3),.ed-table th:nth-child(4){width:9%}.ed-table th:nth-child(5){width:22%}.ed-table th:nth-child(6){width:11%}.ed-table th:nth-child(7){width:8%}.ed-cell-input,.ed-form input,.ed-form select,.ed-switch select{border:1px solid #d2e0e8;border-radius:8px;min-width:0;width:100%;height:37px;padding:6px 9px;background:#fff;color:#152f45;font:inherit;font-size:12px}.ed-cell-input{box-sizing:border-box}.ed-table td form{margin:0}.ed-table td .btn{white-space:nowrap}.ed-check{display:flex!important;align-items:center;flex-direction:row!important;gap:7px;min-width:0;font-size:11px}.ed-check input{width:auto;height:auto}.ed-add-grade{padding:10px 0}.ed-add-grade>summary{cursor:pointer;font-size:12px;color:#197a84;font-weight:700}.ed-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}.ed-form label,.ed-switch label{display:flex;flex:1;flex-direction:column;gap:5px;min-width:155px;font-size:11px;font-weight:700;color:#5a7187}.ed-form>input,.ed-form>select{flex:1;min-width:110px;max-width:220px}.ed-inner{padding:16px 0 3px}.ed-item{border-top:1px solid #e8eff3;padding:13px 0;font-size:12px}.ed-item span,.ed-item small{color:#718096;font-size:11px}.ed-alert{padding:14px;background:#e7f6ec;color:#236c49;border-radius:8px;margin-bottom:14px}.ed-error{background:#fff0f0;color:#a52e40}.ed-error p{margin:5px 0}.ed-switch{display:flex;gap:10px;align-items:end;margin-bottom:16px}.ed-muted{color:#7a8a99}@media(max-width:850px){.ed-form>input,.ed-form>select{max-width:none}.ed-switch{flex-wrap:wrap}}
 </style>@endpush
 @push('scripts')<script>
 (()=>{let p=document.getElementById('ep-year-program'),o=document.getElementById('ep-year-option');if(!p||!o)return;function update(){for(let option of o.options){if(!option.dataset.program)continue;option.disabled=option.dataset.program!==p.value;option.hidden=option.disabled;}if(o.selectedOptions[0]?.disabled)o.value='';}p.addEventListener('change',update);update()})();
