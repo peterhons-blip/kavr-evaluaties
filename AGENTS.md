@@ -130,3 +130,7 @@ De leerlingen- en domeininschrijvingsbestanden bevatten geen lesvestigingen; all
 ## Beheer en DKO3-vervolgstap november 2026
 
 Lees PROJECT_CONTEXT.md > 'ToDo schoolstructuur en beheer'. Gebruik nieuwe gedeelde onderwijsstructuurweergave en `education_domain_grades` voor graden, niet het oude handmatige vaste-leerjaar-denken. Kijk altijd de school- én platformroutes na en test tenant scoping. Schoolpersoneel-bulk verandert alleen school_user; nooit globaal users.is_active. DKO3-domainsimport mag ontbrekende leerlingen uit stamnummer + voornaam + achternaam aanmaken met preview, maar niet op basis van naam alleen koppelen. Specialisatie en graad 4 kunnen parallel bestaan: leerlingprogramma-inschrijvingen en evaluatietoewijzing volgen nog.
+
+## Parallelle 4e graad en specialisatie (30 nov 2026)
+
+Zie PROJECT_CONTEXT.md > 'Aanvulling eind november 2026'. `student_program_enrollments` laat verschillende opleidingsleerjaren in één schooljaar toe, ook 4.1 + S.1. De leerling-bewerkpagina voor school/platform biedt de manuele koppeling. Import leidt trajecten NIET af uit domeinexport. De latere ICJ/KCJ-entiteiten moeten altijd trajectgebonden zijn, want een leerling kan hetzelfde instrumentvak binnen 4e graad en specialisatie volgen. Behoud tenant checks en tests.
