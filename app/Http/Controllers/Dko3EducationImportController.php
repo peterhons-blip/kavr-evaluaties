@@ -198,6 +198,10 @@ class Dko3EducationImportController extends Controller
         return view('education.preview', $this->base($request,$school) + [
             'token'=>$token,'rows'=>$displayRows,'errors'=>$issues,'blocked'=>$blocked,
             'canResolve'=>$canResolve,
+            'newStudents'=>$type === 'domains'
+                ? collect($resolved)->filter(fn ($row) => isset($row['ids']['new_student']))
+                    ->pluck('source.number')->unique()->count()
+                : 0,
             'schoolYear'=>$year,'type'=>$type,'total'=>count($parsed['rows']),
         ]);
     }
