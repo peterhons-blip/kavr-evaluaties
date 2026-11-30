@@ -214,8 +214,10 @@ class Dko3EducationImportController extends Controller
                     str_starts_with($entry['issues'][0], 'Dubbele leerlingnaam') &&
                     count($entry['ids']['student_candidates'] ?? []) > 1
                 ));
+        // Toon een beperkt voorbeeld en enkele probleemregels; een grote
+        // DKO3-import mag niet honderden bijna identieke rijen uittekenen.
         $displayRows = collect($resolved)->take(30)
-            ->concat(collect($resolved)->filter(fn ($entry) => count($entry['issues']) > 0))
+            ->concat(collect($resolved)->filter(fn ($entry) => count($entry['issues']) > 0)->take(40))
             ->unique(fn ($entry) => $entry['source']['line'])->values()->all();
         return view('education.preview', $this->base($request,$school) + [
             'token'=>$token,'rows'=>$displayRows,'errors'=>$issues,'blocked'=>$blocked,
