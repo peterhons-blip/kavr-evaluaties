@@ -121,10 +121,10 @@ class StudentBulkManagementTest extends TestCase
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
         $this->get(route('school.students.index',[
             'sort'=>'number','direction'=>'desc',
-        ]))->assertOk()->assertSee('id="st-student-results"')
-          ->assertSee('data-sort="number"')->assertSeeInOrder(['0009','0002']);
+        ]))->assertOk()->assertSee('id="st-student-results"', false)
+          ->assertSee('data-sort="number"', false)->assertSeeInOrder(['0009','0002']);
         $this->get(route('school.students.index',['q'=>'Aerts']))
-            ->assertOk()->assertSee('Aerts')->assertDontSee('value="0009"');
+            ->assertOk()->assertSee('Aerts')->assertDontSee('value="0009"', false);
     }
 
 }
