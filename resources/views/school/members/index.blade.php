@@ -23,9 +23,28 @@
         <button type="submit" class="btn">Filteren</button>
         <a href="{{ route('school.members.index') }}" class="btn btn-secondary">Wissen</a>
     </form>
+    @if($canManage)
+    <form id="sm-bulk" class="sm-bulk" method="POST" action="{{ route('school.members.bulk') }}" onsubmit="return confirm('Bulkactie uitvoeren voor de geselecteerde personeelsleden van deze academie?');">
+        @csrf
+        <strong>Bulkacties</strong>
+        <label>Actie<select name="action" id="sm-bulk-action" required>
+            <option value="">Kies actie</option>
+            <option value="activate">Schooltoegang activeren</option>
+            <option value="deactivate">Schooltoegang deactiveren</option>
+            <option value="set_role">Schoolrol wijzigen</option>
+            <option value="send_setup_links">Wachtwoordinstellink mailen</option>
+        </select></label>
+        <label id="sm-bulk-role-label" hidden>Nieuwe schoolrol<select name="role" id="sm-bulk-role">
+            <option value="">Kies rol</option>@foreach($roles as $role)<option value="{{ $role->slug }}">{{ $role->name }}</option>@endforeach
+        </select></label>
+        <button class="btn" type="submit">Toepassen op selectie</button>
+        <small>Alleen aangevinkte personeelsleden op deze pagina; maximaal 100. Geen globale accountwijzigingen.</small>
+    </form>
+    @endif
     <div class="sm-scroll">
       <table class="sm-table">
         <thead><tr>
+            @if($canManage)<th><input type="checkbox" id="sm-select-all" aria-label="Alle bewerkbare personeelsleden op deze pagina selecteren"></th>@endif
             <th>Personeelslid</th>
             <th>Schoolrol</th>
             <th>Schoolstatus</th>
@@ -42,6 +61,7 @@
              $isAllowedToSend = (bool) $member->is_active && $isLinkedActive && ! $isFormerDko3;
           @endphp
           <tr>
+            @if($canManage)<td><input type="checkbox" class="sm-check" name="user_ids[]" value="{{ $member->id }}" form="sm-bulk" @disabled($isFormerDko3) aria-label="Selecteer {{ $member->full_name ?: $member->name }}"></td>@endif
             <td>
                 <div class="sm-person">
                     <span class="sm-avatar">{{ mb_strtoupper(mb_substr($member->first_name ?: $member->name ?: 'G',0,1)) }}</span>
@@ -95,7 +115,7 @@
               </td>
             @endif
           </tr>
-        @empty<tr><td colspan="{{ $canManage ? 6 : 5 }}" class="sm-empty">Geen personeelsleden gevonden.</td></tr>@endforelse
+        @empty<tr><td colspan="{{ $canManage ? 7 : 5 }}" class="sm-empty">Geen personeelsleden gevonden.</td></tr>@endforelse
         </tbody>
       </table>
     </div>
@@ -118,7 +138,7 @@
 @endsection
 @push('styles')
 <style>
-.sm-panel{margin-bottom:22px}.sm-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:15px;margin-bottom:20px}
+.sm-bulk{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f0f7f8;padding:14px;border:1px solid #d5e6e9;border-radius:10px;margin-bottom:16px}.sm-bulk label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#50677c}.sm-bulk select{height:40px;padding:0 10px;border:1px solid #cddfe6;border-radius:8px}.sm-bulk small{font-size:11px;color:#62788a}.sm-check,#sm-select-all{width:16px;height:16px}.sm-panel{margin-bottom:22px}.sm-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:15px;margin-bottom:20px}
 .sm-head h2{font-size:18px;margin:0 0 5px}.sm-head p,.sm-help{color:#718096;font-size:12px;line-height:1.7;margin:0}
 .sm-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;border-radius:10px;padding:16px;margin-bottom:20px;border:1px solid #e6edf0}
 .sm-filter label,.sm-add label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:700;color:#50677c;flex:1;min-width:145px}
@@ -132,4 +152,9 @@
 .sm-add{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:end}.sm-add label{min-width:0}.sm-add button{justify-self:start}.sm-add small{font-weight:400}.sm-help{margin-top:16px}.sm-alert{border-radius:9px;padding:15px;margin-bottom:16px}.sm-success{background:#eaf7ef;color:#267450}.sm-error{background:#fff0f0;color:#a64949}.sm-error p{margin:4px 0}
 @media(max-width:850px){.sm-summary{grid-template-columns:1fr}.sm-add{grid-template-columns:1fr}}
 </style>
+@endpush
+@push('scripts')
+<script>
+(()=>{let all=document.getElementById('sm-select-all');if(all)all.addEventListener('change',()=>document.querySelectorAll('.sm-check:not(:disabled)').forEach(c=>c.checked=all.checked));let a=document.getElementById('sm-bulk-action'),box=document.getElementById('sm-bulk-role-label'),role=document.getElementById('sm-bulk-role');if(a&&box&&role){let f=()=>{box.hidden=a.value!=='set_role';role.required=a.value==='set_role'};a.addEventListener('change',f);f()}})();
+</script>
 @endpush
