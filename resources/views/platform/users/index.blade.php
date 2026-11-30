@@ -98,9 +98,11 @@
                 <option value="100" @selected($perPage === 100)>100 personeelsleden</option>
             </select>
         </label>
+        <input type="hidden" name="sort" value="{{ $sort }}">
+        <input type="hidden" name="direction" value="{{ $direction }}">
         <div class="um-filter-actions">
-            <button type="button" id="um-reset" class="btn btn-secondary">Wissen</button>
             <button type="submit" class="btn um-submit">Zoeken</button>
+            <button type="button" id="um-reset" class="btn btn-secondary">Filters wissen</button>
         </div>
     </form>
 
@@ -154,7 +156,7 @@
 .um-field input:focus,.um-field select:focus{outline:2px solid #7dc8c2;outline-offset:1px;border-color:#369e96}
 .um-filter-actions{display:flex;gap:7px;align-items:center}
 .um-filter-actions .btn{height:42px;white-space:nowrap}
-.um-submit{display:none}
+.um-submit{display:inline-flex}.um-sort{padding:5px 2px;background:transparent;border:0;color:inherit;font:inherit;font-weight:800;text-transform:uppercase;cursor:pointer;white-space:nowrap}.um-sort:hover,.um-sort:focus-visible{color:#168b93}.um-sort-arrow{font-size:11px;color:#0d969d;margin-left:4px}
 .um-feedback{font-size:11px;color:#718096;min-height:0;margin:0}
 .um-feedback:not(:empty){margin-bottom:9px}
 .um-results-heading{display:flex;gap:7px;align-items:center;font-size:12px;margin-bottom:12px}
@@ -335,10 +337,23 @@
         form.querySelector('#um-status').value = '';
         form.querySelector('#um-password').value = '';
         form.querySelector('#um-per-page').value = '20';
+        form.querySelector('input[name=sort]').value = '';
+        form.querySelector('input[name=direction]').value = 'asc';
         updateRoleOptions();
         refresh();
     });
     results.addEventListener('click', function (event) {
+        const button = event.target.closest('.um-sort');
+        if (button) {
+            event.preventDefault();
+            clearTimeout(debounce);
+            const sort = form.querySelector('input[name=sort]');
+            const direction = form.querySelector('input[name=direction]');
+            direction.value = sort.value === button.dataset.sort && direction.value === 'asc' ? 'desc' : 'asc';
+            sort.value = button.dataset.sort;
+            load(currentUrl(), true);
+            return;
+        }
         const link = event.target.closest('.um-pagination a[href]');
         if (!link) return;
         event.preventDefault();
