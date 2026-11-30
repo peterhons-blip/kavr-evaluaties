@@ -23,6 +23,15 @@ final class Dko3EducationSpreadsheet
             }
             if (count($found) === count($aliases)) {
                 $headers = $found;
+                if ($type === 'domains') {
+                    // De volledige DKO3-inschrijvingenexport bevat ook de
+                    // leerlingidentiteit: één bestand volstaat voor beide.
+                    foreach ($row as $col => $value) {
+                        $key = preg_replace('/[^a-z]/u', '', mb_strtolower(trim((string)$value)));
+                        if ($key === 'voornaam') $headers['first_name'] = $col;
+                        if ($key === 'naam' || $key === 'familienaam') $headers['last_name'] = $col;
+                    }
+                }
                 $headerRow = $index;
                 break;
             }
@@ -47,6 +56,11 @@ final class Dko3EducationSpreadsheet
                 if (! preg_match('/^[0-9]{1,32}$/D', $item['number']) ||
                     ! preg_match('/^(.+?)\\s*\\(([A-Za-z]{2,8})\\)$/u', $item['domain'], $matches)) {
                     $errors[] = 'Rij '.($index + 1).': ongeldig stamnummer of domein (verwacht: Muziek (Mu)).';
+                    continue;
+                }
+                if (($item['first_name'] ?? '') !== '' && mb_strlen($item['first_name']) > 150 ||
+                    ($item['last_name'] ?? '') !== '' && mb_strlen($item['last_name']) > 150) {
+                    $errors[] = 'Rij '.($index + 1).': leerlingnaam is te lang.';
                     continue;
                 }
                 $item['domain_name'] = trim($matches[1]);
