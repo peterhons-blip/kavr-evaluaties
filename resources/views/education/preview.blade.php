@@ -3,7 +3,9 @@
 @section('page-title','DKO3 onderwijsimports')
 @section('content')
 <div class="page-header"><h1>Controleer {{ $type === 'domains' ? 'domeininschrijvingen' : 'vakinschrijvingen' }}</h1>
-<p>{{ $school->name }} · {{ $schoolYear }} · {{ $total }} regels. Nog niets gewijzigd.</p></div>
+<p>{{ $school->name }} · {{ $schoolYear }} · {{ $total }} regels. Nog niets gewijzigd.</p>
+@if($type === 'domains')<p><strong>{{ $newStudents }} nieuwe leerlingdossiers</strong> worden toegevoegd als je bevestigt. De domeininschrijvingen worden daarnaast per schooljaar gekoppeld. Bestaande leerlingdossiers worden niet overschreven.</p>@endif
+</div>
 @if($errors)<div class="dp-error"><strong>{{ $blocked }} regels vragen aandacht.</strong>
 <p>@if($canResolve)Kies bij de dubbelzinnige leerlingnamen het juiste stamnummer. Pas na jouw keuze kan de import worden uitgevoerd.@else De import is geblokkeerd zolang koppelingen niet eenduidig zijn. Maak ontbrekende vakken, vestigingen of personeelsleden eerst aan of corrigeer het Excel-bestand.@endif</p>
 @foreach($errors as $error)<p>{{ $error }}</p>@endforeach
@@ -27,7 +29,7 @@
 @endforeach
 </select></label>
 @else
-{{ $row['issues'] ? implode('; ', $row['issues']) : 'OK' }}
+{{ $row['issues'] ? implode('; ', $row['issues']) : (isset($row['ids']['new_student']) ? 'Nieuw leerlingdossier + domein' : 'OK') }}
 @endif
 </td></tr>
 @endforeach
