@@ -2,9 +2,13 @@
 @section('title','DKO3 onderwijsimports')
 @section('page-title','DKO3 onderwijsimports')
 @section('content')
-<div class="page-header"><h1>Importeren vanuit DKO3</h1>
-<p>{{ $school->name }} · Voor de evaluaties heb je twee imports nodig: <strong>leerlingen met hun domeinen</strong> en daarna <strong>vakken met leerkrachten en vestigingen</strong>.</p>
+<div class="page-header"><h1>{{ request('mode') === 'subjects' ? 'Vakinschrijvingen koppelen vanuit DKO3' : 'DKO3-imports' }}</h1>
+<p>{{ $school->name }} · {{ request('mode') === 'subjects' ? 'Koppel bestaande leerlingen aan hun vakken, leerkrachten, graden en vestigingsplaatsen.' : 'Importeer leerling- en domeingegevens bij Leerlingen; koppel vervolgens vakken vanuit DKO3.' }}</p>
 </div>
+@if(request('mode') === 'subjects')
+<div class="di-note" style="margin-bottom:18px!important"><strong>Leerlingen of domeinen importeren?</strong> Dat doe je voortaan bij <a href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id'=>$school->id] : []) }}">Leerlingen → Importeren uit DKO3</a>. Hier importeer je de koppelingen uit <strong>Lijsten → Alle vakken</strong>.</div>
+@endif
+@if(request('mode') !== 'subjects')
 <div class="card di-panel di-explain">
 <h2>Welke lijst uit DKO3 gebruik je?</h2>
 <div class="di-list-examples">
@@ -14,6 +18,7 @@
 </div>
 <p class="di-note"><strong>Waarom 600 versus 647?</strong> Dat zijn 600 leerlingen tegenover 647 domeininschrijvingen, dus 47 extra inschrijvingsregels. Of precies dezelfde 600 leerlingen in beide bestanden zitten, controleren we op het unieke stamnummer. Het aantal regels alleen bewijst dat niet. De eerste twee lijsten hoef je dus niet standaard allebei te importeren.</p>
 </div>
+@endif
 @if(session('success'))<div class="di-ok">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="di-error"><strong>Import niet uitgevoerd.</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach@if(session('import_errors'))@foreach(session('import_errors') as $err)<p>{{ $err }}</p>@endforeach@endif</div>@endif
 <div class="di-grid">
@@ -24,6 +29,7 @@
   'columns'=>'leerling, vak, graad, vestigingsplaats, leerkracht',
   'explanation'=>'Kies in DKO3 Lijsten → Alle vakken. Artelynx koppelt per leerling het vak, de graad-/leerjaarcode, leerkracht en vestigingsplaats. Leerlingen, vakken, personeel en vestigingen moeten al bestaan. Onduidelijke koppelingen blokkeren de import.'],
 ] as $step)
+@if(request('mode') !== 'subjects' || $step['type'] === 'subjects')
 <div class="card di-panel">
 <h2>{{ $step['title'] }}</h2>
 <p>{{ $step['explanation'] }}</p>
@@ -36,6 +42,7 @@
 <button class="btn" type="submit">Bestand controleren</button>
 </form>
 </div>
+@endif
 @endforeach
 </div>
 <div class="card di-panel">
