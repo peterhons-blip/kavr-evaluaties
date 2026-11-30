@@ -35,12 +35,12 @@
 
     <div class="ec-quickbar">
       <label>Zoek domein<input id="ec-domain-search" type="search" placeholder="Zoek op naam of code…" autocomplete="off"></label>
-      <label>Sorteer domeinen<select id="ec-domain-sort"><option value="name">Naam A–Z</option><option value="name-desc">Naam Z–A</option><option value="count-desc">Meeste vakken eerst</option><option value="count-asc">Minste vakken eerst</option></select></label>
+      <span class="ec-sort-help">Klik op de pijltjes in de kolomtitels om te sorteren.</span>
       <span class="ec-filter-count" id="ec-domain-count"></span>
     </div>
     <div class="ec-scroll"><table class="ec-table ec-domain-table" id="ec-domain-table">
       <thead><tr>
-        <th>Domein</th><th>Aantal vakken</th>
+        <th><button type="button" class="ec-sort ec-domain-sort" data-sort="name" aria-label="Sorteer domeinen op naam">Domein <span class="ec-arrow" aria-hidden="true">▲</span></button></th><th><button type="button" class="ec-sort ec-domain-sort" data-sort="count" aria-label="Sorteer op aantal vakken">Aantal vakken <span class="ec-arrow" aria-hidden="true">↕</span></button></th>
         @if($canManage)<th>Naam aanpassen</th><th>Domeincode</th><th>Status wijzigen</th><th>Acties</th>
         @else<th>Status</th>@endif
       </tr></thead>
@@ -93,16 +93,17 @@
       <label>Zoek vak<input type="search" name="q" value="{{ $catalogFilters['search'] }}" placeholder="Vak, instrument of code…" autocomplete="off"></label>
       <label>Domein<select name="domain_id"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected((string)$catalogFilters['selectedDomain']===(string)$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
       <label>Status<select name="status"><option value="all" @selected($catalogFilters['statusFilter']==='all')>Alle statussen</option><option value="active" @selected($catalogFilters['statusFilter']==='active')>Actief</option><option value="inactive" @selected($catalogFilters['statusFilter']==='inactive')>Inactief</option></select></label>
-      <label>Sorteren<select name="sort"><option value="domain" @selected($catalogFilters['sort']==='domain')>Domein</option><option value="name" @selected($catalogFilters['sort']==='name')>Vaknaam</option><option value="status" @selected($catalogFilters['sort']==='status')>Status</option></select></label>
-      <label>Volgorde<select name="direction"><option value="asc" @selected($catalogFilters['direction']==='asc')>Oplopend</option><option value="desc" @selected($catalogFilters['direction']==='desc')>Aflopend</option></select></label>
-      <button class="btn" type="submit">Filteren</button>
+      <input type="hidden" name="sort" value="{{ $catalogFilters['sort'] }}">
+      <input type="hidden" name="direction" value="{{ $catalogFilters['direction'] }}">
+      <span class="ec-sort-help">Filters worden automatisch toegepast.</span>
       <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.index' : 'school.education.index', $platform ? ['school_id'=>$school->id] : []) }}">Wissen</a>
-      <span class="ec-filter-count">{{ $subjects->total() }} vakken gevonden</span>
+      <span class="ec-filter-count" id="ec-subject-count">{{ $subjects->total() }} vakken gevonden</span>
     </form>
+    <div id="ec-subject-results">
     <div class="ec-scroll"><table class="ec-table ec-subject-table">
-      <thead><tr><th>Domein</th><th>Vaknaam</th><th>Instrument / specialisatie</th>
-        @if($canManage)<th>DKO3-code</th><th>Evaluatievorm</th><th>Status wijzigen</th><th>Acties</th>
-        @else<th>Evaluatievorm</th><th>Status</th>@endif
+      <thead><tr><th><button type="button" class="ec-sort ec-subject-sort" data-sort="domain" data-direction="{{ $catalogFilters['sort']==='domain' ? $catalogFilters['direction'] : '' }}">Domein <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='domain' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="name" data-direction="{{ $catalogFilters['sort']==='name' ? $catalogFilters['direction'] : '' }}">Vaknaam <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='name' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Instrument / specialisatie</th>
+        @if($canManage)<th>DKO3-code</th><th>Evaluatievorm</th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="status" data-direction="{{ $catalogFilters['sort']==='status' ? $catalogFilters['direction'] : '' }}">Status <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='status' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Acties</th>
+        @else<th>Evaluatievorm</th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="status" data-direction="{{ $catalogFilters['sort']==='status' ? $catalogFilters['direction'] : '' }}">Status <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='status' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>@endif
       </tr></thead>
       <tbody>
       @forelse($subjects as $subject)
@@ -135,6 +136,7 @@
       </tbody>
     </table></div>
     <div class="ec-pages">{{ $subjects->links('vendor.pagination.artelynx') }}</div>
+    </div>
 </div>
 
 <div class="card ec-panel"><h2>3. Leerlingen en vakken koppelen</h2><p>Nieuwe leerlingen en hun domeininschrijvingen importeer je onder <strong>Leerlingen → Importeren uit DKO3</strong> met de lijst <em>Alle inschrijvingen</em>. Hier in het onderwijsaanbod kun je de DKO3-lijst <em>Alle vakken</em> verwerken om bestaande leerlingen te koppelen aan vakken, leerkrachten en vestigingen. Verwijderen van domeinen of vakken wist nooit leerlinghistoriek.</p>
@@ -142,7 +144,7 @@
 </div>
 @endsection
 @push('styles')<style>
-.ec-quickbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:#f6fafb;border:1px solid #e5edf2;border-radius:10px;padding:13px 15px;margin-bottom:15px}.ec-quickbar label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:11px;color:#52677e;min-width:145px;flex:1}.ec-quickbar label:first-child{min-width:190px;flex:1.6}.ec-quickbar input,.ec-quickbar select{height:39px;border:1px solid #d5e0e8;background:#fff;border-radius:8px;padding:0 10px;font:inherit;font-size:12px;width:100%;color:#142b45}.ec-filter-count{font-size:11px;color:#70829c;white-space:nowrap;margin-bottom:11px}.ec-links{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.ec-panel{margin:0 0 21px}.ec-school-switch{margin-bottom:20px;display:flex;align-items:end;gap:15px}.ec-school-switch label{min-width:260px}
+.ec-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-transform:uppercase;cursor:pointer;padding:7px 4px;white-space:nowrap}.ec-sort:hover,.ec-sort:focus-visible{color:#167f88}.ec-arrow{font-size:11px;margin-left:4px;color:#0b8d93}.ec-sort-help{font-size:11px;color:#6b8192;align-self:center}.ec-loading{opacity:.55;pointer-events:none}.ec-quickbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:#f6fafb;border:1px solid #e5edf2;border-radius:10px;padding:13px 15px;margin-bottom:15px}.ec-quickbar label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:11px;color:#52677e;min-width:145px;flex:1}.ec-quickbar label:first-child{min-width:190px;flex:1.6}.ec-quickbar input,.ec-quickbar select{height:39px;border:1px solid #d5e0e8;background:#fff;border-radius:8px;padding:0 10px;font:inherit;font-size:12px;width:100%;color:#142b45}.ec-filter-count{font-size:11px;color:#70829c;white-space:nowrap;margin-bottom:11px}.ec-links{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.ec-panel{margin:0 0 21px}.ec-school-switch{margin-bottom:20px;display:flex;align-items:end;gap:15px}.ec-school-switch label{min-width:260px}
 .ec-header{margin-bottom:20px}.ec-panel h2{font-size:18px;margin:0 0 7px}.ec-header p,.ec-panel>p{font-size:12px;line-height:1.8;color:#718096;margin:0 0 16px}
 .ec-add{display:flex;align-items:end;gap:11px;flex-wrap:wrap;background:#f6fafb;border:1px solid #e5edf2;padding:16px;border-radius:10px;margin-bottom:16px}
 .ec-add label,.ec-school-switch label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:750;color:#52677e;flex:1;min-width:150px}.ec-add small{font-weight:400}
@@ -158,14 +160,75 @@
 @push('scripts')
 <script>
 (()=>{
-const table=document.getElementById('ec-domain-table'),search=document.getElementById('ec-domain-search'),sort=document.getElementById('ec-domain-sort'),count=document.getElementById('ec-domain-count');
-if(table && search && sort){
-const body=table.querySelector('tbody'),rows=[...body.querySelectorAll('tr[data-name]')];
-const update=()=>{const q=search.value.toLocaleLowerCase().trim();const filtered=rows.filter(r=>r.dataset.name.includes(q)||r.dataset.code.includes(q));const mode=sort.value;
-filtered.sort((a,b)=>mode==='count-desc' ? Number(b.dataset.count)-Number(a.dataset.count) : mode==='count-asc' ? Number(a.dataset.count)-Number(b.dataset.count) : mode==='name-desc' ? b.dataset.name.localeCompare(a.dataset.name,'nl') : a.dataset.name.localeCompare(b.dataset.name,'nl'));
-rows.forEach(r=>r.hidden=true);filtered.forEach(r=>{r.hidden=false;body.appendChild(r);});count.textContent=filtered.length+' domeinen zichtbaar';};
-search.addEventListener('input',update);sort.addEventListener('change',update);update();
+const table=document.getElementById('ec-domain-table'),search=document.getElementById('ec-domain-search'),count=document.getElementById('ec-domain-count');
+if(table && search){
+  const body=table.querySelector('tbody'),rows=[...body.querySelectorAll('tr[data-name]')];
+  let field='name',direction='asc';
+  const update=()=>{
+    const query=search.value.toLocaleLowerCase().trim();
+    const filtered=rows.filter(row=>row.dataset.name.includes(query)||row.dataset.code.includes(query));
+    filtered.sort((a,b)=>{
+      let comparison=field==='count' ? Number(a.dataset.count)-Number(b.dataset.count) : a.dataset.name.localeCompare(b.dataset.name,'nl');
+      return direction==='desc'?-comparison:comparison;
+    });
+    rows.forEach(row=>row.hidden=true);
+    filtered.forEach(row=>{row.hidden=false;body.appendChild(row);});
+    count.textContent=filtered.length+' domeinen zichtbaar';
+    table.querySelectorAll('.ec-domain-sort').forEach(button=>{
+      button.querySelector('.ec-arrow').textContent=button.dataset.sort===field?(direction==='asc'?'▲':'▼'):'↕';
+    });
+  };
+  search.addEventListener('input',update);
+  table.querySelectorAll('.ec-domain-sort').forEach(button=>button.addEventListener('click',()=>{
+    const next=button.dataset.sort;direction=next===field?(direction==='asc'?'desc':'asc'):'asc';field=next;update();
+  }));
+  update();
 }
+const form=document.getElementById('ec-subject-filter'),results=document.getElementById('ec-subject-results'),countText=document.getElementById('ec-subject-count');
+if(!form||!results)return;
+let pending=null,controller=null;
+const refresh=async(url,push=true)=>{
+  if(controller)controller.abort();
+  controller=new AbortController();
+  results.classList.add('ec-loading');
+  try{
+    const response=await fetch(url,{headers:{'X-Requested-With':'XMLHttpRequest','Accept':'text/html'},signal:controller.signal,credentials:'same-origin'});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const html=await response.text();
+    const documentResult=new DOMParser().parseFromString(html,'text/html');
+    const next=documentResult.getElementById('ec-subject-results');
+    if(!next)throw Error('Geen resultaten ontvangen');
+    results.innerHTML=next.innerHTML;
+    const updatedCount=documentResult.getElementById('ec-subject-count');
+    if(updatedCount&&countText)countText.textContent=updatedCount.textContent;
+    if(push)history.pushState({catalog:true},'',url);
+  }catch(error){
+    if(error.name!=='AbortError')window.location.assign(url);
+  }finally{results.classList.remove('ec-loading');}
+};
+const link=()=>{const params=new URLSearchParams(new FormData(form));params.delete('page');return form.action+'?'+params.toString();};
+const schedule=()=>{clearTimeout(pending);pending=setTimeout(()=>refresh(link()),250);};
+form.addEventListener('submit',event=>{event.preventDefault();clearTimeout(pending);refresh(link());});
+form.querySelectorAll('select').forEach(element=>element.addEventListener('change',schedule));
+form.querySelector('input[name=q]').addEventListener('input',schedule);
+form.querySelector('a.btn-secondary')?.addEventListener('click',event=>{event.preventDefault();form.reset();form.querySelector('input[name=sort]').value='domain';form.querySelector('input[name=direction]').value='asc';refresh(link());});
+results.addEventListener('click',event=>{
+  const sortButton=event.target.closest('.ec-subject-sort');
+  if(sortButton){event.preventDefault();const sort=form.querySelector('input[name=sort]'),direction=form.querySelector('input[name=direction]');
+    direction.value=sort.value===sortButton.dataset.sort&&direction.value==='asc'?'desc':'asc';
+    sort.value=sortButton.dataset.sort;refresh(link());return;
+  }
+  const linkElement=event.target.closest('.ec-pages a[href]');
+  if(linkElement){event.preventDefault();refresh(linkElement.href);}
+});
+window.addEventListener('popstate',()=>{
+  const params=new URLSearchParams(location.search);
+  for(const name of ['q','domain_id','status','sort','direction']){
+    const field=form.elements.namedItem(name);
+    if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'domain':name==='direction'?'asc':'');
+  }
+  refresh(location.href,false);
+});
 })();
 </script>
 @endpush
