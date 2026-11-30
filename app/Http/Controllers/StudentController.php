@@ -301,6 +301,14 @@ class StudentController extends Controller
                 ->with('import_errors', $parsed['errors']);
         }
         $rows = $parsed['rows'];
+        $removedNumbers = Student::onlyTrashed()->where('school_id', $school->id)
+            ->whereIn('dko3_stamnummer', array_column($rows, 'dko3_stamnummer'))
+            ->pluck('dko3_stamnummer');
+        if ($removedNumbers->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'file' => $removedNumbers->count().' leerlingdossier(s) zijn eerder verwijderd. Herstel ze eerst via de filter Verwijderd voordat je opnieuw importeert.',
+            ]);
+        }
         $existing = Student::where('school_id', $school->id)
             ->whereIn('dko3_stamnummer', array_column($rows, 'dko3_stamnummer'))
             ->get()->keyBy('dko3_stamnummer');
@@ -354,6 +362,12 @@ class StudentController extends Controller
         if (!is_array($rows) || count($rows) === 0 || count($rows) > 20000) abort(422);
 
         $schoolYear = $snapshot['school_year'] ?? null;
+        if (Student::onlyTrashed()->where('school_id', $school->id)
+            ->whereIn('dko3_stamnummer', array_column($rows, 'dko3_stamnummer'))->exists()) {
+            throw ValidationException::withMessages([
+                'file' => 'Eén of meer leerlingen zijn intussen verwijderd. Herstel ze eerst en start de import opnieuw.',
+            ]);
+        }
         $result = DB::transaction(function () use ($school, $rows, $schoolYear) {
             DB::table('schools')->where('id', $school->id)->lockForUpdate()->first();
             $created = 0;
