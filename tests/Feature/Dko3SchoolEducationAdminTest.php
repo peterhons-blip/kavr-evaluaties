@@ -264,10 +264,10 @@ class Dko3SchoolEducationAdminTest extends TestCase
             ]);
         }
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
-        $source="stamnummer;naam;voornaam;domein\\n"
-            ."001002003;Voorbeeld;Mila;Beeld (Be)\\n"
-            ."001002003;Voorbeeld;Mila;Muziek (Mu)\\n"
-            ."001002004;Tweede;Lina;Woord (Wo)\\n";
+        $source="stamnummer;naam;voornaam;domein\n"
+            ."001002003;Voorbeeld;Mila;Beeld (Be)\n"
+            ."001002003;Voorbeeld;Mila;Muziek (Mu)\n"
+            ."001002004;Tweede;Lina;Woord (Wo)\n";
         $this->post(route('school.education.imports.preview'),[
             'type'=>'domains','school_year'=>'2026-2027',
             'file'=>UploadedFile::fake()->createWithContent('inschrijvingen.csv',$source),
@@ -287,7 +287,7 @@ class Dko3SchoolEducationAdminTest extends TestCase
         EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
         EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek (oud)','code'=>'Mu','is_active'=>true]);
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
-        $source="stamnummer;naam;voornaam;domein\\n001002003;Voorbeeld;Mila;Muziek (Mu)\\n";
+        $source="stamnummer;naam;voornaam;domein\n001002003;Voorbeeld;Mila;Muziek (Mu)\n";
         $this->post(route('school.education.imports.preview'),[
             'type'=>'domains','school_year'=>'2026-2027',
             'file'=>UploadedFile::fake()->createWithContent('inschrijvingen.csv',$source),
