@@ -121,7 +121,7 @@ class StudentController extends Controller
             'student_ids' => ['required','array','min:1','max:100'],
             'student_ids.*' => ['required','integer','distinct'],
             'action' => ['required',Rule::in(['activate','deactivate','delete','restore'])],
-            'confirm_delete' => ['required_if:action,delete','nullable','accepted'],
+            'confirm_delete' => ['exclude_unless:action,delete','required','accepted'],
         ]);
         $students = Student::withTrashed()->where('school_id',$school->id)
             ->whereIn('id',$data['student_ids'])->get();
