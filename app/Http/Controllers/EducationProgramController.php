@@ -159,6 +159,25 @@ class EducationProgramController extends Controller
             'study_year'=>['nullable','integer','min:1','max:9'],
         ]);
         $program=EducationProgram::where('school_id',$school->id)->findOrFail($data['education_program_id']);
+        // Code is leidend: 3.2 betekent graad 3, tweede leerjaar.
+        // Ook C.1 en S.2 blijven tekstcodes.
+        preg_match('/^([1-4CS])\\.([1-9])$/iD', $data['code'], $parts);
+        $data['code']=strtoupper($data['code']);
+        $data['grade']=strtoupper($parts[1]);
+        $data['study_year']=(int)$parts[2];
+        $gradeConfig=EducationDomainGrade::where('school_id',$school->id)
+            ->where('education_domain_id',$program->education_domain_id)
+            ->where('grade_code',$data['grade'])->first();
+        if ($gradeConfig) {
+            $maxYear=$program->audience==='adult' && $gradeConfig->years_adult !== null
+                ? (int)$gradeConfig->years_adult
+                : max((int)$gradeConfig->years_youth, (int)$gradeConfig->years_adult);
+            if ($data['study_year'] > $maxYear) {
+                throw ValidationException::withMessages([
+                    'code'=>'Deze graad heeft volgens de domeininstellingen maximaal '.$maxYear.' leerjaren voor dit traject.',
+                ]);
+            }
+        }
         $optionId=$data['education_option_id']??null;
         if($optionId) EducationOption::where('school_id',$school->id)->where('education_program_id',$program->id)->findOrFail($optionId);
         $exists=EducationGradeYear::where('education_program_id',$program->id)->where('education_option_id',$optionId)
@@ -227,6 +246,23 @@ class EducationProgramController extends Controller
             'study_year'=>['nullable','integer','min:1','max:9'],
             'is_active'=>['required','boolean'],
         ]);
+        preg_match('/^([1-4CS])\\.([1-9])$/iD', $data['code'], $parts);
+        $data['code']=strtoupper($data['code']);
+        $data['grade']=strtoupper($parts[1]);
+        $data['study_year']=(int)$parts[2];
+        $gradeConfig=EducationDomainGrade::where('school_id',$school->id)
+            ->where('education_domain_id',$gradeYear->program->education_domain_id)
+            ->where('grade_code',$data['grade'])->first();
+        if ($gradeConfig) {
+            $maxYear=$gradeYear->program->audience==='adult' && $gradeConfig->years_adult !== null
+                ? (int)$gradeConfig->years_adult
+                : max((int)$gradeConfig->years_youth, (int)$gradeConfig->years_adult);
+            if ($data['study_year'] > $maxYear) {
+                throw ValidationException::withMessages([
+                    'code'=>'Deze code valt buiten het aantal leerjaren dat voor deze domeingraad is ingesteld.',
+                ]);
+            }
+        }
         $gradeYear->update($data);
         AccessAudit::record('education.grade_year.updated',$school,null,['grade_year_id'=>$gradeYear->id]);
         return $this->done($r,$school,'Leerjaar bijgewerkt.');
