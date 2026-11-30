@@ -107,6 +107,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/school/onderwijsaanbod/import', [Dko3EducationImportController::class, 'form'])->name('school.education.imports');
         Route::post('/school/onderwijsaanbod/import/voorbeeld', [Dko3EducationImportController::class, 'preview'])->name('school.education.imports.preview');
         Route::post('/school/onderwijsaanbod/import/bevestig', [Dko3EducationImportController::class, 'commit'])->name('school.education.imports.commit');
+        Route::post('/school/onderwijsaanbod/import/herstel', [Dko3EducationImportController::class, 'restoreDeleted'])->middleware('throttle:10,1')->name('school.education.imports.restore');
 
         // Leerlingen: alleen toegang binnen de actieve school met passende rechten.
         Route::post('/school/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('school.students.bulk');
@@ -219,6 +220,7 @@ Route::middleware(['auth', 'platform.admin'])
         Route::get('/onderwijsaanbod/import', [Dko3EducationImportController::class, 'form'])->name('education.imports');
         Route::post('/onderwijsaanbod/import/voorbeeld', [Dko3EducationImportController::class, 'preview'])->name('education.imports.preview');
         Route::post('/onderwijsaanbod/import/bevestig', [Dko3EducationImportController::class, 'commit'])->name('education.imports.commit');
+        Route::post('/onderwijsaanbod/import/herstel', [Dko3EducationImportController::class, 'restoreDeleted'])->middleware('throttle:10,1')->name('education.imports.restore');
 
         Route::post('/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('students.bulk');
         Route::get('/leerlingen', [StudentController::class, 'index'])->name('students.index');
