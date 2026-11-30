@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EducationDomain;
+use App\Models\EducationDomainGrade;
+use App\Models\School;
+use App\Models\Student;
+use App\Models\User;
+use App\Support\SchoolRoleCatalog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class Dko3SchoolEducationAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function academy(string $code): School
+    {
+        $school=School::create([
+            'name'=>'Academie '.$code,'code'=>$code,
+            'slug'=>strtolower($code),'country_code'=>'BE','is_active'=>true,
+        ]);
+        SchoolRoleCatalog::ensureFor($school);
+        return $school;
+    }
+
+    private function member(School $school,string $role): User
+    {
+        $user=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
+        $user->schools()->attach($school->id,['role'=>$role,'is_active'=>true]);
+        return $user;
+    }
+
+    public function test_both_education_pages_render_same_school_structure_and_grade_controls(): void
+    {
+        $school=$this->academy('KAVR-X');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu']);
+        $admin=$this->member($school,'school_admin');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->get(route('school.education.programs'))
+            ->assertOk()->assertSee('Domeinen en graden')->assertSee('Muziek');
+
+        $this->post(route('school.education.grades.save'),[
+            'education_domain_id'=>$domain->id,'grade_code'=>'2',
+            'label'=>'2e graad','years_youth'=>4,'years_adult'=>3,
+        ])->assertRedirect(route('school.education.programs'))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('education_domain_grades',[
+            'school_id'=>$school->id,'education_domain_id'=>$domain->id,
+            'grade_code'=>'2','years_youth'=>4,'years_adult'=>3,
+        ]);
+
+        $this->actingAs($platform)
+            ->get(route('platform.education.programs',['school_id'=>$school->id]))
+            ->assertOk()->assertSee('2e graad')->assertSee('Muziek');
+
+        $this->get(route('platform.education.index',['school_id'=>$school->id]))
+            ->assertOk()->assertSee('Domeinen en vakken');
+    }
+
+    public function test_domain_grade_changes_never_cross_academies(): void
+    {
+        $a=$this->academy('GR-A');$b=$this->academy('GR-B');
+        $admin=$this->member($a,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$b->id,'name'=>'Beeld','code'=>'Be']);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$a->id])
+            ->post(route('school.education.grades.save'),[
+                'education_domain_id'=>$domain->id,'grade_code'=>'3',
+                'label'=>'3e graad','years_youth'=>6,
+            ])->assertNotFound();
+        $this->assertDatabaseCount('education_domain_grades',0);
+    }
+
+    public function test_school_staff_bulk_only_updates_own_school_pivot(): void
+    {
+        $a=$this->academy('BULK-A');$b=$this->academy('BULK-B');
+        $admin=$this->member($a,'school_admin');
+        $teacher=$this->member($a,'teacher');
+        $teacher->schools()->attach($b->id,['role'=>'teacher','is_active'=>true]);
+
+        $this->actingAs($admin)->withSession(['active_school_id'=>$a->id])
+            ->get(route('school.members.index'))->assertOk()
+            ->assertSee('Bulkacties')->assertSee('sm-bulk');
+
+        $this->post(route('school.members.bulk'),[
+            'user_ids'=>[$teacher->id],'action'=>'deactivate',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('school_user',[
+            'school_id'=>$a->id,'user_id'=>$teacher->id,'is_active'=>false,
+        ]);
+        $this->assertDatabaseHas('school_user',[
+            'school_id'=>$b->id,'user_id'=>$teacher->id,'is_active'=>true,
+        ]);
+        $this->assertTrue($teacher->fresh()->is_active);
+
+        $this->post(route('school.members.bulk'),[
+            'user_ids'=>[$admin->id],'action'=>'deactivate',
+        ])->assertSessionHasErrors();
+        $this->assertDatabaseHas('school_user',[
+            'school_id'=>$a->id,'user_id'=>$admin->id,'is_active'=>true,
+        ]);
+    }
+
+    public function test_school_staff_bulk_rejects_other_school_and_archived_users(): void
+    {
+        $a=$this->academy('LOCK-A');$b=$this->academy('LOCK-B');
+        $admin=$this->member($a,'school_admin');
+        $foreign=$this->member($b,'teacher');
+        $archived=$this->member($a,'teacher');
+        $archived->schools()->updateExistingPivot($a->id,[
+            'is_active'=>false,'dko3_hidden_at'=>now(),
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$a->id])
+            ->post(route('school.members.bulk'),[
+                'user_ids'=>[$foreign->id],'action'=>'deactivate',
+            ])->assertSessionHasErrors();
+        $this->post(route('school.members.bulk'),[
+            'user_ids'=>[$archived->id],'action'=>'activate',
+        ])->assertSessionHasErrors();
+        $this->assertDatabaseHas('school_user',[
+            'school_id'=>$b->id,'user_id'=>$foreign->id,'is_active'=>true,
+        ]);
+        $this->assertDatabaseHas('school_user',[
+            'school_id'=>$a->id,'user_id'=>$archived->id,'is_active'=>false,
+        ]);
+    }
+
+    public function test_all_enrollments_export_creates_student_and_domain_in_single_import(): void
+    {
+        Storage::fake('local');
+        $school=$this->academy('IMPORT-A');
+        $admin=$this->member($school,'school_admin');
+        EducationDomain::create(['school_id'=>$school->id,'name'=>'Beeld','code'=>'Be']);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+
+        $source="stamnummer;naam;voornaam;domein;straatnaam\n"
+            ."001002003;Voorbeeld;Mila;Beeld (Be);Adres is irrelevant\n";
+        $this->post(route('school.education.imports.preview'),[
+            'type'=>'domains','school_year'=>'2026-2027',
+            'file'=>UploadedFile::fake()->createWithContent('inschrijvingen.csv',$source),
+        ])->assertOk()->assertSee('Beeld (Be)');
+        $this->assertDatabaseCount('students',0);
+
+        $this->post(route('school.education.imports.commit'),[
+            'token'=>session('education_import_token'),'confirm'=>'1',
+        ])->assertRedirect(route('school.education.imports'))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('students',[
+            'school_id'=>$school->id,'dko3_stamnummer'=>'001002003',
+            'first_name'=>'Mila','last_name'=>'Voorbeeld',
+        ]);
+        $this->assertDatabaseCount('student_domain_enrollments',1);
+        $this->assertDatabaseCount('student_school_years',1);
+
+        $this->post(route('school.education.imports.preview'),[
+            'type'=>'domains','school_year'=>'2026-2027',
+            'file'=>UploadedFile::fake()->createWithContent('inschrijvingen.csv',$source),
+        ])->assertOk();
+        $this->post(route('school.education.imports.commit'),[
+            'token'=>session('education_import_token'),'confirm'=>'1',
+        ])->assertRedirect();
+        $this->assertDatabaseCount('students',1);
+        $this->assertDatabaseCount('student_domain_enrollments',1);
+    }
+}
