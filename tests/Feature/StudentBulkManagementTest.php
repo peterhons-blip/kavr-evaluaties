@@ -112,4 +112,19 @@ class StudentBulkManagementTest extends TestCase
             ])->assertSessionHasErrors();
         $this->assertSame(1,Student::withTrashed()->where('school_id',$school->id)->count());
     }
+    public function test_student_list_supports_full_database_sorting_and_live_filter_controls(): void
+    {
+        $school=$this->academy('SB-SORT');
+        $admin=$this->member($school,'school_admin');
+        $this->student($school,'0009')->update(['first_name'=>'Zoë','last_name'=>'Zwaan']);
+        $this->student($school,'0002')->update(['first_name'=>'Anna','last_name'=>'Aerts']);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->get(route('school.students.index',[
+            'sort'=>'number','direction'=>'desc',
+        ]))->assertOk()->assertSee('id="st-student-results"')
+          ->assertSee('data-sort="number"')->assertSeeInOrder(['0009','0002']);
+        $this->get(route('school.students.index',['q'=>'Aerts']))
+            ->assertOk()->assertSee('Aerts')->assertDontSee('value="0009"');
+    }
+
 }
