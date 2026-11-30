@@ -49,7 +49,10 @@ class EducationCatalogController extends Controller
         $domains = EducationDomain::where('school_id', $school->id)
             ->withCount('subjects')->orderBy('name')->get();
         $subjects = EducationSubject::where('school_id', $school->id)
-            ->with('domain')->orderBy('name')->paginate(40)->withQueryString();
+            ->with('domain')
+            ->orderBy(EducationDomain::select('name')
+                ->whereColumn('education_domains.id', 'education_subjects.education_domain_id'))
+            ->orderBy('name')->paginate(40)->withQueryString();
         $canManage = $platform
             || SchoolAccess::allows($request->user(), $school, 'groups.manage')
             || SchoolAccess::allows($request->user(), $school, 'school.settings');
