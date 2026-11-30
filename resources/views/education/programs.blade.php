@@ -96,18 +96,18 @@
 </div></details>
 
 <details class="card ed-section" id="leerjaren"><summary><strong>4. Leerjaren binnen een opleiding</strong><small>Bijvoorbeeld 3.2, 4.1, C.1 of S.2</small></summary>
-<div class="ed-inner"><p class="ed-help">Het aantal leerjaren stel je hierboven één keer per domeingraad in. Hier koppel je enkel de concrete leerjaarcode aan een opleiding en eventueel een optie.</p>
+<div class="ed-inner"><p class="ed-help">Het aantal leerjaren stel je hierboven per domeingraad in. Hier kies je de opleiding en geef je alleen de code in, bijvoorbeeld <strong>3.2</strong>. Artelynx herkent automatisch graad 3, leerjaar 2 en controleert of dit binnen het ingestelde aantal jaren valt.</p>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.years.store' : 'school.education.years.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Opleiding<select name="education_program_id" id="ep-year-program" required><option value="">Kies opleiding</option>@foreach($programs as $program)<option value="{{ $program->id }}">{{ $program->name }}</option>@endforeach</select></label>
 <label>Optie<select name="education_option_id" id="ep-year-option"><option value="">Geen optie</option>@foreach($programs as $program)@foreach($program->options as $option)<option value="{{ $option->id }}" data-program="{{ $program->id }}">{{ $option->name }}</option>@endforeach @endforeach</select></label>
 <label>Leerjaarcode<input name="code" required placeholder="Bijv. 3.2"></label>
-<label>Graadcode<input name="grade" placeholder="Bijv. 3"></label>
-<label>Jaar binnen graad<input type="number" name="study_year" min="1" max="9" placeholder="2"></label>
+
+
 <button class="btn">Leerjaar toevoegen</button></form>@endif
 @foreach($programs as $program)@foreach($program->gradeYears as $year)
 <div class="ed-item"><strong>{{ $program->name }} / {{ $year->option?->name ?: 'Algemeen' }} / {{ $year->code }}</strong>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.years.update' : 'school.education.years.update', ($platform ? ['school_id'=>$school->id] : []) + ['gradeYear'=>$year->id]) }}">@csrf @method('PUT')
-<input name="code" value="{{ $year->code }}" required><input name="grade" value="{{ $year->grade }}" placeholder="Graad"><input name="study_year" type="number" min="1" max="9" value="{{ $year->study_year }}" placeholder="Leerjaar">
+<input name="code" value="{{ $year->code }}" required>
 <select name="is_active"><option value="1" @selected($year->is_active)>Actief</option><option value="0" @selected(! $year->is_active)>Inactief</option></select>
 <button class="btn btn-secondary">Bewaren</button></form>@endif
 </div>@endforeach @endforeach</div></details>
