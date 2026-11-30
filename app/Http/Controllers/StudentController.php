@@ -69,11 +69,15 @@ class StudentController extends Controller
             'status' => ['nullable', Rule::in(['active', 'inactive', 'all', 'deleted'])],
             'school_year' => ['nullable', 'regex:/^20[0-9]{2}-20[0-9]{2}$/'],
             'location_id' => ['nullable', 'integer'],
+            'sort' => ['nullable', Rule::in(['number','last_name','first_name','status'])],
+            'direction' => ['nullable', Rule::in(['asc','desc'])],
         ]);
         $search = trim($query['q'] ?? '');
         $status = $query['status'] ?? 'all';
         $schoolYearFilter = $query['school_year'] ?? '';
         $locationId = $query['location_id'] ?? null;
+        $sort = $query['sort'] ?? 'last_name';
+        $direction = $query['direction'] ?? 'asc';
         if ($locationId !== null) SchoolLocation::where('school_id', $school->id)->findOrFail($locationId);
         $students = Student::query()
             ->when($status === 'deleted', fn ($q) => $q->onlyTrashed())
@@ -91,7 +95,12 @@ class StudentController extends Controller
                 ->when($schoolYearFilter !== '', fn ($y) => $y->where('school_year', $schoolYearFilter))
                 ->whereHas('subjects.assignments', fn ($assignment) => $assignment->where('school_location_id', $locationId))))
             ->when($schoolYearFilter !== '', fn ($q) => $q->whereHas('schoolYears', fn ($enrollment) => $enrollment->where('school_year', $schoolYearFilter)))
-            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            ->orderBy(match ($sort) {
+                'number' => 'dko3_stamnummer',
+                'first_name' => 'first_name',
+                'status' => 'is_active',
+                default => 'last_name',
+            }, $direction)->orderBy('last_name')->orderBy('first_name')->orderBy('id')
             ->paginate(25)->withQueryString();
 
         $canManage = $this->isPlatform($request)
@@ -103,6 +112,8 @@ class StudentController extends Controller
             'status' => $status,
             'schoolYearFilter' => $schoolYearFilter,
             'locationId' => $locationId,
+            'sort' => $sort,
+            'direction' => $direction,
             'locations' => SchoolLocation::where('school_id', $school->id)->orderBy('name')->get(),
             'schoolYears' => StudentSchoolYear::query()->where('school_id', $school->id)->distinct()->orderByDesc('school_year')->pluck('school_year'),
             'canManage' => $canManage,
