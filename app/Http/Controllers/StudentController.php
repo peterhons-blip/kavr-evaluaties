@@ -66,7 +66,7 @@ class StudentController extends Controller
         $school = $this->school($request, 'students.view');
         $query = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', Rule::in(['active', 'inactive', 'all'])],
+            'status' => ['nullable', Rule::in(['active', 'inactive', 'all', 'deleted'])],
             'school_year' => ['nullable', 'regex:/^20[0-9]{2}-20[0-9]{2}$/'],
             'location_id' => ['nullable', 'integer'],
         ]);
@@ -75,7 +75,9 @@ class StudentController extends Controller
         $schoolYearFilter = $query['school_year'] ?? '';
         $locationId = $query['location_id'] ?? null;
         if ($locationId !== null) SchoolLocation::where('school_id', $school->id)->findOrFail($locationId);
-        $students = Student::query()->with(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')->with('subjects.assignments.location')])->where('school_id', $school->id)
+        $students = Student::query()
+            ->when($status === 'deleted', fn ($q) => $q->onlyTrashed())
+            ->with(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')->with('subjects.assignments.location')])->where('school_id', $school->id)
             ->when($search !== '', function ($q) use ($search) {
                 $term = '%'.addcslashes($search, '%_\\').'%';
                 $q->where(function ($nested) use ($term) {
@@ -84,7 +86,7 @@ class StudentController extends Controller
                         ->orWhere('dko3_stamnummer', 'like', $term);
                 });
             })
-            ->when($status !== 'all', fn ($q) => $q->where('is_active', $status === 'active'))
+            ->when(in_array($status, ['active', 'inactive'], true), fn ($q) => $q->where('is_active', $status === 'active'))
             ->when($locationId !== null, fn ($q) => $q->whereHas('schoolYears', fn ($year) => $year
                 ->when($schoolYearFilter !== '', fn ($y) => $y->where('school_year', $schoolYearFilter))
                 ->whereHas('subjects.assignments', fn ($assignment) => $assignment->where('school_location_id', $locationId))))
@@ -105,6 +107,63 @@ class StudentController extends Controller
             'schoolYears' => StudentSchoolYear::query()->where('school_id', $school->id)->distinct()->orderByDesc('school_year')->pluck('school_year'),
             'canManage' => $canManage,
         ]);
+    }
+
+    /**
+     * Bulkacties blijven altijd beperkt tot de geselecteerde leerlingen van
+     * één academie. Verwijderen is herstelbaar (soft delete): inschrijvingen,
+     * vakken en evaluatiehistoriek blijven bewaard.
+     */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $school = $this->school($request, 'students.manage');
+        $data = $request->validate([
+            'student_ids' => ['required','array','min:1','max:100'],
+            'student_ids.*' => ['required','integer','distinct'],
+            'action' => ['required',Rule::in(['activate','deactivate','delete','restore'])],
+            'confirm_delete' => ['required_if:action,delete','nullable','accepted'],
+        ]);
+        $students = Student::withTrashed()->where('school_id',$school->id)
+            ->whereIn('id',$data['student_ids'])->get();
+        if ($students->count() !== count($data['student_ids'])) {
+            throw ValidationException::withMessages([
+                'student_ids' => 'Een of meer leerlingen behoren niet tot de gekozen academie of bestaan niet.',
+            ]);
+        }
+        $action = $data['action'];
+        if ($action === 'restore' && $students->contains(fn ($student) => ! $student->trashed())) {
+            throw ValidationException::withMessages([
+                'student_ids' => 'Selecteer uitsluitend verwijderde leerlingen om te herstellen.',
+            ]);
+        }
+        if ($action !== 'restore' && $students->contains(fn ($student) => $student->trashed())) {
+            throw ValidationException::withMessages([
+                'student_ids' => 'Voor deze actie mag je geen reeds verwijderde leerlingen selecteren.',
+            ]);
+        }
+        DB::transaction(function () use ($school, $students, $action) {
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            foreach ($students as $student) {
+                if ($action === 'delete') {
+                    $student->delete();
+                } elseif ($action === 'restore') {
+                    $student->restore();
+                } else {
+                    $student->update(['is_active' => $action === 'activate']);
+                }
+                AccessAudit::record('school.student.bulk_'.$action, $school, null, [
+                    'student_id' => $student->id,
+                ]);
+            }
+        });
+        return redirect()->route($this->routeName($request, 'index'),
+            $this->params($request, $school, ['status' => $action === 'delete' ? 'deleted' : 'all']))
+            ->with('success', $students->count().' leerlingdossiers verwerkt. '.match ($action) {
+                'delete' => 'Verwijderde dossiers blijven herstelbaar.',
+                'restore' => 'Leerlingdossiers hersteld.',
+                'activate' => 'Dossiers geactiveerd.',
+                'deactivate' => 'Dossiers gedeactiveerd.',
+            });
     }
 
     public function create(Request $request): View
