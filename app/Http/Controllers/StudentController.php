@@ -128,9 +128,9 @@ class StudentController extends Controller
         $school = $this->school($request, 'students.manage');
         abort_unless((int) $student->school_id === (int) $school->id, 404);
         $student->load(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')
-            ->with('programs.gradeYear.program.domain', 'programs.gradeYear.option')]);
+            ->with(['programs.gradeYear.program.domain', 'programs.gradeYear.option'])]);
         $gradeYears = EducationGradeYear::where('school_id', $school->id)
-            ->with('program.domain', 'option')->orderBy('code')->get();
+            ->with(['program.domain', 'option'])->orderBy('code')->get();
         return view('students.form', $this->base($request, $school) + [
             'student' => $student,
             'gradeYears' => $gradeYears,
