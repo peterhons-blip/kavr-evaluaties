@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentSchoolYear;
+use App\Models\StudentProgramEnrollment;
+use App\Models\EducationGradeYear;
 use App\Models\SchoolLocation;
 use App\Support\AccessAudit;
 use App\Support\Dko3StudentSpreadsheet;
@@ -125,7 +127,14 @@ class StudentController extends Controller
     {
         $school = $this->school($request, 'students.manage');
         abort_unless((int) $student->school_id === (int) $school->id, 404);
-        return view('students.form', $this->base($request, $school) + ['student' => $student]);
+        $student->load(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')
+            ->with('programs.gradeYear.program.domain', 'programs.gradeYear.option')]);
+        $gradeYears = EducationGradeYear::where('school_id', $school->id)
+            ->with('program.domain', 'option')->orderBy('code')->get();
+        return view('students.form', $this->base($request, $school) + [
+            'student' => $student,
+            'gradeYears' => $gradeYears,
+        ]);
     }
 
     public function update(Request $request, Student $student): RedirectResponse
@@ -136,6 +145,55 @@ class StudentController extends Controller
         AccessAudit::record('school.student.updated', $school, null, ['student_id' => $student->id]);
         return redirect()->route($this->routeName($request, 'index'), $this->params($request, $school))
             ->with('success', 'Leerling bijgewerkt.');
+    }
+
+    /**
+     * Eén leerling kan tegelijk in graad 4 én specialisatie S ingeschreven zijn.
+     * De DKO3-domeinimport raadt geen traject: toewijzing gebeurt expliciet.
+     */
+    public function storeProgramEnrollment(Request $request, Student $student): RedirectResponse
+    {
+        $school = $this->school($request, 'students.manage');
+        abort_unless((int)$student->school_id === (int)$school->id, 404);
+        $data = $request->validate([
+            'student_school_year_id' => ['required','integer'],
+            'education_grade_year_id' => ['required','integer'],
+        ]);
+        $schoolYear = StudentSchoolYear::where('school_id', $school->id)
+            ->where('student_id', $student->id)
+            ->findOrFail($data['student_school_year_id']);
+        $gradeYear = EducationGradeYear::where('school_id', $school->id)
+            ->with('program')->findOrFail($data['education_grade_year_id']);
+        abort_unless((int)$gradeYear->program->school_id === (int)$school->id, 404);
+        $enrollment = StudentProgramEnrollment::firstOrCreate([
+            'student_school_year_id' => $schoolYear->id,
+            'education_grade_year_id' => $gradeYear->id,
+        ], [
+            'school_id' => $school->id, 'is_active' => true,
+        ]);
+        if (! $enrollment->is_active) $enrollment->update(['is_active' => true]);
+        AccessAudit::record('student.program_enrollment.saved', $school, null, [
+            'student_id'=>$student->id, 'program_enrollment_id'=>$enrollment->id,
+        ]);
+        return redirect()->route($this->routeName($request, 'edit'),
+            $this->params($request, $school, ['student'=>$student->id]))
+            ->with('success', 'Opleiding/leerjaar aan leerling gekoppeld.');
+    }
+
+    public function updateProgramEnrollment(Request $request, StudentProgramEnrollment $enrollment): RedirectResponse
+    {
+        $school = $this->school($request, 'students.manage');
+        abort_unless((int)$enrollment->school_id === (int)$school->id, 404);
+        $data = $request->validate(['is_active'=>['required','boolean']]);
+        $studentYear = StudentSchoolYear::where('school_id',$school->id)
+            ->findOrFail($enrollment->student_school_year_id);
+        $enrollment->update(['is_active'=>(bool)$data['is_active']]);
+        AccessAudit::record('student.program_enrollment.updated',$school,null,[
+            'program_enrollment_id'=>$enrollment->id,
+        ]);
+        return redirect()->route($this->routeName($request, 'edit'),
+            $this->params($request, $school, ['student'=>$studentYear->student_id]))
+            ->with('success', 'Inschrijvingsstatus bijgewerkt.');
     }
 
     private function validated(Request $request, School $school, ?Student $student = null): array
