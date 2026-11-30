@@ -317,7 +317,7 @@ class MemberController extends Controller
                     $status=Password::sendResetLink(['email'=>$member->email]);
                     if($status===Password::RESET_LINK_SENT) {
                         $sent++;
-                        \App\Support\\AccessAudit::record('school.member.bulk_link',$school,$member);
+                        \App\Support\AccessAudit::record('school.member.bulk_link',$school,$member);
                     } else $failed++;
                 } catch (\Throwable $e) { report($e);$failed++; }
             }
@@ -331,7 +331,7 @@ class MemberController extends Controller
                     'set_role'=>['role'=>$data['role']],
                 };
                 $school->users()->updateExistingPivot($member->id,$values);
-                \App\Support\\AccessAudit::record('school.member.bulk_'.$data['action'],$school,$member);
+                \App\Support\AccessAudit::record('school.member.bulk_'.$data['action'],$school,$member);
             }
         });
         return back()->with('success',$members->count().' personeelsleden bijgewerkt voor deze academie.');
