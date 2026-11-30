@@ -126,3 +126,7 @@ Bij academiekeuzelijsten in Platformbeheer: actief bovenaan, inactief onderaan m
 ## Lesvestigingen uit DKO3
 
 De leerlingen- en domeininschrijvingsbestanden bevatten geen lesvestigingen; alleen `werklijst_allevakken` heeft de kolom `vestigingsplaats` (8 waarden). Koppel per leerlingvakinschrijving via `student_subject_assignments.school_location_id`, niet op de leerling zelf. Matching in DKO3-vakkenimport exact en schoolgebonden; niet automatisch ontbrekende fysieke locaties creëren. Leerlingenoverzicht in Schoolbeheer/Platformbeheer toont en filtert per schooljaar de lesvestigingen. Zie `PROJECT_CONTEXT.md` voor exacte bronwaarden.
+
+## Beheer en DKO3-vervolgstap november 2026
+
+Lees PROJECT_CONTEXT.md > 'ToDo schoolstructuur en beheer'. Gebruik nieuwe gedeelde onderwijsstructuurweergave en `education_domain_grades` voor graden, niet het oude handmatige vaste-leerjaar-denken. Kijk altijd de school- én platformroutes na en test tenant scoping. Schoolpersoneel-bulk verandert alleen school_user; nooit globaal users.is_active. DKO3-domainsimport mag ontbrekende leerlingen uit stamnummer + voornaam + achternaam aanmaken met preview, maar niet op basis van naam alleen koppelen. Specialisatie en graad 4 kunnen parallel bestaan: leerlingprogramma-inschrijvingen en evaluatietoewijzing volgen nog.
