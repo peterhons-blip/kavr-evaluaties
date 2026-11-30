@@ -244,7 +244,7 @@ class Dko3EducationImportController extends Controller
      * Herstel uitsluitend dossiers die in de actuele, ondertekende importsnapshot
      * voorkomen. Doe de import zelf daarna nog via de normale bevestigingsstap.
      */
-    public function restoreDeleted(Request $request): RedirectResponse
+    public function restoreDeleted(Request $request): View|RedirectResponse
     {
         $school = $this->school($request);
         abort_unless($this->platform($request)
@@ -294,8 +294,22 @@ class Dko3EducationImportController extends Controller
             }
             return $students->count();
         });
-        // Snapshot en token blijven geldig: gebruiker kan de normale import bevestigen.
-        return back()->with('success', $count.' verwijderde leerlingen hersteld. Controleer het importvoorbeeld opnieuw voordat je definitief importeert.');
+        // Laat direct het herberekende voorbeeld zien: geen tweede bestandsupload nodig.
+        [$refreshed, $issues, $remaining] = $this->resolve(
+            $school, $this->year((string) $snapshot['school_year']), 'domains', $rows
+        );
+        $displayRows = collect($refreshed)->take(30)
+            ->concat(collect($refreshed)->filter(fn ($entry) => count($entry['issues']) > 0)->take(40))
+            ->unique(fn ($entry) => $entry['source']['line'])->values()->all();
+        $newStudents = collect($refreshed)->filter(fn ($entry) => isset($entry['ids']['new_student']))
+            ->pluck('source.number')->unique()->count();
+        $request->session()->flash('success', $count.' leerlingen hersteld. Het importvoorbeeld is opnieuw gecontroleerd.');
+        return view('education.preview', $this->base($request, $school) + [
+            'token' => $data['token'], 'rows' => $displayRows, 'errors' => $issues,
+            'blocked' => $remaining, 'canResolve' => false, 'newStudents' => $newStudents,
+            'schoolYear' => $snapshot['school_year'], 'type' => 'domains',
+            'total' => count($rows), 'deletedStudentCount' => 0, 'canRestoreDeleted' => false,
+        ]);
     }
 
     public function commit(Request $request): RedirectResponse
