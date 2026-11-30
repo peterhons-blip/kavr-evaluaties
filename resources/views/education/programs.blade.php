@@ -8,9 +8,9 @@
 @if($errors->any())<div class="ed-alert ed-error"><strong>Niet opgeslagen:</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <div class="ed-links">
 <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.index' : 'school.education.index', $platform ? ['school_id'=>$school->id] : []) }}">Domeinen en vakken</a>
-<a class="btn" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', $platform ? ['school_id'=>$school->id] : []) }}">Leerlingen en domeinen importeren uit DKO3</a>
+<a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">Vakinschrijvingen koppelen vanuit DKO3</a>
 </div>
-<div class="ed-import-help"><strong>Leerlingen importeren?</strong> Ga naar <strong>Leerlingen en domeinen importeren uit DKO3</strong> en upload bij stap 1 de export <strong>Lijsten → Alle inschrijvingen</strong> (kolommen stamnummer, naam, voornaam en domein). Daarmee voeg je leerlingen en hun domeininschrijvingen in één keer toe. De export <strong>Lijsten → Alle vakken</strong> importeer je daarna in stap 2. De onderdelen hieronder dienen om het onderwijsaanbod in te richten, niet om leerlingen te uploaden.</div>
+<div class="ed-import-help"><strong>Onderwijsstructuur = aanbodbeheer.</strong> Hier bepaal je de domeinen, graden, studierichtingen, opties, leerjaren en aangeboden vakken. Nieuwe leerlingen en hun domeininschrijvingen importeer je via <a href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id'=>$school->id] : []) }}"><strong>Leerlingen → Importeren uit DKO3</strong></a>. De knop hierboven dient alleen om <strong>vakken, leerkrachten en vestigingen</strong> aan leerlingen te koppelen.</div>
 @if($platform)
 <form method="GET" action="{{ route('platform.education.programs') }}" class="card ed-switch">
 <label>Academie<select name="school_id">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id===$school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach</select></label>
