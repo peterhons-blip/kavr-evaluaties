@@ -77,7 +77,7 @@ class StudentController extends Controller
         if ($locationId !== null) SchoolLocation::where('school_id', $school->id)->findOrFail($locationId);
         $students = Student::query()
             ->when($status === 'deleted', fn ($q) => $q->onlyTrashed())
-            ->with(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')->with('subjects.assignments.location')])->where('school_id', $school->id)
+            ->with(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')->with(['subjects.assignments.location', 'domainEnrollments.domain'])])->where('school_id', $school->id)
             ->when($search !== '', function ($q) use ($search) {
                 $term = '%'.addcslashes($search, '%_\\').'%';
                 $q->where(function ($nested) use ($term) {
