@@ -13,4 +13,5 @@ class StudentSchoolYear extends Model
     public function student(): BelongsTo { return $this->belongsTo(Student::class); }
     public function subjects(): HasMany { return $this->hasMany(StudentSubjectEnrollment::class, 'student_school_year_id'); }
     public function domainEnrollments(): HasMany { return $this->hasMany(StudentDomainEnrollment::class,'student_school_year_id'); }
+    public function programs(): HasMany { return $this->hasMany(StudentProgramEnrollment::class,'student_school_year_id'); }
 }
