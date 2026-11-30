@@ -54,7 +54,7 @@ return new class extends Migration
         Schema::create('student_subject_assignments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('student_subject_enrollment_id')->constrained('student_subject_enrollments')->cascadeOnDelete();
+            $table->foreignId('student_subject_enrollment_id')->constrained('student_subject_enrollments', indexName: 'ssa_enrollment_fk')->cascadeOnDelete();
             $table->foreignId('teacher_user_id')->constrained('users')->restrictOnDelete();
             $table->foreignId('school_location_id')->constrained('school_locations')->restrictOnDelete();
             $table->string('grade_code', 20);
