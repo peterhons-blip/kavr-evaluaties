@@ -15,6 +15,7 @@ param(
     [string]$AzurePasswordFile = 'C:\Artelynx-Backup\private\azure-pfx-password.dpapi'
 )
 $ErrorActionPreference = 'Stop'
+$timer = [System.Diagnostics.Stopwatch]::StartNew()
 $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
 $state = [ordered]@{ timestamp=[DateTimeOffset]::UtcNow.ToString('o'); local='failed'; external='not_configured'; bytes=0 }
 $staging = Join-Path $Root 'private'
@@ -88,6 +89,7 @@ try {
         try {
             if (Test-Path -LiteralPath $plain) { Remove-Item -LiteralPath $plain -Force }
             $state.timestamp = [DateTimeOffset]::UtcNow.ToString('o')
+            $state.duration_seconds = [math]::Round($timer.Elapsed.TotalSeconds, 2)
             Write-Status
             # Publish only non-sensitive metadata. Never grant the web process access to backups.
             $historyPath = Join-Path $StatusDirectory ("backup-run-$stamp.json")
