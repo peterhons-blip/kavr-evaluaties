@@ -72,15 +72,22 @@ class EducationProgramController extends Controller
         if ($section === 'offerings') {
             $section = 'programs';
         }
+        // Load only relations required by the visible section.
+        $showGrades = in_array($section, ['all','grades'], true);
+        $showPrograms = in_array($section, ['all','programs'], true);
+        $showYears = in_array($section, ['all','years'], true);
+        $showOptions = in_array($section, ['all','options'], true);
+        $relations = ['domain','options'];
+        if ($showPrograms || $showYears) $relations[] = 'gradeYears.option';
+        if ($showPrograms) $relations[] = 'gradeYears.offerings.subject';
         return view('education.programs', [
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
             'school' => $school, 'platform' => $platform, 'section' => $section,
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => EducationDomain::where('school_id', $school->id)->orderBy('name')->get(),
-            'domainGrades' => EducationDomainGrade::where('school_id', $school->id)->with('domain')->orderBy('grade_code')->get()->groupBy('education_domain_id'),
-            'programs' => EducationProgram::where('school_id', $school->id)->with(['domain','options','gradeYears.option','gradeYears.offerings.subject'])
-                ->orderBy('name')->get(),
-            'subjects' => EducationSubject::where('school_id', $school->id)->with('option')->orderBy('name')->get(),
+            'domainGrades' => $showGrades ? EducationDomainGrade::where('school_id', $school->id)->orderBy('grade_code')->get()->groupBy('education_domain_id') : collect(),
+            'programs' => ($showPrograms || $showYears || $showOptions) ? EducationProgram::where('school_id', $school->id)->with($relations)->orderBy('name')->get() : collect(),
+            'subjects' => $showPrograms ? EducationSubject::where('school_id', $school->id)->with('option')->orderBy('name')->get() : collect(),
             'canManage' => $platform || SchoolAccess::allows($request->user(), $school, 'groups.manage')
                 || SchoolAccess::allows($request->user(), $school, 'school.settings'),
         ]);
