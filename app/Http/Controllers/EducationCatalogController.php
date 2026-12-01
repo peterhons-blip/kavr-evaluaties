@@ -77,12 +77,13 @@ class EducationCatalogController extends Controller
         if ($selectedOption !== null && ! EducationOption::where('school_id', $school->id)->where('name', $selectedOption)->exists()) {
             abort(422, 'Ongeldige optie.');
         }
-        $options = EducationOption::where('school_id', $school->id)
-            ->with('program.domain')->orderBy('name')->get();
+        $showSubjects = $view !== 'domains';
+        $options = $showSubjects ? EducationOption::where('school_id', $school->id)
+            ->with('program.domain')->orderBy('name')->get() : collect();
         $optionChoices = $options->unique(fn ($option) => $option->program?->education_domain_id.'|'.mb_strtolower($option->name))->values();
-        $disciplines = EducationSubject::where('school_id', $school->id)
+        $disciplines = $showSubjects ? EducationSubject::where('school_id', $school->id)
             ->whereNotNull('discipline')->where('discipline', '<>', '')
-            ->distinct()->orderBy('discipline')->pluck('discipline');
+            ->distinct()->orderBy('discipline')->pluck('discipline') : collect();
         $domains = EducationDomain::where('school_id', $school->id)
             ->withCount('subjects')->orderBy('name')->get();
         $subjectsQuery = EducationSubject::where('school_id', $school->id)
@@ -119,7 +120,7 @@ class EducationCatalogController extends Controller
         } else {
             $subjectsQuery->orderBy('name', $direction);
         }
-        $subjects = $subjectsQuery->orderBy('id')->paginate(40)->withQueryString();
+        $subjects = $showSubjects ? $subjectsQuery->orderBy('id')->paginate(40)->withQueryString() : collect();
         $canManage = $platform
             || SchoolAccess::allows($request->user(), $school, 'groups.manage')
             || SchoolAccess::allows($request->user(), $school, 'school.settings');
