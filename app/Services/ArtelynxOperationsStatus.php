@@ -24,7 +24,7 @@ class ArtelynxOperationsStatus
     {
         $data=$this->read('scheduled-tasks.json');
         if (!$data || !is_array($data['tasks']??null)) return null;
-        $names=['Artelynx - Systeemprestaties','Artelynx - Databankback-up','Artelynx - Bestandsback-up'];
+        $names=['Artelynx - Systeemprestaties','Artelynx - Databankback-up'];
         $tasks=[];
         foreach ($names as $name) {
             $row=collect($data['tasks'])->first(fn($item)=>is_array($item) && ($item['name']??null)===$name);
@@ -99,7 +99,8 @@ class ArtelynxOperationsStatus
             || !in_array($data['external']??null,['ok','failed','not_configured'],true)
             || !is_numeric($data['bytes']??null) || $data['bytes']<0) return null;
         if (!is_string($data['file']??null) || !preg_match('/\Aartelynx-\d{8}T\d{9}Z\.sql\.gpg\z/D',$data['file'])) unset($data['file']);
-        return array_intersect_key($data,array_flip(['timestamp','age','local','external','bytes','file']));
+        if (!is_numeric($data['duration_seconds']??null) || !is_finite((float)$data['duration_seconds']) || $data['duration_seconds']<0) unset($data['duration_seconds']);
+        return array_intersect_key($data,array_flip(['timestamp','age','local','external','bytes','file','duration_seconds']));
     }
 
     public function history(): array
