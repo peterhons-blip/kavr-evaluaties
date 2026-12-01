@@ -32,8 +32,10 @@
 </div>
 @if($databaseError)<p class="ops-warn">Een deel van de databankdiagnostiek kon niet worden opgehaald.</p>@endif
 <div class="ops-section"><h2>Verzoekmetingen</h2>
-<form method="GET" class="ops-controls"><label>Periode <select name="period" onchange="this.form.submit()">@foreach(['15'=>'15 minuten','60'=>'1 uur','1440'=>'24 uur','all'=>'Beschikbare metingen'] as $key=>$label)<option value="{{ $key }}" @selected((string)$period===(string)$key)>{{ $label }}</option>@endforeach</select></label><button class="btn" type="submit">Vernieuwen</button><label><input id="ops-refresh" type="checkbox"> Automatisch vernieuwen (60 sec)</label></form>
-<p>{{ count($rows) }} gemeten verzoeken. Trage en mislukte verzoeken plus een steekproef van overige verzoeken; gemiddelden zijn daarom niet representatief voor alle verkeer.</p>
+<form method="GET" class="ops-controls"><label>Periode <select name="period" onchange="this.form.submit()">@foreach(['15'=>'15 minuten','60'=>'1 uur','1440'=>'24 uur','all'=>'Beschikbare metingen'] + ($baseline ? ['baseline'=>'Sinds nieuwe meting'] : []) as $key=>$label)<option value="{{ $key }}" @selected((string)$period===(string)$key)>{{ $label }}</option>@endforeach</select></label><button class="btn" type="submit">Vernieuwen</button><label><input id="ops-refresh" type="checkbox"> Automatisch vernieuwen (60 sec)</label></form>
+<form method="POST" action="{{ route('platform.operations.baseline') }}" class="ops-controls" style="margin-top:12px">@csrf<button class="btn" type="submit">Nieuwe meetperiode starten</button><small>Oude logs blijven behouden.</small></form>
+@if($baseline && $period==='baseline')<p>Meetperiode gestart op {{ $baseline }} (servertijd).</p>@endif
+<p>{{ count($rows) }} gemeten verzoeken. @if((int)config('artelynx_operations.sample_percent')>=100) De huidige instelling registreert alle verzoeken; oudere metingen kunnen een steekproef zijn. @else Trage en mislukte verzoeken plus een steekproef van overige verzoeken. @endif Maximaal 2000 recente regels uit de logs van vandaag en gisteren.</p>
 <div class="ops-indicators">
 <div><small>HTTP 4xx geregistreerd</small><strong>{{ $errors['4xx'] }}</strong></div>
 <div><small>HTTP 5xx geregistreerd</small><strong class="{{ $errors['5xx'] ? 'ops-slow' : 'ops-ok' }}">{{ $errors['5xx'] }}</strong></div>
