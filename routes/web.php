@@ -233,6 +233,8 @@ Route::middleware(['auth', 'platform.admin'])
         Route::get('/leerlingen/import', [StudentController::class, 'importForm'])->name('students.import');
         Route::post('/leerlingen/import/voorbeeld', [StudentController::class, 'preview'])->name('students.preview');
         Route::post('/leerlingen/import/bevestig', [StudentController::class, 'commit'])->name('students.commit');
+        Route::post('/leerlingen/{student}/vakken', [StudentController::class, 'storeSubjectEnrollment'])->name('students.subjects.store');
+        Route::put('/leerlingen/vakken/{enrollment}', [StudentController::class, 'updateSubjectEnrollment'])->name('students.subjects.update');
         Route::post('/leerlingen/{student}/trajecten', [StudentController::class, 'storeProgramEnrollment'])->name('students.programs.store');
         Route::put('/leerlingen/trajecten/{enrollment}', [StudentController::class, 'updateProgramEnrollment'])->name('students.programs.update');
         Route::get('/leerlingen/{student}/bewerken', [StudentController::class, 'edit'])->name('students.edit');
