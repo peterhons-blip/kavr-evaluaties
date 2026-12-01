@@ -194,7 +194,7 @@
                     'grades'=>['Graden','▦'],
                     'programs'=>['Studierichtingen','♧'],
                     'options'=>['Opties','⌘'],
-                    'years'=>['Leerjaren','▤'],
+                    'years'=>['Leerjaren per studierichting','▤'],
                         ] as $key=>$nav)
                     <a class="nav-link {{ request()->routeIs('school.education.programs') && request('section','all')===$key ? 'active' : '' }}"
                        href="{{ route('school.education.programs', ['section'=>$key]) }}"
@@ -205,6 +205,7 @@
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
+                <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
                 <a class="nav-link {{ request()->routeIs('school.education.goals*') || request()->routeIs('school.education.competencies.*') ? 'active' : '' }}"
                    href="{{ route('school.education.goals') }}"><span class="nav-icon">◎</span> Kerncompetenties en leerdoelen</a>
             @endif
