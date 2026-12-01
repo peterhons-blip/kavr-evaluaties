@@ -43,7 +43,7 @@ class Dko3SchoolEducationAdminTest extends TestCase
 
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
             ->get(route('school.education.programs'))
-            ->assertOk()->assertSee('Domeinen en graden')->assertSee('Muziek')
+            ->assertOk()->assertSee('Graden en trajecten')->assertSee('Muziek')
             ->assertSee('id="ed-program-search"', false)
             ->assertSee('id="ed-program-domain"', false);
 
@@ -64,6 +64,33 @@ class Dko3SchoolEducationAdminTest extends TestCase
 
         $this->get(route('platform.education.index',['school_id'=>$school->id]))
             ->assertOk()->assertSee('Domeinen en vakken');
+    }
+
+    public function test_curriculum_sidebar_sections_show_only_selected_panel_for_school_and_platform(): void
+    {
+        $school=$this->academy('NAV-SEC');
+        $admin=$this->member($school,'school_admin');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->get(route('school.education.programs',['section'=>'programs']))
+            ->assertOk()->assertSee('Studierichtingen en opleidingen')
+            ->assertSee('ed-program-search')->assertDontSee('ed-offering-year')
+            ->assertDontSee('Graadcode');
+        $this->get(route('school.education.programs',['section'=>'offerings']))
+            ->assertOk()->assertSee('ed-offering-year')
+            ->assertDontSee('ed-program-search');
+        $this->get(route('school.education.index',['view'=>'domains']))
+            ->assertOk()->assertSee('Domeinen van de academie')->assertDontSee('ec-subject-filter');
+        $this->get(route('school.education.index',['view'=>'subjects']))
+            ->assertOk()->assertSee('ec-subject-filter')->assertDontSee('ec-domain-table');
+
+        $this->actingAs($platform)
+            ->get(route('platform.education.programs',['school_id'=>$school->id,'section'=>'options']))
+            ->assertOk()->assertSee('Opties binnen een studierichting')
+            ->assertDontSee('ed-offering-year');
+        $this->get(route('platform.education.index',['school_id'=>$school->id,'view'=>'subjects']))
+            ->assertOk()->assertSee('ec-subject-filter');
     }
 
     public function test_domain_grade_changes_never_cross_academies(): void
