@@ -11,7 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(prepend: [\App\Http\Middleware\MeasureArtelynxPerformance::class]);
+        $middleware->web(prepend: [\App\Http\Middleware\MeasureArtelynxPerformance::class], append: [\App\Http\Middleware\ArtelynxSecurityHeaders::class]);
         $middleware->alias([
             'active.school' => \App\Http\Middleware\EnsureActiveSchool::class,
             'platform.admin' => \App\Http\Middleware\EnsurePlatformAdmin::class,
