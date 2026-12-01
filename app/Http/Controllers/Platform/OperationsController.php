@@ -56,10 +56,12 @@ class OperationsController extends Controller
             }
         } catch(\Throwable) { $databaseError=true; }
         $health=$ops->health();
+        $hardwareHours=(int)($request->validate(['hardware_hours'=>['nullable','in:24,168,720']])['hardware_hours'] ?? 24);
+        $hardwareHistory=$ops->healthHistory($hardwareHours);
         $disk=@disk_free_space(storage_path());
         $host=config('database.connections.'.config('database.default').'.host');
         $local=in_array($host,['127.0.0.1','localhost','::1'],true);
-        return response()->view('platform.operations.performance',compact('rows','summary','hourly','repeated','errors','recent','period','baseline','version','latency','size','inventory','indexes','tableSizes','databaseError','driver','health','disk','local'))
+        return response()->view('platform.operations.performance',compact('rows','summary','hourly','repeated','errors','recent','period','baseline','version','latency','size','inventory','indexes','tableSizes','databaseError','driver','health','hardwareHours','hardwareHistory','disk','local'))
             ->header('Cache-Control','private, no-store');
     }
 
