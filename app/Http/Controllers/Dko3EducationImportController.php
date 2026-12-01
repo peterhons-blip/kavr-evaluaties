@@ -29,7 +29,10 @@ class Dko3EducationImportController extends Controller
     {
         if ($this->platform($request)) {
             abort_unless($request->user()?->is_active && $request->user()->isPlatformAdmin(), 403);
-            return School::findOrFail($request->input('school_id'));
+            $schoolId = $request->input('school_id');
+            return $schoolId
+                ? School::findOrFail($schoolId)
+                : School::orderByDesc('is_active')->orderBy('name')->firstOrFail();
         }
         $school = School::findOrFail($request->session()->get('active_school_id'));
         abort_unless(SchoolAccess::allows($request->user(), $school, 'groups.manage')
