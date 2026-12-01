@@ -154,4 +154,37 @@ class LearningGoalsAdministrationTest extends TestCase
         $this->assertSame(3,LearningGoal::where('school_id',$school->id)->count());
         $this->assertSame(0,LearningGoal::where('school_id',$other->id)->count());
     }
+
+    public function test_goal_library_groups_by_competency_and_filters_domain_and_grade_in_both_admins(): void
+    {
+        $school=$this->academy('GOAL-GROUP');
+        $other=$this->academy('GOAL-GROUP2');
+        $music=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $word=EducationDomain::create(['school_id'=>$school->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        $competency=CoreCompetency::create(['school_id'=>$school->id,'code'=>'1.0','name'=>'Gedrevenheid','is_active'=>true]);
+        $foreign=CoreCompetency::create(['school_id'=>$other->id,'code'=>'1.0','name'=>'Andere competentie','is_active'=>true]);
+        foreach ([
+            ['Je speelt muziek.', $music->id,'2'],
+            ['Je speelt samen.', $music->id,'2'],
+            ['Je speelt gevorderd.', $music->id,'3'],
+            ['Je vertelt verhalen.', $word->id,'2'],
+            ['Je toont inzet.', null,'2'],
+        ] as [$description,$domain,$grade]) {
+            LearningGoal::create(['school_id'=>$school->id,'core_competency_id'=>$competency->id,'description'=>$description,'education_domain_id'=>$domain,'grade_code'=>$grade]);
+        }
+        LearningGoal::create(['school_id'=>$other->id,'core_competency_id'=>$foreign->id,'description'=>'Verborgen doel']);
+        $admin=$this->administrator($school);
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $filters=['domain'=>$music->id,'grade'=>'2'];
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->get(route('school.education.goals',$filters))
+            ->assertOk()->assertSee('Leerdoelen per domein en graad')
+            ->assertSee('Je speelt muziek.')->assertSee('Je speelt samen.')
+            ->assertDontSee('Je speelt gevorderd.')->assertDontSee('Je vertelt verhalen.')
+            ->assertDontSee('Je toont inzet.')->assertDontSee('Verborgen doel');
+        $this->get(route('school.education.goals',['domain'=>'general','grade'=>'2']))
+            ->assertOk()->assertSee('Je toont inzet.')->assertDontSee('Je speelt muziek.');
+        $this->actingAs($platform)->get(route('platform.education.goals',$filters+['school_id'=>$school->id]))
+            ->assertOk()->assertSee('Je speelt muziek.')->assertDontSee('Je vertelt verhalen.')->assertDontSee('Verborgen doel');
+    }
 }
