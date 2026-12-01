@@ -486,4 +486,54 @@ class Dko3SchoolEducationAdminTest extends TestCase
         ]);
     }
 
+    public function test_editing_one_visible_option_updates_all_school_links_without_touching_other_school(): void
+    {
+        $school=$this->academy('OPT-UNIQUE');
+        $other=$this->academy('OPT-FOREIGN');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu']);
+        $foreignDomain=EducationDomain::create(['school_id'=>$other->id,'name'=>'Muziek','code'=>'Mu']);
+        $programIds=[];
+        foreach (['Creërend muzikant','Vertolkend muzikant'] as $name) {
+            $program=\App\Models\EducationProgram::create([
+                'school_id'=>$school->id,'education_domain_id'=>$domain->id,
+                'name'=>$name,'kind'=>'regular','audience'=>'both',
+            ]);
+            $programIds[]=$program->id;
+        }
+        $first=\App\Models\EducationOption::create([
+            'school_id'=>$school->id,'education_program_id'=>$programIds[0],
+            'name'=>'Klassiek','is_active'=>true,
+        ]);
+        \App\Models\EducationOption::create([
+            'school_id'=>$school->id,'education_program_id'=>$programIds[1],
+            'name'=>'Klassiek','is_active'=>true,
+        ]);
+        $foreignProgram=\App\Models\EducationProgram::create([
+            'school_id'=>$other->id,'education_domain_id'=>$foreignDomain->id,
+            'name'=>'Vertolkend muzikant','kind'=>'regular','audience'=>'both',
+        ]);
+        \App\Models\EducationOption::create([
+            'school_id'=>$other->id,'education_program_id'=>$foreignProgram->id,
+            'name'=>'Klassiek','is_active'=>true,
+        ]);
+        \App\Models\EducationSubject::create([
+            'school_id'=>$school->id,'education_domain_id'=>$domain->id,
+            'name'=>'Instrument','option_name'=>'Klassiek',
+            'evaluation_type'=>'icj','is_active'=>true,
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->put(route('school.education.options.update',['option'=>$first->id]),[
+                'name'=>'Oude muziek','is_active'=>'1',
+            ])->assertSessionHasNoErrors();
+
+        $this->assertSame(2,\App\Models\EducationOption::where('school_id',$school->id)
+            ->where('name','Oude muziek')->count());
+        $this->assertSame(1,\App\Models\EducationOption::where('school_id',$other->id)
+            ->where('name','Klassiek')->count());
+        $this->assertDatabaseHas('education_subjects',[
+            'school_id'=>$school->id,'name'=>'Instrument','option_name'=>'Oude muziek',
+        ]);
+    }
+
 }
