@@ -401,8 +401,16 @@ class Dko3SchoolEducationAdminTest extends TestCase
         $this->assertDatabaseHas('education_subjects',[
             'school_id'=>$school->id,'name'=>'Instrument','discipline'=>'Piano','education_option_id'=>$option->id,
         ]);
-        $this->get(route('school.education.index',['option_id'=>$option->id]))
+        $this->get(route('school.education.index',['option_name'=>'Klassiek']))
             ->assertOk()->assertSee('Klassiek')->assertSee('Piano');
+        $this->post(route('school.education.subjects.store'), [
+            'education_domain_id'=>$music->id,'option_name'=>'Klassiek',
+            'name'=>'Instrument','discipline'=>'Viool','evaluation_type'=>'icj',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('education_subjects',[
+            'school_id'=>$school->id,'name'=>'Instrument',
+            'discipline'=>'Viool','option_name'=>'Klassiek','education_option_id'=>null,
+        ]);
     }
 
 }
