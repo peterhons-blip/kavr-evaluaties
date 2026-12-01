@@ -208,6 +208,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
 
         Route::get('/systeemprestaties', [\App\Http\Controllers\Platform\OperationsController::class, 'performance'])->name('operations.performance');
         Route::post('/systeemprestaties/nieuwe-meting', [\App\Http\Controllers\Platform\OperationsController::class, 'startBaseline'])->name('operations.baseline');
+        Route::get('/beveiliging', [\App\Http\Controllers\Platform\OperationsController::class, 'security'])->name('operations.security');
         Route::get('/backups', [\App\Http\Controllers\Platform\OperationsController::class, 'backups'])->name('operations.backups');
 
         // Platformbeheer: hetzelfde schoolgebonden onderwijsaanbod met academiekeuze.
