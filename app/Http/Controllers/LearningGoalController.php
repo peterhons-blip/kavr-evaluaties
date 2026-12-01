@@ -57,14 +57,14 @@ class LearningGoalController extends Controller
             'q' => ['nullable','string','max:120'],
             'status' => ['nullable',Rule::in(['all','active','inactive'])],
         ]);
-        $competencies = CoreCompetency::where('school_id',$school->id)->orderBy('sort_order')->orderBy('code')->get();
+        $competencies = CoreCompetency::where('school_id',$school->id)->withCount('goals')->orderBy('sort_order')->orderBy('code')->get();
         $domains = EducationDomain::where('school_id',$school->id)->orderBy('name')->get();
-        $subjects = EducationSubject::where('school_id',$school->id)->orderBy('name')->get();
+        $subjects = EducationSubject::where('school_id',$school->id)->with('domain')->orderBy('name')->get();
         $goals = LearningGoal::where('school_id',$school->id)->with(['competency','domain','subject'])
             ->when(!empty($filters['competency']),fn ($q)=>$q->where('core_competency_id',$filters['competency']))
-            ->when(!empty($filters['domain']),fn ($q)=>$q->where('education_domain_id',$filters['domain']))
-            ->when(!empty($filters['grade']),fn ($q)=>$q->where('grade_code',$filters['grade']))
-            ->when(!empty($filters['type']),fn ($q)=>$q->where('evaluation_type',$filters['type']))
+            ->when(!empty($filters['domain']),fn ($q)=>$q->where(fn ($scope)=>$scope->where('education_domain_id',$filters['domain'])->orWhereNull('education_domain_id')))
+            ->when(!empty($filters['grade']),fn ($q)=>$q->where(fn ($scope)=>$scope->where('grade_code',$filters['grade'])->orWhereNull('grade_code')))
+            ->when(!empty($filters['type']),fn ($q)=>$q->where(fn ($scope)=>$scope->where('evaluation_type',$filters['type'])->orWhereNull('evaluation_type')))
             ->when(($filters['status'] ?? 'all') !== 'all',fn ($q)=>$q->where('is_active',$filters['status']==='active'))
             ->when(!empty($filters['q']),fn ($q)=>$q->where('description','like','%'.addcslashes($filters['q'],'%_\\').'%'))
             ->orderBy('core_competency_id')->orderBy('sort_order')->orderBy('id')->paginate(35)->withQueryString();
