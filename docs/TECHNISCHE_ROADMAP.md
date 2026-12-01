@@ -19,9 +19,11 @@ Stand 1 december 2026. Afgevinkt betekent geïmplementeerd; live-validatie staat
 
 ## Back-ups
 - [x] Beheerpagina, statusgeschiedenis en versleuteld databankscript voorbereid.
-- [ ] Afzonderlijke Azure-container, sleutelbeheer, NTFS-ACL, taakaccount, taakplanner, retentie, externe verificatie.
-- [ ] Versleutelde bestandsback-up (uploads, configuratie, APP_KEY afzonderlijk), waarschuwingen en hersteltest.
-- [x] Voorbereidende herstelprocedure in TECHNISCH_BEHEER.md; daadwerkelijke hersteltest nog open.
+- [x] Afzonderlijke Azure-container, sleutelbeheer, taakaccount, taakplanner, retentie en externe verificatie door ICT bevestigd op 1 december 2026.
+- [x] Databankherstel getest door ICT. Automatische bestandsback-up bewust niet voorzien; uploads en configuratie apart veiligstellen.
+- [x] Dashboardwaarschuwingen bij ontbrekende/te oude geslaagde externe back-up en mislukte laatste run; duur en kleurstatus in historiek toegevoegd (live test open).
+- [ ] Actieve e-mailwaarschuwingen, certificaatvervalmelding en externe uptimebewaking.
+- [x] Herstelprocedure in TECHNISCH_BEHEER.md; databankherstel bevestigd op 1 december 2026.
 
 ## Codekwaliteit
 - [ ] Gerichte controller/service-review, ongebruikte code, dubbele code, foutafhandeling, assets en CSS/JS.
