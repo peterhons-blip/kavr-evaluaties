@@ -60,7 +60,7 @@ class LearningGoalController extends Controller
             'q' => ['nullable','string','max:120'],
             'status' => ['nullable',Rule::in(['all','active','inactive'])],
         ]);
-        $filters['status'] = $filters['status'] ?? 'active';
+        $filters['status'] = $filters['status'] ?? 'all';
         $competencies = CoreCompetency::where('school_id',$school->id)->withCount('goals')->orderBy('sort_order')->orderBy('code')->get();
         $domains = EducationDomain::where('school_id',$school->id)->orderBy('name')->get();
         $subjects = EducationSubject::where('school_id',$school->id)->with('domain')->orderBy('name')->get();
