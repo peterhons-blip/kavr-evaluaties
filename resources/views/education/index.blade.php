@@ -24,7 +24,7 @@
 @endif
 
 @if(in_array($catalogView,['all','domains'],true))
-<div class="card ec-panel">
+<div class="card ec-panel" id="ed-domains">
     <div class="ec-header"><h2>Domeinen van de academie</h2><p>Een domein is het brede onderwijsgebied, bijvoorbeeld <strong>Beeld (Be), Muziek (Mu) of Woord (Wo)</strong> bij deze academie. Beheer hier de naam, DKO3-code en actieve status. Een ongebruikt domein kun je verwijderen; bij gekoppelde vakken, graden, studierichtingen of leerlingen gebruik je <strong>Inactief</strong>.</p></div>
     @if($canManage)
     <form class="ec-add" method="POST" action="{{ route($platform ? 'platform.education.domains.store' : 'school.education.domains.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
@@ -78,7 +78,7 @@
 @endif
 
 @if(in_array($catalogView,['all','subjects'],true))
-<div class="card ec-panel">
+<div class="card ec-panel" id="ed-subjects">
     <div class="ec-header"><h2>Vakken binnen een domein</h2><p>Een vak hoort bij één domein en kan in verschillende studierichtingen of leerjaren worden aangeboden. De evaluatievorm is per vak instelbaar: <strong>KCJ</strong> (klassikaal) of <strong>ICJ</strong> (individueel). Bij KA-VR gebruikt Instrument doorgaans ICJ, de overige vakken KCJ. Verwijderen kan alleen als een vak nog geen aanbod of leerlinginschrijvingen heeft.</p></div>
     @if($canManage)
     <form class="ec-add" method="POST" action="{{ route($platform ? 'platform.education.subjects.store' : 'school.education.subjects.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
@@ -226,6 +226,24 @@ document.addEventListener('change',event=>{
   }
 });
 refreshSubjectOptions();
+// Bewaar de scrolpositie bij het opslaan van vakken of domeinen.
+const catalogRestoreKey='artelynx.education.catalogSavePosition';
+document.querySelectorAll('form[method="POST"]').forEach(postForm=>{
+  postForm.addEventListener('submit',()=>{
+    try{sessionStorage.setItem(catalogRestoreKey,JSON.stringify({
+      school:'{{ $school->id }}',y:window.scrollY,time:Date.now()
+    }));}catch(error){}
+  });
+});
+try{
+  const saved=JSON.parse(sessionStorage.getItem(catalogRestoreKey)||'null');
+  if(saved&&saved.school==='{{ $school->id }}'&&Date.now()-saved.time<120000){
+    sessionStorage.removeItem(catalogRestoreKey);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      window.scrollTo({top:saved.y,behavior:'instant'});
+    }));
+  }
+}catch(error){}
 const form=document.getElementById('ec-subject-filter'),results=document.getElementById('ec-subject-results'),countText=document.getElementById('ec-subject-count');
 if(!form||!results)return;
 let pending=null,controller=null;
