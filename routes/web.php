@@ -206,6 +206,9 @@ Route::middleware(['auth', 'platform.admin'])
         })->name('dashboard');
 
 
+        Route::get('/systeemprestaties', [\App\Http\Controllers\Platform\OperationsController::class, 'performance'])->name('operations.performance');
+        Route::get('/backups', [\App\Http\Controllers\Platform\OperationsController::class, 'backups'])->name('operations.backups');
+
         // Platformbeheer: hetzelfde schoolgebonden onderwijsaanbod met academiekeuze.
         Route::get('/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'index'])->name('education.goals');
         Route::post('/onderwijsaanbod/kerncompetenties', [LearningGoalController::class, 'storeCompetency'])->name('education.competencies.store');
