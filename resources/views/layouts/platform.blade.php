@@ -49,7 +49,7 @@
             grid-template-columns: 250px minmax(0, 1fr);
             align-items: stretch;
             overflow-x: hidden;
-            background: var(--background);
+            background: linear-gradient(to right, var(--navy) 0 250px, var(--background) 250px 100%);
             color: var(--text);
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 14px;
@@ -65,7 +65,8 @@
             grid-column: 1;
             grid-row: 1;
             min-height: 100vh;
-            height: auto;
+            height: 100%;
+            align-self: stretch;
             width: 100%;
             min-width: 0;
             display: flex;
@@ -185,6 +186,7 @@
         /* Footer linkernavigatie */
 
         .sidebar-footer {
+            margin-top: auto;
             padding: 20px 25px;
             border-top: 1px solid rgba(255, 255, 255, .1);
             color: #839eb5;
@@ -390,6 +392,7 @@
         @media (max-width: 1000px) {
             body {
                 grid-template-columns: 78px minmax(0, 1fr);
+                background: linear-gradient(to right, var(--navy) 0 78px, var(--background) 78px 100%);
             }
             .sidebar {
                 width: 100%;
@@ -443,6 +446,7 @@
         @media (max-width: 650px) {
             body {
                 display: block;
+                background: var(--background);
             }
             .sidebar {
                 position: static;
