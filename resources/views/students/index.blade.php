@@ -14,10 +14,22 @@
         </div>@endif
     </div>
     <form method="GET" id="st-filter-form" class="st-filters" action="{{ route($platform ? 'platform.students.index' : 'school.students.index') }}">
-        @if($platform)<label>Academie<select name="school_id" onchange="this.form.elements.namedItem('domain_id').value=''; this.form.elements.namedItem('location_id').value=''; this.form.elements.namedItem('school_year').value=''; this.form.submit()">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id === $school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach</select></label>@endif
+        @if($platform)<label>Academie<select name="school_id" onchange="this.form.querySelectorAll('.st-domain-options input').forEach(box=>box.checked=false); this.form.elements.namedItem('location_id').value=''; this.form.elements.namedItem('school_year').value=''; this.form.submit()">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id === $school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach</select></label>@endif
         <label>Zoeken<input type="search" name="q" value="{{ $search }}" placeholder="Naam, voornaam of stamnummer"></label>
         <label>Schooljaar<select name="school_year"><option value="">Alle schooljaren</option>@foreach($schoolYears as $year)<option value="{{ $year }}" @selected($schoolYearFilter===$year)>{{ $year }}</option>@endforeach</select></label>
-        <label>Domein<select name="domain_id"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected((string)$domainId===(string)$domain->id)>{{ $domain->name }}</option>@endforeach<option value="none" @selected($domainId==='none')>Nog geen domein</option></select></label>
+        <div class="st-domain-filter">
+            <span class="st-domain-label" id="st-domain-label">Domeinen</span>
+            <details class="st-domain-picker">
+                <summary aria-labelledby="st-domain-label st-domain-summary"><span id="st-domain-summary">{{ count($selectedDomains) ? count($selectedDomains).' geselecteerd' : 'Alle domeinen' }}</span><span aria-hidden="true">▾</span></summary>
+                <div class="st-domain-options">
+                    @foreach($domains as $domain)
+                        <label><input type="checkbox" name="domain_ids[]" value="{{ $domain->id }}" @checked(in_array((string)$domain->id,$selectedDomains,true))><span>{{ $domain->name }}</span></label>
+                    @endforeach
+                    <label><input type="checkbox" name="domain_ids[]" value="none" @checked(in_array('none',$selectedDomains,true))><span>Nog geen domein</span></label>
+                    <button type="button" class="st-domain-clear">Alle domeinen tonen</button>
+                </div>
+            </details>
+        </div>
         <label>Vestigingsplaats<select name="location_id"><option value="">Alle vestigingen</option>@foreach($locations as $location)<option value="{{ $location->id }}" @selected((string)$locationId===(string)$location->id)>{{ $location->name }}</option>@endforeach</select></label>
         <label>Status leerling<select name="status"><option value="all" @selected($status==='all')>Alle leerlingen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option><option value="deleted" @selected($status==='deleted')>Verwijderd (herstelbaar)</option></select></label>
         <label class="st-page-size">Per pagina<select name="per_page">@foreach([25,50,100] as $size)<option value="{{ $size }}" @selected($perPage===$size)>{{ $size }}</option>@endforeach</select></label>
@@ -109,6 +121,7 @@
 .st-scroll{overflow-x:auto}.st-table{border-collapse:collapse;width:100%}.st-table th,.st-table td{padding:6px 9px;vertical-align:middle;line-height:1.35;border-bottom:1px solid #edf1f5;text-align:left;font-size:12px}.st-table th{color:#718096;font-size:10px;text-transform:uppercase}.st-table tr:hover td{background:#f9fbfc}
 .st-year{display:inline-block;margin:1px 3px 1px 0;font-size:10px;padding:2px 6px;background:#edf3f6;border-radius:9px}.st-muted{color:#718096}.st-pill{display:inline-block;font-size:10px;font-weight:800;border-radius:15px;padding:3px 7px}.st-on{background:#e6f4ed;color:#277653}.st-off{background:#fcecec;color:#ac4848}.st-empty{text-align:center;padding:30px!important;color:#718096}.st-pages{margin-top:19px}
 .st-table td .btn{min-height:0;height:auto;padding:5px 9px;font-size:11px;line-height:1.3}.st-filters label.st-page-size{flex:0 1 95px;min-width:95px}.st-table th{padding-top:8px;padding-bottom:8px}.st-table .st-sort{padding:2px 0}
+.st-domain-filter{flex:1;min-width:170px;display:flex;flex-direction:column;gap:6px}.st-domain-label{color:#475d73;font-size:11px;font-weight:700}.st-domain-picker{position:relative}.st-domain-picker summary{height:41px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;padding:0 12px;border:1px solid #cddbe4;border-radius:8px;background:#fff;color:#142b45;font-size:12px;cursor:pointer}.st-domain-picker summary::-webkit-details-marker{display:none}.st-domain-options{position:absolute;top:calc(100% + 5px);left:0;min-width:100%;width:max-content;max-width:260px;max-height:300px;overflow:auto;z-index:20;background:#fff;border:1px solid #cddbe4;border-radius:8px;padding:8px;box-shadow:0 8px 22px #142b4520;box-sizing:border-box}.st-filters .st-domain-options label{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;font-size:12px;padding:6px 5px;cursor:pointer}.st-filters .st-domain-options input{width:15px;height:15px;padding:0;margin:0;flex-shrink:0;accent-color:#187f83}.st-domain-clear{font:inherit;font-size:11px;color:#187f83;border:0;background:transparent;padding:7px 5px;cursor:pointer;text-align:left;width:100%;border-top:1px solid #edf1f5}.st-domain-options label:hover{background:#f6fafb}
 </style>
 @endpush
 
@@ -168,12 +181,26 @@ const fetchResults=async(url,push=true)=>{
   }finally{if(current===controller)results.classList.remove('st-results-loading');}
 };
 const schedule=()=>{clearTimeout(timeout);timeout=setTimeout(()=>fetchResults(buildUrl()),260);};
+const domainBoxes=()=>[...filter.querySelectorAll('.st-domain-options input[type=checkbox]')];
+const updateDomainSummary=()=>{
+  const selected=domainBoxes().filter(box=>box.checked);
+  const summary=document.getElementById('st-domain-summary');
+  if(summary)summary.textContent=selected.length===0?'Alle domeinen':selected.length===1?selected[0].closest('label').innerText.trim():selected.length+' geselecteerd';
+};
+domainBoxes().forEach(box=>box.addEventListener('change',()=>{updateDomainSummary();schedule();}));
+filter.querySelector('.st-domain-clear')?.addEventListener('click',()=>{domainBoxes().forEach(box=>box.checked=false);updateDomainSummary();schedule();});
+const domainPicker=filter.querySelector('.st-domain-picker');
+document.addEventListener('click',event=>{if(domainPicker&&!domainPicker.contains(event.target))domainPicker.open=false;});
+domainPicker?.addEventListener('keydown',event=>{if(event.key==='Escape'){domainPicker.open=false;domainPicker.querySelector('summary').focus();}});
+updateDomainSummary();
 filter.addEventListener('submit',event=>{event.preventDefault();clearTimeout(timeout);fetchResults(buildUrl());});
 filter.querySelector('input[name=q]')?.addEventListener('input',schedule);
 filter.querySelector('.st-clear-filters')?.addEventListener('click',event=>{
   event.preventDefault();
   clearTimeout(timeout);
-  for(const name of ['q','school_year','domain_id','location_id']) filter.elements.namedItem(name).value='';
+  for(const name of ['q','school_year','location_id']) filter.elements.namedItem(name).value='';
+  domainBoxes().forEach(box=>box.checked=false);
+  updateDomainSummary();
   filter.elements.namedItem('status').value='all';
   filter.elements.namedItem('per_page').value='50';
   filter.querySelector('input[name=sort]').value='last_name';
@@ -198,10 +225,14 @@ results.addEventListener('change',event=>{
 });
 window.addEventListener('popstate',()=>{
   const params=new URLSearchParams(location.search);
-  for(const name of ['q','school_year','domain_id','location_id','status','sort','direction','per_page']){
+  for(const name of ['q','school_year','location_id','status','sort','direction','per_page']){
     const field=filter.elements.namedItem(name);
     if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'last_name':name==='direction'?'asc':name==='per_page'?'50':'');
   }
+  const domainValues=[...params].filter(([key])=>/^domain_ids\[\d*\]$/.test(key)).map(([,value])=>value);
+  if(!domainValues.length&&params.get('domain_id'))domainValues.push(params.get('domain_id'));
+  domainBoxes().forEach(box=>box.checked=domainValues.includes(box.value));
+  updateDomainSummary();
   fetchResults(location.href,false);
 });
 refreshSelection();
