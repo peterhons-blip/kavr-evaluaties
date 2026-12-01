@@ -14,12 +14,21 @@ class OperationsDashboardTest extends TestCase
     {
         $regular=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
         $admin=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
-        foreach (['platform.operations.performance','platform.operations.backups'] as $name) {
+        foreach (['platform.operations.performance','platform.operations.security','platform.operations.backups'] as $name) {
             $this->get(route($name))->assertRedirect(route('login'));
             $this->actingAs($regular)->get(route($name))->assertForbidden();
             $this->actingAs($admin)->get(route($name))->assertOk()->assertHeader('Cache-Control','no-store, private');
             auth()->logout();
         }
+    }
+
+    public function test_security_page_does_not_expose_application_key(): void
+    {
+        $admin=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($admin)->get(route('platform.operations.security'))
+            ->assertOk()->assertSee('Applicatiesleutel aanwezig')
+            ->assertSee('Handmatig te verifiëren')
+            ->assertDontSee(config('app.key'));
     }
 
     public function test_missing_status_is_not_reported_as_success(): void
