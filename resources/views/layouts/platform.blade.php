@@ -39,13 +39,13 @@
 
         html {
             min-height: 100%;
-            overflow-x: clip;
+            overflow-x: hidden;
         }
 
         body {
             margin: 0;
             min-height: 100vh;
-            overflow-x: clip;
+            overflow-x: hidden;
             background: var(--background);
             color: var(--text);
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -199,10 +199,10 @@
             flex-direction: column;
             min-height: 100vh;
             min-width: 0;
-            max-width: calc(100% - 250px);
-            width: calc(100% - 250px);
+            max-width: calc(100vw - 250px);
+            width: calc(100vw - 250px);
             margin-left: 250px;
-            overflow-x: clip;
+            overflow-x: hidden;
         }
 
         /* ========================================
@@ -418,7 +418,8 @@
             }
 
             .main-wrapper {
-                width: calc(100% - 78px);
+                max-width: calc(100vw - 78px);
+                width: calc(100vw - 78px);
                 margin-left: 78px;
             }
 
@@ -477,6 +478,7 @@
 
             .main-wrapper {
                 min-height: calc(100vh - 70px);
+                max-width: 100%;
                 width: 100%;
                 margin-left: 0;
             }
