@@ -196,6 +196,8 @@
             display: flex;
             flex-direction: column;
             min-height: 100vh;
+            min-width: 0;
+            width: calc(100% - 250px);
             margin-left: 250px;
         }
 
@@ -273,6 +275,7 @@
 
         .content {
             width: 100%;
+            min-width: 0;
             max-width: 1500px;
             margin: 0 auto;
             padding: 35px;
@@ -411,6 +414,7 @@
             }
 
             .main-wrapper {
+                width: calc(100% - 78px);
                 margin-left: 78px;
             }
 
@@ -469,6 +473,7 @@
 
             .main-wrapper {
                 min-height: calc(100vh - 70px);
+                width: 100%;
                 margin-left: 0;
             }
 
