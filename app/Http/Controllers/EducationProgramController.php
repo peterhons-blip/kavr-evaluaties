@@ -338,6 +338,7 @@ class EducationProgramController extends Controller
         $school=$this->school($r,true);
         abort_unless((int)$gradeYear->school_id===$school->id,404);
         $data=$r->validate([
+            'education_option_id'=>['sometimes','nullable','integer'],
             'code'=>['required','string','max:20','regex:/^(?:[1-4]\\.[1-9]|[CS]\\.[1-9])$/iD'],
             'grade'=>['nullable','string','max:20'],
             'study_year'=>['nullable','integer','min:1','max:9'],
@@ -360,6 +361,23 @@ class EducationProgramController extends Controller
                 ]);
             }
         }
+        $optionId = array_key_exists('education_option_id', $data)
+            ? $data['education_option_id'] : $gradeYear->education_option_id;
+        if ($optionId !== null) {
+            EducationOption::where('school_id', $school->id)
+                ->where('education_program_id', $gradeYear->education_program_id)
+                ->findOrFail($optionId);
+        }
+        if (EducationGradeYear::where('school_id', $school->id)
+            ->where('education_program_id', $gradeYear->education_program_id)
+            ->where('education_option_id', $optionId)
+            ->where('code', $data['code'])
+            ->where('id', '!=', $gradeYear->id)->exists()) {
+            throw ValidationException::withMessages([
+                'education_option_id'=>'Dit leerjaar bestaat al bij deze studierichting en optie.',
+            ]);
+        }
+        $data['education_option_id'] = $optionId;
         $gradeYear->update($data);
         AccessAudit::record('education.grade_year.updated',$school,null,['grade_year_id'=>$gradeYear->id]);
         return $this->done($r,$school,'Leerjaar bijgewerkt.');
