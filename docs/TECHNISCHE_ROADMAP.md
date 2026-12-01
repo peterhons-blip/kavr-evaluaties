@@ -12,6 +12,7 @@ Stand 1 december 2026. Afgevinkt betekent geïmplementeerd; live-validatie staat
 ## Monitoring
 - [x] Tegels, SQL-timing, P95, indexinventaris, fouttellers, OPcache-statistieken, grafiek per uur.
 - [x] Windows CPU/RAM-status live bevestigd.
+- [x] Dashboard aangepast voor vijfminutenmetingen (verouderd na 15 minuten); Windows-taakinterval nog op server toepassen en verifiëren.
 - [x] Optionele automatische refresh en niet-destructieve meetperiode.
 - [x] Historische CPU/RAM en schijfruimte; 30 dagen bestandsretentie.
 - [x] Geplande taken: Windows-statussnapshot en databankback-uphistoriek.
