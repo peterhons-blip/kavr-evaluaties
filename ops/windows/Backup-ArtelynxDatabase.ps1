@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9_]+[string]$Database,
+    [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9_]+$')][string]$Database,
     [string]$Root = 'C:\Artelynx-Backup',
     [string]$StatusDirectory = 'C:\Artelynx-Status',
     [string]$DefaultsFile = 'C:\Artelynx-Backup\private\mysql-backup.cnf',
