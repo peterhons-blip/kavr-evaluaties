@@ -43,7 +43,7 @@ class Dko3SchoolEducationAdminTest extends TestCase
 
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
             ->get(route('school.education.programs'))
-            ->assertOk()->assertSee('Graden en trajecten')->assertSee('Muziek')
+            ->assertOk()->assertSee('<h2>Graden</h2>', false)->assertSee('Muziek')
             ->assertSee('id="ed-program-search"', false)
             ->assertSee('id="ed-program-domain"', false);
 
