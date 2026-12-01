@@ -26,6 +26,13 @@ class OperationsController extends Controller
         }
         $summary=$reader->summarize($rows);
         $hourly=$reader->hourly($rows);
+        $repeated=$reader->repeatedQueries($rows);
+        $errors=['4xx'=>0,'5xx'=>0,'unknown'=>0];
+        foreach ($rows as $row) {
+            if ($row['status']===null) $errors['unknown']++;
+            elseif ($row['status']>=500) $errors['5xx']++;
+            elseif ($row['status']>=400) $errors['4xx']++;
+        }
         $recent=array_slice($rows,0,30);
         $version=$latency=$size=null;
         $inventory=$indexes=$tableSizes=[];
@@ -48,7 +55,7 @@ class OperationsController extends Controller
         $disk=@disk_free_space(storage_path());
         $host=config('database.connections.'.config('database.default').'.host');
         $local=in_array($host,['127.0.0.1','localhost','::1'],true);
-        return response()->view('platform.operations.performance',compact('rows','summary','hourly','recent','period','version','latency','size','inventory','indexes','tableSizes','databaseError','driver','health','disk','local'))
+        return response()->view('platform.operations.performance',compact('rows','summary','hourly','repeated','errors','recent','period','version','latency','size','inventory','indexes','tableSizes','databaseError','driver','health','disk','local'))
             ->header('Cache-Control','private, no-store');
     }
 
