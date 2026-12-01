@@ -39,7 +39,7 @@
         </div>
         <span>{{ $competencies->count() }} competenties</span>
     </div>
-    @foreach($competencies as $competency)
+    @forelse($competencies as $competency)
     <details class="lg-competency" id="competency-{{ $competency->id }}">
         <summary>
             <strong>{{ $competency->name }}</strong>
@@ -55,7 +55,9 @@
             <button type="submit" class="btn">Competentie bewaren</button>
         </form>
     </details>
-    @endforeach
+    @empty
+        <p class="lg-empty">Deze academie heeft nog geen kerncompetenties. Voeg hieronder een eigen kerncompetentie toe.</p>
+    @endforelse
     <details class="lg-add">
         <summary>Nieuwe kerncompetentie toevoegen</summary>
         <form class="lg-fields" method="POST" action="{{ route($platform ? 'platform.education.competencies.store' : 'school.education.competencies.store', $platform ? ['school_id'=>$school->id] : []) }}">
@@ -74,6 +76,7 @@
         <span>{{ $goals->total() }} gevonden</span>
     </div>
 
+    @if($competencies->isNotEmpty())
     <details class="lg-add" id="nieuw-leerdoel">
         <summary>Nieuw leerdoel toevoegen</summary>
         <form class="lg-fields" method="POST" action="{{ route($platform ? 'platform.education.goals.store' : 'school.education.goals.store', $platform ? ['school_id'=>$school->id] : []) }}">
@@ -105,6 +108,10 @@
             <button type="submit" class="btn">Leerdoel toevoegen</button>
         </form>
     </details>
+
+    @else
+        <p>Voeg eerst een kerncompetentie toe om leerdoelen te kunnen beheren.</p>
+    @endif
 
     <form method="GET" class="lg-filters" action="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $platform ? ['school_id'=>$school->id] : []) }}">
         @if($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
@@ -155,7 +162,7 @@
         </form>
     </details>
     @empty
-        <p class="lg-empty">Nog geen leerdoelen gevonden. Voeg een leerdoel toe of importeer de doelbibliotheek hieronder.</p>
+        <p class="lg-empty">Nog geen leerdoelen gevonden.</p>
     @endforelse
     <div class="lg-pagination">{{ $goals->links() }}</div>
 </div>
