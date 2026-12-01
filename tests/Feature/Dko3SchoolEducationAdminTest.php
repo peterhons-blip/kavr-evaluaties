@@ -486,6 +486,29 @@ class Dko3SchoolEducationAdminTest extends TestCase
         ]);
     }
 
+    public function test_options_can_be_added_by_domain_without_selecting_a_study_program(): void
+    {
+        $school=$this->academy('OPT-DOMAIN');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu']);
+        foreach (['Creërend muzikant','Vertolkend muzikant'] as $name) {
+            \App\Models\EducationProgram::create([
+                'school_id'=>$school->id,'education_domain_id'=>$domain->id,
+                'name'=>$name,'kind'=>'regular','audience'=>'both',
+            ]);
+        }
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->post(route('school.education.options.store'),[
+                'education_domain_id'=>$domain->id,'name'=>'Oude muziek',
+            ])->assertSessionHasNoErrors();
+
+        $this->assertSame(2, \App\Models\EducationOption::where('school_id',$school->id)
+            ->where('name','Oude muziek')->count());
+        $this->get(route('school.education.programs',['section'=>'options']))
+            ->assertOk()->assertSee('name="education_domain_id"',false)
+            ->assertDontSee('name="education_program_id"',false);
+    }
+
     public function test_editing_one_visible_option_updates_all_school_links_without_touching_other_school(): void
     {
         $school=$this->academy('OPT-UNIQUE');
