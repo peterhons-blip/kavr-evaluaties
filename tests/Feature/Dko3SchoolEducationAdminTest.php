@@ -345,6 +345,29 @@ class Dko3SchoolEducationAdminTest extends TestCase
         ]))->assertOk()->assertSee('Muziekleer')->assertDontSee('value="Beeldatelier"');
     }
 
+    public function test_subject_catalog_filters_instrument_and_evaluation_type_and_supports_sorting(): void
+    {
+        $school=$this->academy('FILTER-ICJ');
+        $admin=$this->member($school,'school_admin');
+        $music=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        \App\Models\EducationSubject::create(['school_id'=>$school->id,
+            'education_domain_id'=>$music->id,'name'=>'Piano klassiek',
+            'discipline'=>'Piano','evaluation_type'=>'icj','is_active'=>true]);
+        \App\Models\EducationSubject::create(['school_id'=>$school->id,
+            'education_domain_id'=>$music->id,'name'=>'Muziekleer',
+            'discipline'=>null,'evaluation_type'=>'kcj','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->get(route('school.education.index',[
+            'discipline'=>'Piano','evaluation_type'=>'icj',
+            'sort'=>'evaluation_type','direction'=>'desc',
+        ]))->assertOk()->assertSee('value="Piano klassiek"',false)
+            ->assertDontSee('value="Muziekleer"',false)
+            ->assertSee('data-sort="evaluation_type"',false);
+        $this->get(route('school.education.index',['evaluation_type'=>'kcj']))
+            ->assertOk()->assertSee('value="Muziekleer"',false)
+            ->assertDontSee('value="Piano klassiek"',false);
+    }
+
     public function test_school_personnel_filters_and_sort_arrows_work_across_members(): void
     {
         $school=$this->academy('MEM-FILTER');
