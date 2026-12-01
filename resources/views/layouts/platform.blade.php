@@ -39,11 +39,13 @@
 
         html {
             min-height: 100%;
+            overflow-x: clip;
         }
 
         body {
             margin: 0;
             min-height: 100vh;
+            overflow-x: clip;
             background: var(--background);
             color: var(--text);
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -197,8 +199,10 @@
             flex-direction: column;
             min-height: 100vh;
             min-width: 0;
+            max-width: calc(100% - 250px);
             width: calc(100% - 250px);
             margin-left: 250px;
+            overflow-x: clip;
         }
 
         /* ========================================
