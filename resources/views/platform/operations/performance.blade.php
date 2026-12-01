@@ -5,7 +5,7 @@
 <p>Technische monitoring van Artelynx. Verzoekduur is de gemeten Laravel-verwerkingstijd, niet de volledige browserlaadtijd.</p>
 <style>
 .ops-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:18px 0}.ops-box,.ops-section{background:#fff;border:1px solid #dce5eb;border-radius:12px;padding:18px;margin-bottom:16px}.ops-box small{display:block;color:#607588}.ops-box strong{display:block;font-size:23px;margin:9px 0}.ops-box p,.ops-section p{color:#607588;font-size:13px}.ops-scroll{overflow:auto}.ops-table{width:100%;border-collapse:collapse;font-size:13px}.ops-table td,.ops-table th{text-align:left;padding:10px;border-bottom:1px solid #e8edf1;white-space:nowrap}.ops-table th{color:#607588}.ops-section h2{margin:0 0 12px;font-size:18px}.ops-section summary{cursor:pointer;font-weight:600}.ops-warn{color:#a56c17}.ops-ok{color:#17765a}
-.ops-environment{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:12px 0 0}.ops-environment .ops-box{margin:0;background:#f8fafc;min-width:0}.ops-environment .ops-box strong{font-size:21px;overflow-wrap:anywhere}.ops-environment .ops-box p{overflow-wrap:anywhere;margin-bottom:0}
+.ops-grid .ops-box{margin:0;min-width:0}.ops-grid .ops-box strong,.ops-grid .ops-box p{overflow-wrap:anywhere}
 .ops-indicators{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.ops-indicators>div{flex:1;min-width:120px;padding:12px;border:1px solid #dce5eb;border-radius:8px}.ops-indicators strong{display:block;font-size:20px}.ops-slow{color:#b43b3b;font-weight:700}.ops-chart-row{display:grid;grid-template-columns:130px minmax(0,1fr) 120px;gap:12px;align-items:center;margin:10px 0;font-size:12px}.ops-chart-track{height:12px;border-radius:6px;background:#edf2f6;overflow:hidden;display:flex}.ops-chart-sql{background:#527ca5}.ops-chart-other{background:#82c3bc}.ops-chart-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#607588}.ops-chart-legend span:before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:#82c3bc}.ops-chart-legend span:first-child:before{background:#527ca5}.ops-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ops-controls select{padding:8px;border:1px solid #dce5eb;border-radius:7px;background:white}
 </style>
 @php
@@ -25,16 +25,12 @@
 <div class="ops-box"><small>Vrije schijfruimte</small><strong>{{ $disk!==false ? number_format($disk/1073741824,1).' GB' : 'Onbekend' }}</strong><p>Volume van Laravel-opslag</p></div>
 <div class="ops-box"><small>CPU</small><strong>{{ $health && $health['age']<=180 ? $health['cpu_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? 'Metingen: '.$health['age'].' sec oud' : 'Windows-monitoring niet verbonden' }}</p></div>
 <div class="ops-box"><small>RAM</small><strong>{{ $health && $health['age']<=180 ? $health['ram_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? number_format($health['ram_free_mb']/1024,1).' GB vrij bij laatste meting' : 'Geen meting' }}</p></div>
-</div>
-<div class="ops-section"><h2>Omgeving</h2>
-<div class="ops-grid ops-environment">
     <div class="ops-box"><small>PHP-versie</small><strong>{{ PHP_VERSION }}</strong><p>PHP {{ PHP_SAPI }}</p></div>
     <div class="ops-box"><small>Laravel-versie</small><strong>{{ app()->version() }}</strong><p>Applicatieframework</p></div>
     <div class="ops-box"><small>Databankserver</small><strong>{{ str_contains(strtolower((string)$version),'mariadb') ? 'MariaDB' : strtoupper($driver) }}</strong><p>{{ $version ?? 'Versie onbekend' }}</p></div>
     <div class="ops-box"><small>Databankverbinding</small><strong>{{ $local ? 'Lokaal' : 'Niet lokaal herkend' }}</strong><p>{{ $local ? 'Databank op lokale host' : 'Controleer verbindingsconfiguratie' }}</p></div>
 </div>
 @if($databaseError)<p class="ops-warn">Een deel van de databankdiagnostiek kon niet worden opgehaald.</p>@endif
-</div>
 <div class="ops-section"><h2>Verzoekmetingen</h2>
 <form method="GET" class="ops-controls"><label>Periode <select name="period" onchange="this.form.submit()">@foreach(['15'=>'15 minuten','60'=>'1 uur','1440'=>'24 uur','all'=>'Beschikbare metingen'] as $key=>$label)<option value="{{ $key }}" @selected((string)$period===(string)$key)>{{ $label }}</option>@endforeach</select></label><button class="btn" type="submit">Vernieuwen</button><label><input id="ops-refresh" type="checkbox"> Automatisch vernieuwen (60 sec)</label></form>
 <p>{{ count($rows) }} gemeten verzoeken. Trage en mislukte verzoeken plus een steekproef van overige verzoeken; gemiddelden zijn daarom niet representatief voor alle verkeer.</p>
