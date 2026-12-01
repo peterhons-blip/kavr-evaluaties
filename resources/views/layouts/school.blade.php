@@ -177,7 +177,23 @@
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
-                <a class="nav-link {{ request()->routeIs('school.education.*') ? 'active' : '' }}" href="{{ route('school.education.index') }}"><span class="nav-icon">♫</span> Domeinen en vakken</a>
+                <div class="nav-label">ONDERWIJSAANBOD</div>
+                <a class="nav-link {{ request()->routeIs('school.education.index') ? 'active' : '' }}" href="{{ route('school.education.index') }}"><span class="nav-icon">♫</span> Domeinen en vakken</a>
+                @foreach([
+                    'grades'=>['Graden en trajecten','▦'],
+                    'programs'=>['Studierichtingen','♧'],
+                    'options'=>['Opties','⌘'],
+                    'years'=>['Leerjaren','▤'],
+                    'offerings'=>['Vakken koppelen','⊞'],
+                ] as $key=>$nav)
+                    <a class="nav-link {{ request()->routeIs('school.education.programs') && request('section','all')===$key ? 'active' : '' }}"
+                       href="{{ route('school.education.programs', ['section'=>$key]) }}"
+                       @if(request()->routeIs('school.education.programs') && request('section','all')===$key) aria-current="page" @endif>
+                       <span class="nav-icon">{{ $nav[1] }}</span> {{ $nav[0] }}
+                    </a>
+                @endforeach
+                <a class="nav-link {{ request()->routeIs('school.education.imports*') ? 'active' : '' }}"
+                   href="{{ route('school.education.imports', ['mode'=>'subjects']) }}"><span class="nav-icon">⇩</span> Leerling-vakken importeren</a>
             @endif
             <span class="nav-disabled"><span class="nav-icon">▦</span> Lesgroepen</span>
             @if ($schoolCanViewUsers || $schoolCanManageRoles || $schoolCanManageSettings)
