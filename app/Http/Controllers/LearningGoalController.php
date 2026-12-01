@@ -1,0 +1,240 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\CoreCompetency;
+use App\Models\LearningGoal;
+use App\Models\EducationDomain;
+use App\Models\EducationSubject;
+use App\Models\School;
+use App\Support\AccessAudit;
+use App\Support\SchoolAccess;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class LearningGoalController extends Controller
+{
+    private function isPlatform(Request $request): bool
+    {
+        return $request->routeIs('platform.education.*');
+    }
+
+    private function school(Request $request, bool $write = false): School
+    {
+        if ($this->isPlatform($request)) {
+            abort_unless($request->user()?->is_active && $request->user()->isPlatformAdmin(), 403);
+            $id = $request->input('school_id');
+            return $id ? School::findOrFail($id) : School::orderByDesc('is_active')->orderBy('name')->firstOrFail();
+        }
+        $school = School::findOrFail($request->session()->get('active_school_id'));
+        abort_unless(
+            SchoolAccess::allows($request->user(), $school, $write ? 'groups.manage' : 'groups.view')
+            || SchoolAccess::allows($request->user(), $school, 'school.settings'), 403
+        );
+        return $school;
+    }
+
+    private function back(Request $request, School $school): RedirectResponse
+    {
+        return redirect()->route(
+            $this->isPlatform($request) ? 'platform.education.goals' : 'school.education.goals',
+            $this->isPlatform($request) ? ['school_id'=>$school->id] : []
+        );
+    }
+
+    public function index(Request $request): View
+    {
+        $school = $this->school($request);
+        $filters = $request->validate([
+            'competency' => ['nullable','integer'],
+            'domain' => ['nullable','integer'],
+            'grade' => ['nullable', Rule::in(['1','2','3','4','C','S'])],
+            'type' => ['nullable', Rule::in(['icj','kcj'])],
+            'q' => ['nullable','string','max:120'],
+            'status' => ['nullable',Rule::in(['all','active','inactive'])],
+        ]);
+        $competencies = CoreCompetency::where('school_id',$school->id)->orderBy('sort_order')->orderBy('code')->get();
+        $domains = EducationDomain::where('school_id',$school->id)->orderBy('name')->get();
+        $subjects = EducationSubject::where('school_id',$school->id)->orderBy('name')->get();
+        $goals = LearningGoal::where('school_id',$school->id)->with(['competency','domain','subject'])
+            ->when(!empty($filters['competency']),fn ($q)=>$q->where('core_competency_id',$filters['competency']))
+            ->when(!empty($filters['domain']),fn ($q)=>$q->where('education_domain_id',$filters['domain']))
+            ->when(!empty($filters['grade']),fn ($q)=>$q->where('grade_code',$filters['grade']))
+            ->when(!empty($filters['type']),fn ($q)=>$q->where('evaluation_type',$filters['type']))
+            ->when(($filters['status'] ?? 'all') !== 'all',fn ($q)=>$q->where('is_active',$filters['status']==='active'))
+            ->when(!empty($filters['q']),fn ($q)=>$q->where('description','like','%'.addcslashes($filters['q'],'%_\\').'%'))
+            ->orderBy('core_competency_id')->orderBy('sort_order')->orderBy('id')->paginate(35)->withQueryString();
+        return view('education.goals', [
+            'layout'=>$this->isPlatform($request) ? 'layouts.platform' : 'layouts.school',
+            'platform'=>$this->isPlatform($request),'school'=>$school,
+            'competencies'=>$competencies,'domains'=>$domains,'subjects'=>$subjects,
+            'goals'=>$goals,'filters'=>$filters,
+        ]);
+    }
+
+    public function storeCompetency(Request $request): RedirectResponse
+    {
+        $school=$this->school($request,true);
+        $data=$request->validate([
+            'code'=>['required','string','max:20', Rule::unique('core_competencies','code')->where('school_id',$school->id)],
+            'name'=>['required','string','max:200'],
+            'description'=>['nullable','string','max:10000'],
+            'sort_order'=>['nullable','integer','min:0','max:999'],
+        ]);
+        $competency=CoreCompetency::create($data+['school_id'=>$school->id,'is_active'=>true]);
+        AccessAudit::record('education.competency.created',$school,null,['competency_id'=>$competency->id]);
+        return $this->back($request,$school)->with('success','Kerncompetentie toegevoegd.');
+    }
+
+    public function updateCompetency(Request $request, CoreCompetency $competency): RedirectResponse
+    {
+        $school=$this->school($request,true);
+        abort_unless((int)$competency->school_id===(int)$school->id,404);
+        $data=$request->validate([
+            'code'=>['required','string','max:20',Rule::unique('core_competencies','code')->where('school_id',$school->id)->ignore($competency->id)],
+            'name'=>['required','string','max:200'],
+            'description'=>['nullable','string','max:10000'],
+            'is_active'=>['required','boolean'],
+            'sort_order'=>['nullable','integer','min:0','max:999'],
+        ]);
+        $competency->update($data);
+        AccessAudit::record('education.competency.updated',$school,null,['competency_id'=>$competency->id]);
+        return $this->back($request,$school)->with('success','Kerncompetentie bijgewerkt.');
+    }
+
+    private function goalData(Request $request, School $school, ?LearningGoal $goal = null): array
+    {
+        $data=$request->validate([
+            'core_competency_id'=>['required','integer'],
+            'description'=>['required','string','max:3000'],
+            'education_domain_id'=>['nullable','integer'],
+            'grade_code'=>['nullable',Rule::in(['1','2','3','4','C','S'])],
+            'education_subject_id'=>['nullable','integer'],
+            'evaluation_type'=>['nullable',Rule::in(['icj','kcj'])],
+            'source'=>['nullable','string','max:255'],
+            'sort_order'=>['nullable','integer','min:0','max:999'],
+            'is_active'=>$goal ? ['required','boolean'] : ['nullable','boolean'],
+        ]);
+        CoreCompetency::where('school_id',$school->id)->findOrFail($data['core_competency_id']);
+        if (!empty($data['education_domain_id'])) {
+            EducationDomain::where('school_id',$school->id)->findOrFail($data['education_domain_id']);
+        }
+        if (!empty($data['education_subject_id'])) {
+            $subject=EducationSubject::where('school_id',$school->id)->findOrFail($data['education_subject_id']);
+            if (!empty($data['education_domain_id']) && (int)$subject->education_domain_id !== (int)$data['education_domain_id']) {
+                throw ValidationException::withMessages(['education_subject_id'=>'Dit vak hoort niet bij het gekozen domein.']);
+            }
+            $data['education_domain_id'] ??= $subject->education_domain_id;
+        }
+        $data['grade_code'] = $data['grade_code'] ?? null;
+        $data['evaluation_type'] = $data['evaluation_type'] ?? null;
+        $data['education_subject_id'] = $data['education_subject_id'] ?? null;
+        $data['education_domain_id'] = $data['education_domain_id'] ?? null;
+        return $data;
+    }
+
+    public function storeGoal(Request $request): RedirectResponse
+    {
+        $school=$this->school($request,true);
+        $data=$this->goalData($request,$school);
+        $goal=LearningGoal::create($data+['school_id'=>$school->id,'is_active'=>true]);
+        AccessAudit::record('education.goal.created',$school,null,['goal_id'=>$goal->id]);
+        return $this->back($request,$school)->with('success','Leerdoel toegevoegd.');
+    }
+
+    public function updateGoal(Request $request, LearningGoal $goal): RedirectResponse
+    {
+        $school=$this->school($request,true);
+        abort_unless((int)$goal->school_id===(int)$school->id,404);
+        $goal->update($this->goalData($request,$school,$goal));
+        AccessAudit::record('education.goal.updated',$school,null,['goal_id'=>$goal->id]);
+        return $this->back($request,$school)->with('success','Leerdoel bijgewerkt.');
+    }
+
+    public function import(Request $request): RedirectResponse
+    {
+        $school=$this->school($request,true);
+        $request->validate(['file'=>['required','file','mimes:csv,txt','max:4096']]);
+        $file=fopen($request->file('file')->getRealPath(),'rb');
+        if (!$file) {
+            throw ValidationException::withMessages(['file'=>'Bestand kon niet gelezen worden.']);
+        }
+        try {
+            $sample=fgets($file);
+            rewind($file);
+            $delimiter=substr_count($sample,';')>=substr_count($sample,',') ? ';' : ',';
+            $header=fgetcsv($file,0,$delimiter,'"','\\');
+            if (!$header) {
+                throw ValidationException::withMessages(['file'=>'Leeg bestand.']);
+            }
+            $header=array_map(fn ($value)=>trim(preg_replace('/^\xEF\xBB\xBF/','',$value)), $header);
+            foreach (['competency_code','goal','domain','grade_code','evaluation_type'] as $required) {
+                if (!in_array($required,$header,true)) {
+                    throw ValidationException::withMessages(['file'=>'Kolom '.$required.' ontbreekt in het CSV-bestand.']);
+                }
+            }
+            $competencies=CoreCompetency::where('school_id',$school->id)->get()->keyBy('code');
+            $domains=EducationDomain::where('school_id',$school->id)->get()->keyBy(fn ($domain)=>mb_strtolower($domain->name));
+            $new=[];$lineNumber=1;
+            while (($row=fgetcsv($file,0,$delimiter,'"','\\'))!==false) {
+                $lineNumber++;
+                if ($row === [null]) continue;
+                if (count($row)!==count($header)) {
+                    throw ValidationException::withMessages(['file'=>'Ongeldig aantal kolommen op regel '.$lineNumber.'.']);
+                }
+                $input=array_combine($header,$row);
+                $code=trim($input['competency_code']);
+                $text=trim($input['goal']);
+                $domainName=mb_strtolower(trim($input['domain']));
+                $grade=strtoupper(trim($input['grade_code']));
+                $type=strtolower(trim($input['evaluation_type']));
+                if (!$competencies->has($code) || $text==='' || mb_strlen($text)>3000
+                    || ($domainName!=='' && !$domains->has($domainName))
+                    || ($grade!=='' && !in_array($grade,['1','2','3','4','C','S'],true))
+                    || ($type!=='' && !in_array($type,['icj','kcj'],true))) {
+                    throw ValidationException::withMessages(['file'=>'Ongeldige competentie, domein, graad of evaluatievorm op regel '.$lineNumber.'.']);
+                }
+                $source=trim($input['source']??'');
+                if (mb_strlen($source)>255) {
+                    throw ValidationException::withMessages(['file'=>'Bron is te lang op regel '.$lineNumber.'.']);
+                }
+                $new[]=[
+                    'school_id'=>$school->id,
+                    'core_competency_id'=>$competencies[$code]->id,
+                    'description'=>$text,
+                    'education_domain_id'=>$domainName!=='' ? $domains[$domainName]->id : null,
+                    'grade_code'=>$grade!=='' ? $grade : null,
+                    'evaluation_type'=>$type!=='' ? $type : null,
+                    'education_subject_id'=>null,
+                    'source'=>$source?:null,
+                ];
+                if (count($new)>2500) {
+                    throw ValidationException::withMessages(['file'=>'Maximaal 2.500 leerdoelen per import.']);
+                }
+            }
+        } finally {
+            fclose($file);
+        }
+        $added=0;
+        DB::transaction(function () use ($new,$school,&$added) {
+            foreach ($new as $attributes) {
+                $query=LearningGoal::where('school_id',$school->id)
+                    ->where('core_competency_id',$attributes['core_competency_id'])
+                    ->where('description',$attributes['description'])
+                    ->where('education_domain_id',$attributes['education_domain_id'])
+                    ->where('grade_code',$attributes['grade_code'])
+                    ->where('evaluation_type',$attributes['evaluation_type'])
+                    ->whereNull('education_subject_id');
+                if ($query->exists()) continue;
+                LearningGoal::create($attributes+['is_active'=>true]);
+                $added++;
+            }
+            AccessAudit::record('education.goals.imported',$school,null,['received'=>count($new),'created'=>$added]);
+        });
+        return $this->back($request,$school)->with('success',$added.' leerdoelen toegevoegd; '.(count($new)-$added).' bestaande overgeslagen.');
+    }
+}
