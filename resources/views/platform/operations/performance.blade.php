@@ -5,6 +5,7 @@
 <p>Technische monitoring van Artelynx. Verzoekduur is de gemeten Laravel-verwerkingstijd, niet de volledige browserlaadtijd.</p>
 <style>
 .ops-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:18px 0}.ops-box,.ops-section{background:#fff;border:1px solid #dce5eb;border-radius:12px;padding:18px;margin-bottom:16px}.ops-box small{display:block;color:#607588}.ops-box strong{display:block;font-size:23px;margin:9px 0}.ops-box p,.ops-section p{color:#607588;font-size:13px}.ops-scroll{overflow:auto}.ops-table{width:100%;border-collapse:collapse;font-size:13px}.ops-table td,.ops-table th{text-align:left;padding:10px;border-bottom:1px solid #e8edf1;white-space:nowrap}.ops-table th{color:#607588}.ops-section h2{margin:0 0 12px;font-size:18px}.ops-section summary{cursor:pointer;font-weight:600}.ops-warn{color:#a56c17}.ops-ok{color:#17765a}
+.ops-environment{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:12px 0 0}.ops-environment .ops-box{margin:0;background:#f8fafc;min-width:0}.ops-environment .ops-box strong{font-size:21px;overflow-wrap:anywhere}.ops-environment .ops-box p{overflow-wrap:anywhere;margin-bottom:0}
 </style>
 @php
     $configCached = app()->configurationIsCached();
@@ -24,8 +25,13 @@
 <div class="ops-box"><small>CPU</small><strong>{{ $health && $health['age']<=180 ? $health['cpu_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? 'Metingen: '.$health['age'].' sec oud' : 'Windows-monitoring niet verbonden' }}</p></div>
 <div class="ops-box"><small>RAM</small><strong>{{ $health && $health['age']<=180 ? $health['ram_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? number_format($health['ram_free_mb']/1024,1).' GB vrij bij laatste meting' : 'Geen meting' }}</p></div>
 </div>
-<div class="ops-section"><h2>Omgeving</h2><p>PHP {{ PHP_VERSION }} · Laravel {{ app()->version() }} · {{ $driver }} {{ $version }} · {{ $local ? 'Lokale databank' : 'Niet als lokaal herkend' }}</p>
-
+<div class="ops-section"><h2>Omgeving</h2>
+<div class="ops-grid ops-environment">
+    <div class="ops-box"><small>PHP-versie</small><strong>{{ PHP_VERSION }}</strong><p>PHP {{ PHP_SAPI }}</p></div>
+    <div class="ops-box"><small>Laravel-versie</small><strong>{{ app()->version() }}</strong><p>Applicatieframework</p></div>
+    <div class="ops-box"><small>Databankserver</small><strong>{{ str_contains(strtolower((string)$version),'mariadb') ? 'MariaDB' : strtoupper($driver) }}</strong><p>{{ $version ?? 'Versie onbekend' }}</p></div>
+    <div class="ops-box"><small>Databankverbinding</small><strong>{{ $local ? 'Lokaal' : 'Niet lokaal herkend' }}</strong><p>{{ $local ? 'Databank op lokale host' : 'Controleer verbindingsconfiguratie' }}</p></div>
+</div>
 @if($databaseError)<p class="ops-warn">Een deel van de databankdiagnostiek kon niet worden opgehaald.</p>@endif
 </div>
 <div class="ops-section"><h2>Verzoekmetingen</h2>
