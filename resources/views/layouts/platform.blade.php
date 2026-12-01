@@ -58,10 +58,11 @@
         ======================================== */
 
         .sidebar {
-            position: fixed;
+            position: absolute;
             top: 0;
             left: 0;
-            bottom: 0;
+            min-height: 100vh;
+            height: auto;
             width: 250px;
             display: flex;
             flex-direction: column;
@@ -110,13 +111,9 @@
 
         .sidebar-menu {
             flex: 1;
-            min-height: 0;
             padding: 12px 10px;
-            overflow-y: auto;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
+            overflow: visible;
         }
-        .sidebar-menu::-webkit-scrollbar { display: none; }
 
         .menu-label {
             margin: 12px 14px 7px;
@@ -440,6 +437,8 @@
 
             .sidebar {
                 position: static;
+                min-height: 0;
+                height: auto;
                 width: 100%;
                 flex-direction: row;
                 align-items: center;
@@ -461,6 +460,7 @@
             .sidebar-menu {
                 display: flex;
                 justify-content: flex-end;
+                flex-wrap: wrap;
                 gap: 2px;
                 padding: 8px;
                 min-width: 0;
