@@ -75,6 +75,7 @@ class StudentController extends Controller
             'domain_id' => ['nullable', 'regex:/^(?:[1-9][0-9]*|none)$/D'],
             'sort' => ['nullable', Rule::in(['number','last_name','first_name','status','domain','school_year'])],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
+            'per_page' => ['nullable', Rule::in([25,50,100])],
         ]);
         $search = trim($query['q'] ?? '');
         $status = $query['status'] ?? 'all';
@@ -83,6 +84,7 @@ class StudentController extends Controller
         $domainId = $query['domain_id'] ?? null;
         $sort = $query['sort'] ?? 'last_name';
         $direction = $query['direction'] ?? 'asc';
+        $perPage = (int) ($query['per_page'] ?? 50);
         if ($locationId !== null) SchoolLocation::where('school_id', $school->id)->findOrFail($locationId);
         if ($domainId !== null && $domainId !== 'none') EducationDomain::where('school_id', $school->id)->findOrFail($domainId);
         $domainEnrollments = fn ($q) => $q->where('student_domain_enrollments.school_id', $school->id)
@@ -138,7 +140,7 @@ class StudentController extends Controller
                 default => 'last_name',
             }, $direction);
         }
-        $students = $students->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(25)->withQueryString();
+        $students = $students->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate($perPage)->withQueryString();
 
         $canManage = $this->isPlatform($request)
             || SchoolAccess::allows($request->user(), $school, 'students.manage');
@@ -153,6 +155,7 @@ class StudentController extends Controller
             'domains' => EducationDomain::where('school_id', $school->id)->orderBy('name')->get(),
             'sort' => $sort,
             'direction' => $direction,
+            'perPage' => $perPage,
             'locations' => SchoolLocation::where('school_id', $school->id)->orderBy('name')->get(),
             'schoolYears' => StudentSchoolYear::query()->where('school_id', $school->id)->distinct()->orderByDesc('school_year')->pluck('school_year'),
             'canManage' => $canManage,
