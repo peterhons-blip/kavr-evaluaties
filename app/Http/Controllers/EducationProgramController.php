@@ -155,13 +155,35 @@ class EducationProgramController extends Controller
     public function storeOption(Request $r): RedirectResponse
     {
         $school=$this->school($r,true);
-        $data=$r->validate(['education_program_id'=>['required','integer'],'name'=>['required','string','max:150']]);
-        $program=EducationProgram::where('school_id',$school->id)->findOrFail($data['education_program_id']);
-        $option=EducationOption::firstOrCreate(
-            ['education_program_id'=>$program->id,'name'=>$data['name']],
-            ['school_id'=>$school->id,'is_active'=>true]);
-        AccessAudit::record('education.option.saved',$school,null,['option_id'=>$option->id]);
-        return $this->done($r,$school,'Optie toegevoegd.');
+        $data=$r->validate([
+            'education_domain_id'=>['nullable','integer'],
+            'education_program_id'=>['nullable','integer'],
+            'name'=>['required','string','max:150'],
+        ]);
+        if (empty($data['education_domain_id']) && empty($data['education_program_id'])) {
+            throw ValidationException::withMessages(['education_domain_id'=>'Kies eerst een domein.']);
+        }
+        $programs = EducationProgram::where('school_id',$school->id);
+        if (!empty($data['education_domain_id'])) {
+            EducationDomain::where('school_id',$school->id)->findOrFail($data['education_domain_id']);
+            $programs->where('education_domain_id',$data['education_domain_id']);
+        } else {
+            $programs->whereKey($data['education_program_id']);
+        }
+        $programs=$programs->get();
+        if ($programs->isEmpty()) {
+            throw ValidationException::withMessages(['education_domain_id'=>'Maak eerst een studierichting aan in dit domein om de optie te kunnen gebruiken.']);
+        }
+        $name=trim($data['name']);
+        $created=null;
+        foreach ($programs as $program) {
+            $option=EducationOption::firstOrCreate(
+                ['education_program_id'=>$program->id,'name'=>$name],
+                ['school_id'=>$school->id,'is_active'=>true]);
+            $created ??= $option;
+        }
+        AccessAudit::record('education.option.saved',$school,null,['option_id'=>$created->id]);
+        return $this->done($r,$school,'Optie toegevoegd aan het gekozen domein.');
     }
 
     public function updateOption(Request $r, EducationOption $option): RedirectResponse
