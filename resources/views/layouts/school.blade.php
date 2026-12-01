@@ -24,8 +24,7 @@
         .brand-name{font-size:20px;font-weight:800;letter-spacing:-.6px;color:#fff;line-height:1.15}
         .brand-name span{color:#5dc8c6}
         .brand-tagline{font-size:10px;color:#b5c7d8;letter-spacing:.1px}
-        .nav{padding:12px 11px;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
-        .nav::-webkit-scrollbar{display:none}
+        .nav{padding:12px 11px;flex:1;overflow:visible}
         .nav-label{padding:0 14px;margin:11px 0 7px;font-size:10px;font-weight:800;letter-spacing:1.3px;color:#88a0b8}
         .nav-link,.nav-disabled{display:flex;align-items:center;gap:11px;padding:9px 13px;margin-bottom:2px;border-radius:10px;text-decoration:none;font-size:12px;font-weight:700}
         .nav-link{color:#dae6f2;transition:background .18s}
@@ -105,7 +104,7 @@
         .platform-link{display:inline-block;margin-top:20px;padding:11px 16px;border-radius:9px;color:#fff;background:#152e4b;text-decoration:none;font-size:12px;font-weight:800}
         .foot{text-align:center;font-size:11px;color:#8b9cb0;margin-top:34px}
         @media(max-width:1100px){.sidebar{flex-basis:220px}.content{padding:25px}.stats{gap:12px}.panels{grid-template-columns:1fr}}
-        @media(max-width:730px){.shell{display:block}.sidebar{display:block}.sidebar-brand{padding:14px 20px}.nav{display:flex;gap:7px;overflow-x:auto;padding:10px}.nav-label,.nav-disabled,.nav-bottom{display:none}.nav-link{white-space:nowrap}.topbar{padding:16px 20px;flex-wrap:wrap}.content{padding:20px 15px 35px}.welcome-copy{max-width:100%;padding:27px 23px}.welcome-art{opacity:.07}.stats{grid-template-columns:1fr}.panel{padding:21px}.profile-name,.profile-role{display:none}}
+        @media(max-width:730px){.shell{display:block}.sidebar{display:block}.sidebar-brand{padding:14px 20px}.nav{display:flex;flex-wrap:wrap;gap:7px;overflow:visible;padding:10px}.nav-label,.nav-disabled,.nav-bottom{display:none}.nav-link{white-space:nowrap}.topbar{padding:16px 20px;flex-wrap:wrap}.content{padding:20px 15px 35px}.welcome-copy{max-width:100%;padding:27px 23px}.welcome-art{opacity:.07}.stats{grid-template-columns:1fr}.panel{padding:21px}.profile-name,.profile-role{display:none}}
 
 
         /* One consistent school layout across dashboard and administration */
