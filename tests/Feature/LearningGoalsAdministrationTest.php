@@ -122,4 +122,36 @@ class LearningGoalsAdministrationTest extends TestCase
         ])->assertSessionHasErrors('file');
         $this->assertSame(2,LearningGoal::where('school_id',$school->id)->count());
     }
+
+    public function test_pasted_goals_allow_blank_sort_order_and_skip_duplicates_in_both_admins(): void
+    {
+        $school=$this->academy('GOAL-PASTE');
+        $other=$this->academy('GOAL-PASTE2');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $foreign=EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        $competency=CoreCompetency::create(['school_id'=>$school->id,'code'=>'1.0','name'=>'Gedrevenheid','is_active'=>true]);
+        $admin=$this->administrator($school);
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $data=[
+            'core_competency_id'=>$competency->id,
+            'description'=>"Je oefent.\r\n\r\nJe luistert.\nJe oefent.",
+            'education_domain_id'=>$domain->id,'grade_code'=>'2',
+            'sort_order'=>'','source'=>'','evaluation_type'=>'',
+        ];
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->post(route('school.education.goals.store'),$data)->assertSessionHasNoErrors();
+        $this->assertSame(2,LearningGoal::where('school_id',$school->id)->count());
+        $this->assertDatabaseHas('learning_goals',['school_id'=>$school->id,'description'=>'Je oefent.','sort_order'=>0,'grade_code'=>'2','education_domain_id'=>$domain->id]);
+        $this->post(route('school.education.goals.store'),array_replace($data,['description'=>"Een geldig doel\n".str_repeat('a',3001)]))
+            ->assertSessionHasErrors('description');
+        $this->assertSame(2,LearningGoal::where('school_id',$school->id)->count());
+        $this->post(route('school.education.goals.store'),array_replace($data,['education_domain_id'=>$foreign->id]))->assertNotFound();
+        $this->actingAs($platform)->post(route('platform.education.goals.store',['school_id'=>$school->id]),$data)
+            ->assertSessionHasNoErrors();
+        $this->assertSame(2,LearningGoal::where('school_id',$school->id)->count());
+        $this->post(route('platform.education.goals.store',['school_id'=>$school->id]),array_replace($data,['description'=>'Je presenteert.']))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(3,LearningGoal::where('school_id',$school->id)->count());
+        $this->assertSame(0,LearningGoal::where('school_id',$other->id)->count());
+    }
 }
