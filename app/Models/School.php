@@ -9,30 +9,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class School extends Model
 {
-    protected static function booted(): void
-    {
-        static::created(function (self $school) {
-            // Nieuwe academies krijgen dezelfde zes algemene kerncompetenties.
-            // Leerdoelen blijven volledig per academie beheerd.
-            if (! \Illuminate\Support\Facades\Schema::hasTable('core_competencies')) {
-                return;
-            }
-            foreach ([
-                '1.0'=>'Individuele gedrevenheid tonen',
-                '2.0'=>'Creëren en innoveren / kunstenaar',
-                '3.0'=>'Vakdeskundigheid inzetten',
-                '4.0'=>'Onderzoeken',
-                '5.0'=>'Relaties bouwen en samenwerken',
-                '6.0'=>'Presenteren',
-            ] as $code=>$name) {
-                \App\Models\CoreCompetency::firstOrCreate(
-                    ['school_id'=>$school->id,'code'=>$code],
-                    ['name'=>$name,'sort_order'=>(int)$code,'is_active'=>true]
-                );
-            }
-        });
-    }
-
     protected $fillable = [
         'name',
         'code',
