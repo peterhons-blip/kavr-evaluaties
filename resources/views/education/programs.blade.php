@@ -78,6 +78,7 @@
 @foreach($programs as $program)
 <div class="ed-item"><strong>{{ $program->domain?->name }} — {{ $program->name }}</strong> <span>{{ $program->is_active ? 'Actief' : 'Inactief' }}</span>
 @if($canManage)
+<a class="btn btn-secondary ed-link-vakken" href="#vakken" data-program="{{ $program->id }}">Vakken koppelen</a>
 <form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.programs.update' : 'school.education.programs.update', ($platform ? ['school_id'=>$school->id] : []) + ['program'=>$program->id]) }}">@csrf @method('PUT')
 <select name="education_domain_id">@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected($domain->id===$program->education_domain_id)>{{ $domain->name }}</option>@endforeach</select>
 <input name="name" value="{{ $program->name }}" required>
@@ -119,10 +120,10 @@
 </div>@endforeach @endforeach</div></details>
 
 <details class="card ed-section" id="vakken"><summary><span class="ed-summary"><strong>5. Vakkenaanbod per leerjaar en schooljaar</strong><small>Bepaal welke vakken je aanbiedt, of ze verplicht of keuze zijn en hoeveel lesuren ze tellen.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
-<div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Stel per studierichting, leerjaar en schooljaar het aangeboden vakkenpakket samen, inclusief keuzevak of verplicht vak, lesuren en eventuele alternatieve leercontext. <strong>Dit schrijft geen leerlingen in.</strong> Hun concrete vakinschrijvingen komen uit de tweede DKO3-import: <em>Alle vakken</em>.</p>
+<div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Stel per studierichting, leerjaar en schooljaar het aangeboden vakkenpakket samen, inclusief keuzevak of verplicht vak, lesuren en eventuele alternatieve leercontext. <strong>Dit schrijft geen leerlingen in.</strong> Hun concrete vakinschrijvingen komen uit de tweede DKO3-import: <em>Alle vakken</em>.</p><p id="ed-offering-hint" class="ed-help">Kies een opleiding en leerjaar; je kunt alleen vakken uit hetzelfde domein en dezelfde optie selecteren.</p>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.offerings.store' : 'school.education.offerings.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
-<label>Opleiding / leerjaar<select name="education_grade_year_id" required>@foreach($programs as $program)@foreach($program->gradeYears as $year)<option value="{{ $year->id }}">{{ $program->name }} / {{ $year->code }}</option>@endforeach @endforeach</select></label>
-<label>Vak<select name="education_subject_id" required>@foreach($subjects as $subject)<option value="{{ $subject->id }}">{{ $subject->name }}</option>@endforeach</select></label>
+<label>Opleiding / leerjaar<select name="education_grade_year_id" id="ed-offering-year" required>@foreach($programs as $program)@foreach($program->gradeYears as $year)<option value="{{ $year->id }}" data-program="{{ $program->id }}" data-domain="{{ $program->education_domain_id }}" data-option="{{ $year->option?->name }}">{{ $program->name }} / {{ $year->option?->name ?: 'Algemeen' }} / {{ $year->code }}</option>@endforeach @endforeach</select></label>
+<label>Vak<select name="education_subject_id" id="ed-offering-subject" required>@foreach($subjects as $subject)<option value="{{ $subject->id }}" data-domain="{{ $subject->education_domain_id }}" data-option="{{ $subject->option_name ?: $subject->option?->name }}">{{ $subject->name }}@if($subject->discipline) — {{ $subject->discipline }}@endif@unless(!$subject->option_name && !$subject->option) ({{ $subject->option_name ?: $subject->option?->name }})@endunless</option>@endforeach</select></label>
 <label>Schooljaar<input name="school_year" required pattern="20[0-9]{2}-20[0-9]{2}" value="2026-2027"></label>
 <label>Uren/week<input name="hours_per_week" type="number" step=".5" min=".5" max="40"></label>
 <label class="ed-check"><input type="checkbox" name="is_elective" value="1"> Keuzevak</label>
@@ -139,10 +140,28 @@
 @endforeach @endforeach @endforeach</div></details>
 
 @push('styles')<style>
-.ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ed-import-help{font-size:12px;line-height:1.75;color:#34546a;background:#edf8f7;border:1px solid #d5eae8;border-radius:10px;padding:14px 17px;margin-bottom:18px}.ed-section{margin-bottom:16px}.ed-section>summary{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer;list-style:none!important;font-size:16px;padding:5px 0}.ed-section>summary::-webkit-details-marker{display:none}.ed-section>summary::marker{content:""}.ed-section>summary .ed-summary{display:block;min-width:0}.ed-section>summary strong{font-size:16px}.ed-section>summary small{display:block;color:#708395;font-size:12px;font-weight:400;margin:7px 0 0;line-height:1.5}.ed-chevron{font-size:21px;color:#57798c;transition:transform .15s ease}.ed-section[open] .ed-chevron{transform:rotate(180deg)}
+.ed-link-vakken{margin-left:10px;padding:7px 12px}.ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ed-import-help{font-size:12px;line-height:1.75;color:#34546a;background:#edf8f7;border:1px solid #d5eae8;border-radius:10px;padding:14px 17px;margin-bottom:18px}.ed-section{margin-bottom:16px}.ed-section>summary{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer;list-style:none!important;font-size:16px;padding:5px 0}.ed-section>summary::-webkit-details-marker{display:none}.ed-section>summary::marker{content:""}.ed-section>summary .ed-summary{display:block;min-width:0}.ed-section>summary strong{font-size:16px}.ed-section>summary small{display:block;color:#708395;font-size:12px;font-weight:400;margin:7px 0 0;line-height:1.5}.ed-chevron{font-size:21px;color:#57798c;transition:transform .15s ease}.ed-section[open] .ed-chevron{transform:rotate(180deg)}
 .ed-legend{background:#f2f8f9;border:1px solid #dcecef;border-radius:10px;padding:12px 15px;margin-bottom:16px;font-size:12px;color:#405d70;line-height:1.75}.ed-legend p{margin:4px 0 0}.ed-section h2{margin:0 0 8px;font-size:18px}.ed-help{font-size:12px;color:#62758a;line-height:1.75;margin:8px 0 18px}.ed-domain{padding:16px 0;border-top:1px solid #e8eff3}.ed-domain-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.ed-domain h3{margin:0 0 10px;font-size:16px}.ed-domain-title span,.ed-domain-title small{font-size:11px;color:#73869b}.ed-scroll{overflow-x:auto}.ed-table{width:100%;border-collapse:collapse}.ed-table th,.ed-table td{padding:9px 5px;text-align:left;border-bottom:1px solid #e7eef3;font-size:11px}.ed-table{table-layout:fixed;min-width:1110px}.ed-table th{color:#60748a;white-space:nowrap}.ed-table th:nth-child(1){width:27%}.ed-table th:nth-child(2){width:6%}.ed-table th:nth-child(3),.ed-table th:nth-child(4){width:12%}.ed-table th:nth-child(5){width:20%}.ed-table th:nth-child(6){width:11%}.ed-table th:nth-child(7){width:12%}.ed-cell-input,.ed-form input,.ed-form select,.ed-switch select{border:1px solid #d2e0e8;border-radius:8px;min-width:0;width:100%;height:37px;padding:6px 9px;background:#fff;color:#152f45;font:inherit;font-size:12px}.ed-cell-input{box-sizing:border-box}.ed-table td form{margin:0}.ed-table td .btn{white-space:nowrap}.ed-check{display:flex!important;align-items:center;flex-direction:row!important;gap:7px;min-width:0;font-size:11px}.ed-check input{width:auto;height:auto}.ed-add-grade{padding:10px 0}.ed-add-grade>summary{cursor:pointer;font-size:12px;color:#197a84;font-weight:700}.ed-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}.ed-form label,.ed-switch label{display:flex;flex:1;flex-direction:column;gap:5px;min-width:155px;font-size:11px;font-weight:700;color:#5a7187}.ed-form>input,.ed-form>select{flex:1;min-width:110px;max-width:220px}.ed-inner{padding:16px 0 3px}.ed-item{border-top:1px solid #e8eff3;padding:13px 0;font-size:12px}.ed-item span,.ed-item small{color:#718096;font-size:11px}.ed-alert{padding:14px;background:#e7f6ec;color:#236c49;border-radius:8px;margin-bottom:14px}.ed-error{background:#fff0f0;color:#a52e40}.ed-error p{margin:5px 0}.ed-switch{display:flex;gap:10px;align-items:end;margin-bottom:16px}.ed-muted{color:#7a8a99}@media(max-width:850px){.ed-form>input,.ed-form>select{max-width:none}.ed-switch{flex-wrap:wrap}}
 </style>@endpush
 @push('scripts')<script>
 (()=>{let p=document.getElementById('ep-year-program'),o=document.getElementById('ep-year-option');if(!p||!o)return;function update(){for(let option of o.options){if(!option.dataset.program)continue;option.disabled=option.dataset.program!==p.value;option.hidden=option.disabled;}if(o.selectedOptions[0]?.disabled)o.value='';}p.addEventListener('change',update);update()})();
+const yearSelect=document.getElementById('ed-offering-year'),subjectSelect=document.getElementById('ed-offering-subject'),hint=document.getElementById('ed-offering-hint');
+const updateSubjects=()=>{
+ if(!yearSelect||!subjectSelect)return;
+ const year=yearSelect.selectedOptions[0],domain=year?.dataset.domain,optionName=year?.dataset.option||'';
+ for(const item of subjectSelect.options){
+  const valid=item.dataset.domain===domain && (!item.dataset.option || !optionName || item.dataset.option.toLowerCase()===optionName.toLowerCase());
+  item.disabled=!valid;item.hidden=!valid;
+ }
+ if(subjectSelect.selectedOptions[0]?.disabled)subjectSelect.value=[...subjectSelect.options].find(item=>!item.disabled)?.value||'';
+ if(hint)hint.textContent=subjectSelect.value?'Vakken gefilterd op domein en optie van het gekozen leerjaar.':'Geen passend vak gevonden. Voeg eerst het vak toe onder Domeinen en vakken.';
+};
+yearSelect?.addEventListener('change',updateSubjects);updateSubjects();
+document.querySelectorAll('.ed-link-vakken').forEach(button=>button.addEventListener('click',event=>{
+ const id=button.dataset.program,year=[...(yearSelect?.options||[])].find(option=>option.dataset.program===id);
+ const section=document.getElementById('vakken');if(section)section.open=true;
+ if(year){yearSelect.value=year.value;updateSubjects();}
+ else if(hint)hint.textContent='Deze studierichting heeft nog geen leerjaar. Maak eerst een leerjaar aan onder stap 4.';
+}));
 </script>@endpush
 @endsection
