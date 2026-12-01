@@ -82,7 +82,7 @@
 
     <div class="lg-nav-label">1. Domein <small>(aantallen over alle graden)</small></div>
     <nav class="lg-grade-tabs lg-domain-tabs" aria-label="Leerdoelen per domein">
-        @php($domainBase = ($platform ? ['school_id'=>$school->id] : []) + \Illuminate\Support\Arr::only($filters, ['q','competency','type','status']))
+        @php($domainBase = ($platform ? ['school_id'=>$school->id] : []) + \Illuminate\Support\Arr::only($filters, ['q','competency','type','status','grade']))
         <a class="{{ empty($filters['domain']) ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase) }}">Alle domeinen <small>{{ $domainCounts->sum() }}</small></a>
         @foreach($domains as $domain)
             <a class="{{ (string)($filters['domain'] ?? '') === (string)$domain->id ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase + ['domain'=>$domain->id]) }}">{{ $domain->name }} <small>{{ $domainCounts->get($domain->id,0) }}</small></a>
@@ -153,7 +153,7 @@
         <input type="hidden" name="grade" value="{{ $filters['grade'] ?? '' }}">
         <input type="hidden" name="domain" value="{{ $filters['domain'] ?? '' }}">
         <button class="btn" type="submit">Filteren</button>
-        <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', ($platform ? ['school_id'=>$school->id] : []) + Illuminate\Support\Arr::only($filters,['grade','domain'])) }}">Wissen</a>
+        <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', ($platform ? ['school_id'=>$school->id] : []) + \Illuminate\Support\Arr::only($filters,['grade','domain'])) }}">Wissen</a>
     </form>
 
     @forelse($goals->getCollection()->groupBy('core_competency_id') as $group)
