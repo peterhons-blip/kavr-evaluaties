@@ -75,19 +75,45 @@
 <label>Doelgroep<select name="audience"><option value="">Niet gespecificeerd</option><option value="youth">Jongeren</option><option value="adult">Volwassenen</option><option value="both">Beide</option></select></label>
 <button class="btn">Opleiding toevoegen</button></form>
 @endif
-@foreach($programs as $program)
-<div class="ed-item"><strong>{{ $program->domain?->name }} — {{ $program->name }}</strong> <span>{{ $program->is_active ? 'Actief' : 'Inactief' }}</span>
-@if($canManage)
-<a class="btn btn-secondary ed-link-vakken" href="#vakken" data-program="{{ $program->id }}">Vakken koppelen</a>
-<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.programs.update' : 'school.education.programs.update', ($platform ? ['school_id'=>$school->id] : []) + ['program'=>$program->id]) }}">@csrf @method('PUT')
-<select name="education_domain_id">@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected($domain->id===$program->education_domain_id)>{{ $domain->name }}</option>@endforeach</select>
-<input name="name" value="{{ $program->name }}" required>
-<select name="kind">@foreach(['regular'=>'Regulier','short'=>'Kortlopend','specialization'=>'Specialisatie'] as $k=>$label)<option value="{{ $k }}" @selected($program->kind===$k)>{{ $label }}</option>@endforeach</select>
-<select name="audience"><option value="">Onbekend</option>@foreach(['youth'=>'Jongeren','adult'=>'Volwassenen','both'=>'Beide'] as $k=>$label)<option value="{{ $k }}" @selected($program->audience===$k)>{{ $label }}</option>@endforeach</select>
-<select name="is_active"><option value="1" @selected($program->is_active)>Actief</option><option value="0" @selected(! $program->is_active)>Inactief</option></select>
-<button class="btn btn-secondary">Bewaren</button></form>
-@endif
-</div>@endforeach
+<div class="ed-program-tools">
+  <label for="ed-program-search">Zoek studierichting<input id="ed-program-search" type="search" placeholder="Zoek op naam of domein…" autocomplete="off"></label>
+  <label for="ed-program-domain">Domein<select id="ed-program-domain"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->name }}">{{ $domain->name }}</option>@endforeach</select></label>
+  <span id="ed-program-count" role="status" aria-live="polite">{{ $programs->count() }} studierichtingen</span>
+</div>
+<div class="ed-program-list">
+@forelse($programs as $program)
+<div class="ed-program-card" data-name="{{ mb_strtolower($program->name) }}" data-domain="{{ $program->domain?->name }}">
+  <div class="ed-program-main">
+    <div class="ed-program-title"><strong>{{ $program->name }}</strong><small>{{ $program->domain?->name }}</small></div>
+    <div class="ed-program-meta">
+      <span>{{ ['regular'=>'Regulier','short'=>'Kortlopend','specialization'=>'Specialisatie'][$program->kind] ?? $program->kind }}</span>
+      <span>{{ ['youth'=>'Jongeren','adult'=>'Volwassenen','both'=>'Beide'][$program->audience] ?? 'Doelgroep niet opgegeven' }}</span>
+      <span class="{{ $program->is_active ? 'ed-active' : 'ed-inactive' }}">{{ $program->is_active ? 'Actief' : 'Inactief' }}</span>
+    </div>
+    <div class="ed-program-actions">
+      @if($canManage)
+      <a class="btn btn-secondary ed-link-vakken" href="#vakken" data-program="{{ $program->id }}">Vakken koppelen</a>
+      <button type="button" class="btn btn-secondary ed-edit-program" aria-controls="ed-program-edit-{{ $program->id }}" aria-expanded="false">Bewerken</button>
+      @endif
+    </div>
+  </div>
+  @if($canManage)
+  <div class="ed-program-edit" id="ed-program-edit-{{ $program->id }}" hidden>
+    <form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.programs.update' : 'school.education.programs.update', ($platform ? ['school_id'=>$school->id] : []) + ['program'=>$program->id]) }}">@csrf @method('PUT')
+      <label>Domein<select name="education_domain_id">@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected($domain->id===$program->education_domain_id)>{{ $domain->name }}</option>@endforeach</select></label>
+      <label>Studierichting<input name="name" value="{{ $program->name }}" required></label>
+      <label>Type<select name="kind">@foreach(['regular'=>'Regulier','short'=>'Kortlopend','specialization'=>'Specialisatie'] as $k=>$label)<option value="{{ $k }}" @selected($program->kind===$k)>{{ $label }}</option>@endforeach</select></label>
+      <label>Doelgroep<select name="audience"><option value="">Onbekend</option>@foreach(['youth'=>'Jongeren','adult'=>'Volwassenen','both'=>'Beide'] as $k=>$label)<option value="{{ $k }}" @selected($program->audience===$k)>{{ $label }}</option>@endforeach</select></label>
+      <label>Status<select name="is_active"><option value="1" @selected($program->is_active)>Actief</option><option value="0" @selected(! $program->is_active)>Inactief</option></select></label>
+      <button class="btn">Wijzigingen opslaan</button>
+    </form>
+  </div>
+  @endif
+</div>
+@empty
+<p class="ed-muted">Nog geen studierichtingen toegevoegd.</p>
+@endforelse
+</div>
 </div></details>
 
 <details class="card ed-section" id="opties"><summary><span class="ed-summary"><strong>3. Opties binnen een studierichting</strong><small>Optionele onderverdeling van een studierichting, bijvoorbeeld Klassiek of Jazz-Pop-Rock.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
@@ -152,11 +178,33 @@
 @endforeach @endforeach @endforeach</div></details>
 
 @push('styles')<style>
-.ed-link-vakken{margin-left:10px;padding:7px 12px}.ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ed-import-help{font-size:12px;line-height:1.75;color:#34546a;background:#edf8f7;border:1px solid #d5eae8;border-radius:10px;padding:14px 17px;margin-bottom:18px}.ed-section{margin-bottom:16px}.ed-section>summary{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer;list-style:none!important;font-size:16px;padding:5px 0}.ed-section>summary::-webkit-details-marker{display:none}.ed-section>summary::marker{content:""}.ed-section>summary .ed-summary{display:block;min-width:0}.ed-section>summary strong{font-size:16px}.ed-section>summary small{display:block;color:#708395;font-size:12px;font-weight:400;margin:7px 0 0;line-height:1.5}.ed-chevron{font-size:21px;color:#57798c;transition:transform .15s ease}.ed-section[open] .ed-chevron{transform:rotate(180deg)}
+.ed-link-vakken{margin-left:10px;padding:7px 12px}.ed-program-tools{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:18px 0 12px}.ed-program-tools label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:190px;font-size:11px;font-weight:700;color:#5a7187}.ed-program-tools input,.ed-program-tools select{height:39px;border:1px solid #d2e0e8;border-radius:8px;padding:8px 10px;background:#fff;color:#152f45;font:inherit;font-size:12px}.ed-program-tools #ed-program-count{font-size:12px;color:#62758a;padding:0 6px 12px}.ed-program-list{display:grid;gap:10px}.ed-program-card{border:1px solid #dce7ed;border-radius:10px;padding:14px;background:#fff}.ed-program-main{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.ed-program-title{display:flex;flex-direction:column;gap:5px;min-width:175px;flex:1}.ed-program-title strong{font-size:13px}.ed-program-title small{color:#697f92}.ed-program-meta{display:flex;gap:7px;flex:2;flex-wrap:wrap}.ed-program-meta span{padding:5px 8px;border-radius:7px;background:#f2f7f9;font-size:11px;color:#4f6478}.ed-program-meta span.ed-active{color:#227357;background:#e8f6ef}.ed-program-meta span.ed-inactive{color:#a34848;background:#fcecec}.ed-program-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ed-program-edit{border-top:1px solid #e6eef2;margin-top:12px;padding-top:12px}.ed-program-edit[hidden],.ed-program-card[hidden]{display:none!important}.ed-program-edit .ed-form{margin:0}.ed-program-edit .ed-form label{min-width:145px}.ed-program-edit .ed-form>.btn{align-self:end}@media(max-width:700px){.ed-program-main{align-items:flex-start}.ed-program-meta{flex:1 1 100%}.ed-program-actions{width:100%}.ed-program-tools label{flex:1 1 100%}}.ed-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ed-import-help{font-size:12px;line-height:1.75;color:#34546a;background:#edf8f7;border:1px solid #d5eae8;border-radius:10px;padding:14px 17px;margin-bottom:18px}.ed-section{margin-bottom:16px}.ed-section>summary{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer;list-style:none!important;font-size:16px;padding:5px 0}.ed-section>summary::-webkit-details-marker{display:none}.ed-section>summary::marker{content:""}.ed-section>summary .ed-summary{display:block;min-width:0}.ed-section>summary strong{font-size:16px}.ed-section>summary small{display:block;color:#708395;font-size:12px;font-weight:400;margin:7px 0 0;line-height:1.5}.ed-chevron{font-size:21px;color:#57798c;transition:transform .15s ease}.ed-section[open] .ed-chevron{transform:rotate(180deg)}
 .ed-legend{background:#f2f8f9;border:1px solid #dcecef;border-radius:10px;padding:12px 15px;margin-bottom:16px;font-size:12px;color:#405d70;line-height:1.75}.ed-legend p{margin:4px 0 0}.ed-section h2{margin:0 0 8px;font-size:18px}.ed-help{font-size:12px;color:#62758a;line-height:1.75;margin:8px 0 18px}.ed-domain{padding:16px 0;border-top:1px solid #e8eff3}.ed-domain-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.ed-domain h3{margin:0 0 10px;font-size:16px}.ed-domain-title span,.ed-domain-title small{font-size:11px;color:#73869b}.ed-scroll{overflow-x:auto}.ed-table{width:100%;border-collapse:collapse}.ed-table th,.ed-table td{padding:9px 5px;text-align:left;border-bottom:1px solid #e7eef3;font-size:11px}.ed-table{table-layout:fixed;min-width:1110px}.ed-table th{color:#60748a;white-space:nowrap}.ed-table th:nth-child(1){width:27%}.ed-table th:nth-child(2){width:6%}.ed-table th:nth-child(3),.ed-table th:nth-child(4){width:12%}.ed-table th:nth-child(5){width:20%}.ed-table th:nth-child(6){width:11%}.ed-table th:nth-child(7){width:12%}.ed-cell-input,.ed-form input,.ed-form select,.ed-switch select{border:1px solid #d2e0e8;border-radius:8px;min-width:0;width:100%;height:37px;padding:6px 9px;background:#fff;color:#152f45;font:inherit;font-size:12px}.ed-cell-input{box-sizing:border-box}.ed-table td form{margin:0}.ed-table td .btn{white-space:nowrap}.ed-check{display:flex!important;align-items:center;flex-direction:row!important;gap:7px;min-width:0;font-size:11px}.ed-check input{width:auto;height:auto}.ed-add-grade{padding:10px 0}.ed-add-grade>summary{cursor:pointer;font-size:12px;color:#197a84;font-weight:700}.ed-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}.ed-form label,.ed-switch label{display:flex;flex:1;flex-direction:column;gap:5px;min-width:155px;font-size:11px;font-weight:700;color:#5a7187}.ed-form>input,.ed-form>select{flex:1;min-width:110px;max-width:220px}.ed-inner{padding:16px 0 3px}.ed-item{border-top:1px solid #e8eff3;padding:13px 0;font-size:12px}.ed-item span,.ed-item small{color:#718096;font-size:11px}.ed-alert{padding:14px;background:#e7f6ec;color:#236c49;border-radius:8px;margin-bottom:14px}.ed-error{background:#fff0f0;color:#a52e40}.ed-error p{margin:5px 0}.ed-switch{display:flex;gap:10px;align-items:end;margin-bottom:16px}.ed-muted{color:#7a8a99}@media(max-width:850px){.ed-form>input,.ed-form>select{max-width:none}.ed-switch{flex-wrap:wrap}}
 </style>@endpush
 @push('scripts')<script>
 (()=>{let p=document.getElementById('ep-year-program'),o=document.getElementById('ep-year-option');if(!p||!o)return;function update(){for(let option of o.options){if(!option.dataset.program)continue;option.disabled=option.dataset.program!==p.value;option.hidden=option.disabled;}if(o.selectedOptions[0]?.disabled)o.value='';}p.addEventListener('change',update);update()})();
+const programSearch=document.getElementById('ed-program-search'),programDomain=document.getElementById('ed-program-domain'),programCount=document.getElementById('ed-program-count');
+const programCards=[...document.querySelectorAll('.ed-program-card')];
+const filterPrograms=()=>{
+ const q=(programSearch?.value||'').trim().toLocaleLowerCase('nl');
+ const domain=programDomain?.value||'';
+ let visible=0;
+ for(const card of programCards){
+   const match=(!q||(card.dataset.name||'').includes(q)||(card.dataset.domain||'').toLocaleLowerCase('nl').includes(q))&&(!domain||card.dataset.domain===domain);
+   card.hidden=!match;if(match)visible++;
+ }
+ if(programCount)programCount.textContent=visible+' van '+programCards.length+' studierichtingen';
+};
+programSearch?.addEventListener('input',filterPrograms);
+programDomain?.addEventListener('change',filterPrograms);
+document.querySelectorAll('.ed-edit-program').forEach(button=>button.addEventListener('click',()=>{
+ const panel=document.getElementById(button.getAttribute('aria-controls'));
+ if(!panel)return;
+ panel.hidden=!panel.hidden;
+ button.setAttribute('aria-expanded',String(!panel.hidden));
+ button.textContent=panel.hidden?'Bewerken':'Sluiten';
+}));
+filterPrograms();
 const yearSelect=document.getElementById('ed-offering-year'),subjectSelect=document.getElementById('ed-offering-subject'),hint=document.getElementById('ed-offering-hint');
 const updateSubjects=()=>{
  if(!yearSelect||!subjectSelect)return;
