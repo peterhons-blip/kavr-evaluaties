@@ -214,42 +214,75 @@ class EducationProgramController extends Controller
 
     public function storeGradeYear(Request $r): RedirectResponse
     {
-        $school=$this->school($r,true);
-        $data=$r->validate([
-            'education_program_id'=>['required','integer'],
-            'education_option_id'=>['nullable','integer'],
-            'code'=>['required','string','max:20','regex:/^(?:[1-4]\\.[1-9]|[CS]\\.[1-9])$/iD'],
-            'grade'=>['nullable','string','max:20'],
-            'study_year'=>['nullable','integer','min:1','max:9'],
+        $school = $this->school($r, true);
+        $data = $r->validate([
+            'education_program_id' => ['required', 'integer'],
+            'education_option_id' => ['nullable', 'integer'],
+            'code' => ['required', 'string', 'max:200'],
         ]);
-        $program=EducationProgram::where('school_id',$school->id)->findOrFail($data['education_program_id']);
-        // Code is leidend: 3.2 betekent graad 3, tweede leerjaar.
-        // Ook C.1 en S.2 blijven tekstcodes.
-        preg_match('/^([1-4CS])\\.([1-9])$/iD', $data['code'], $parts);
-        $data['code']=strtoupper($data['code']);
-        $data['grade']=strtoupper($parts[1]);
-        $data['study_year']=(int)$parts[2];
-        $gradeConfig=EducationDomainGrade::where('school_id',$school->id)
-            ->where('education_domain_id',$program->education_domain_id)
-            ->where('grade_code',$data['grade'])->first();
-        if ($gradeConfig) {
-            $maxYear=$program->audience==='adult' && $gradeConfig->years_adult !== null
-                ? (int)$gradeConfig->years_adult
-                : max((int)$gradeConfig->years_youth, (int)$gradeConfig->years_adult);
-            if ($data['study_year'] > $maxYear) {
+        $program = EducationProgram::where('school_id', $school->id)->findOrFail($data['education_program_id']);
+        $optionId = $data['education_option_id'] ?? null;
+        if ($optionId) {
+            EducationOption::where('school_id', $school->id)
+                ->where('education_program_id', $program->id)->findOrFail($optionId);
+        }
+
+        // Aanvaard één leerjaar of meerdere codes, bv. "4.1, 4.2, 4.3".
+        $codes = collect(preg_split('/[\s,;]+/u', trim($data['code']), -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn ($code) => strtoupper(trim($code)));
+        if ($codes->isEmpty() || $codes->count() > 20 || $codes->unique()->count() !== $codes->count()) {
+            throw ValidationException::withMessages([
+                'code' => 'Vul maximaal 20 verschillende leerjaarcodes in, gescheiden door komma’s, bijvoorbeeld 4.1, 4.2, 4.3.',
+            ]);
+        }
+
+        $records = [];
+        foreach ($codes as $code) {
+            if (! preg_match('/^([1-4CS])\.([1-9])$/iD', $code, $parts)) {
                 throw ValidationException::withMessages([
-                    'code'=>'Deze graad heeft volgens de domeininstellingen maximaal '.$maxYear.' leerjaren voor dit traject.',
+                    'code' => 'Ongeldige leerjaarcode: '.$code.'. Gebruik bijvoorbeeld 4.1, 4.2, 4.3 of S.1.',
                 ]);
             }
+            $grade = strtoupper($parts[1]);
+            $studyYear = (int) $parts[2];
+            $gradeConfig = EducationDomainGrade::where('school_id', $school->id)
+                ->where('education_domain_id', $program->education_domain_id)
+                ->where('grade_code', $grade)->first();
+            if ($gradeConfig) {
+                $maxYear = $program->audience === 'adult' && $gradeConfig->years_adult !== null
+                    ? (int) $gradeConfig->years_adult
+                    : max((int) $gradeConfig->years_youth, (int) $gradeConfig->years_adult);
+                if ($studyYear > $maxYear) {
+                    throw ValidationException::withMessages([
+                        'code' => $code.' is niet mogelijk: de instellingen van dit domein laten maximaal '.$maxYear.' leerjaren toe voor deze graad.',
+                    ]);
+                }
+            }
+            if (EducationGradeYear::where('school_id', $school->id)
+                ->where('education_program_id', $program->id)
+                ->where('education_option_id', $optionId)->where('code', $code)->exists()) {
+                throw ValidationException::withMessages([
+                    'code' => 'Leerjaar '.$code.' bestaat al bij deze studierichting en optie.',
+                ]);
+            }
+            $records[] = [
+                'school_id' => $school->id,
+                'education_program_id' => $program->id,
+                'education_option_id' => $optionId,
+                'code' => $code,
+                'grade' => $grade,
+                'study_year' => $studyYear,
+                'is_active' => true,
+            ];
         }
-        $optionId=$data['education_option_id']??null;
-        if($optionId) EducationOption::where('school_id',$school->id)->where('education_program_id',$program->id)->findOrFail($optionId);
-        $exists=EducationGradeYear::where('education_program_id',$program->id)->where('education_option_id',$optionId)
-            ->where('code',strtoupper($data['code']))->exists();
-        if($exists) throw ValidationException::withMessages(['code'=>'Dit leerjaar is al aanwezig bij deze optie.']);
-        $record=EducationGradeYear::create($data+['school_id'=>$school->id,'is_active'=>true]);
-        AccessAudit::record('education.grade_year.created',$school,null,['grade_year_id'=>$record->id]);
-        return $this->done($r,$school,'Graad/leerjaar toegevoegd.');
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($school, $records) {
+            foreach ($records as $attributes) {
+                $record = EducationGradeYear::create($attributes);
+                AccessAudit::record('education.grade_year.created', $school, null, ['grade_year_id' => $record->id]);
+            }
+        });
+        return $this->done($r, $school, count($records).' leerjaar(en) toegevoegd.');
     }
 
     public function storeOffering(Request $r): RedirectResponse
