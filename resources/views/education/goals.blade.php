@@ -48,7 +48,6 @@
         </summary>
         <form class="lg-fields" method="POST" action="{{ route($platform ? 'platform.education.competencies.update' : 'school.education.competencies.update', ($platform ? ['school_id'=>$school->id] : []) + ['competency'=>$competency->id]) }}">
             @csrf @method('PUT')
-            <label>Code<input name="code" value="{{ $competency->code }}" required maxlength="20"></label>
             <label class="lg-grow">Naam<input name="name" value="{{ $competency->name }}" required maxlength="200"></label>
             <label class="lg-wide">Omschrijving<textarea name="description" rows="2" placeholder="Optionele toelichting">{{ $competency->description }}</textarea></label>
             <label>Volgorde<input name="sort_order" type="number" min="0" max="999" value="{{ $competency->sort_order }}"></label>
@@ -61,7 +60,6 @@
         <summary>Nieuwe kerncompetentie toevoegen</summary>
         <form class="lg-fields" method="POST" action="{{ route($platform ? 'platform.education.competencies.store' : 'school.education.competencies.store', $platform ? ['school_id'=>$school->id] : []) }}">
             @csrf
-            <label>Code<input name="code" placeholder="7.0" required maxlength="20"></label>
             <label class="lg-grow">Naam<input name="name" placeholder="Naam competentie" required maxlength="200"></label>
             <label class="lg-wide">Omschrijving<textarea name="description" rows="2"></textarea></label>
             <label>Volgorde<input name="sort_order" type="number" min="0" max="999"></label>
