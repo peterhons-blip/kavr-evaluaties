@@ -203,6 +203,11 @@
                     </a>
                 @endforeach
             @endif
+            @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
+                || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
+                <a class="nav-link {{ request()->routeIs('school.education.goals*') || request()->routeIs('school.education.competencies.*') ? 'active' : '' }}"
+                   href="{{ route('school.education.goals') }}"><span class="nav-icon">◎</span> Kerncompetenties en leerdoelen</a>
+            @endif
             <span class="nav-disabled"><span class="nav-icon">▦</span> Lesgroepen</span>
             @if ($schoolCanViewUsers || $schoolCanManageRoles || $schoolCanManageSettings)
                 <div class="nav-label">BEHEER</div>
