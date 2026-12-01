@@ -20,7 +20,8 @@ return new class extends Migration {
             $musicDomains = DB::table('education_domains')->where('school_id', $schoolId)
                 ->whereRaw('LOWER(name) = ?', ['muziek'])->pluck('id');
             foreach (DB::table('education_programs')->where('school_id', $schoolId)
-                ->whereIn('education_domain_id', $musicDomains)->pluck('id') as $programId) {
+                ->whereIn('education_domain_id', $musicDomains)
+                ->where('kind', 'regular')->pluck('id') as $programId) {
                 foreach (['Klassiek', 'Jazz-Pop-Rock', 'Oude muziek'] as $name) {
                     if (! DB::table('education_options')->where('school_id', $schoolId)
                         ->where('education_program_id', $programId)->where('name', $name)->exists()) {
