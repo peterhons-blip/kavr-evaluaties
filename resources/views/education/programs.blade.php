@@ -123,7 +123,19 @@
 <div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Stel per studierichting, leerjaar en schooljaar het aangeboden vakkenpakket samen, inclusief keuzevak of verplicht vak, lesuren en eventuele alternatieve leercontext. <strong>Dit schrijft geen leerlingen in.</strong> Hun concrete vakinschrijvingen komen uit de tweede DKO3-import: <em>Alle vakken</em>.</p><p id="ed-offering-hint" class="ed-help">Kies een opleiding en leerjaar; je kunt alleen vakken uit hetzelfde domein en dezelfde optie selecteren.</p>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.offerings.store' : 'school.education.offerings.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Opleiding / leerjaar<select name="education_grade_year_id" id="ed-offering-year" required>@foreach($programs as $program)@foreach($program->gradeYears as $year)<option value="{{ $year->id }}" data-program="{{ $program->id }}" data-domain="{{ $program->education_domain_id }}" data-option="{{ $year->option?->name }}">{{ $program->name }} / {{ $year->option?->name ?: 'Algemeen' }} / {{ $year->code }}</option>@endforeach @endforeach</select></label>
-<label>Vak<select name="education_subject_id" id="ed-offering-subject" required>@foreach($subjects as $subject)<option value="{{ $subject->id }}" data-domain="{{ $subject->education_domain_id }}" data-option="{{ $subject->option_name ?: $subject->option?->name }}">{{ $subject->name }}@if($subject->discipline) — {{ $subject->discipline }}@endif@unless(!$subject->option_name && !$subject->option) ({{ $subject->option_name ?: $subject->option?->name }})@endunless</option>@endforeach</select></label>
+<label>Vak<select name="education_subject_id" id="ed-offering-subject" required>
+@foreach($subjects as $subject)
+<option value="{{ $subject->id }}" data-domain="{{ $subject->education_domain_id }}" data-option="{{ $subject->option_name ?: $subject->option?->name }}">
+{{ $subject->name }}
+@if($subject->discipline)
+ — {{ $subject->discipline }}
+@endif
+@if($subject->option_name || $subject->option)
+ ({{ $subject->option_name ?: $subject->option?->name }})
+@endif
+</option>
+@endforeach
+</select></label>
 <label>Schooljaar<input name="school_year" required pattern="20[0-9]{2}-20[0-9]{2}" value="2026-2027"></label>
 <label>Uren/week<input name="hours_per_week" type="number" step=".5" min=".5" max="40"></label>
 <label class="ed-check"><input type="checkbox" name="is_elective" value="1"> Keuzevak</label>
