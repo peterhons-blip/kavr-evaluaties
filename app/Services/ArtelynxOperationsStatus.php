@@ -31,6 +31,52 @@ class ArtelynxOperationsStatus
         return array_intersect_key($data,array_flip(['timestamp','age','cpu_percent','ram_percent','ram_total_mb','ram_free_mb']));
     }
 
+    public function healthHistory(int $hours = 24): array
+    {
+        $hours = in_array($hours,[24,168,720],true) ? $hours : 24;
+        $dir=config('artelynx_operations.status_directory');
+        if (!$dir) return [];
+        $cutoff=time()-$hours*3600;
+        $bucketSeconds=$hours===24 ? 900 : ($hours===168 ? 7200 : 21600);
+        $groups=[];
+        for ($day=0; $day<=ceil($hours/24); $day++) {
+            $path=rtrim($dir,'/\\').DIRECTORY_SEPARATOR.'health-history-'.gmdate('Y-m-d',time()-$day*86400).'.jsonl';
+            if (!is_file($path) || !is_readable($path)) continue;
+            $handle=@fopen($path,'rb');
+            if (!$handle) continue;
+            try {
+                // A normal minute-sampled day is under 500 KiB.
+                $size=fstat($handle)['size']??0;
+                if ($size>1048576) { fseek($handle,$size-1048576); fgets($handle); }
+                while (($line=fgets($handle,4096))!==false) {
+                    $row=json_decode($line,true);
+                    if (!is_array($row) || !is_string($row['timestamp']??null)) continue;
+                    try { $at=(new \DateTimeImmutable($row['timestamp']))->getTimestamp(); }
+                    catch (\Throwable) { continue; }
+                    if ($at<$cutoff || $at>time()+60) continue;
+                    foreach (['cpu_percent','ram_percent'] as $key) {
+                        if (!is_numeric($row[$key]??null) || !is_finite((float)$row[$key]) || $row[$key]<0 || $row[$key]>100) continue 2;
+                    }
+                    $bucket=intdiv($at,$bucketSeconds)*$bucketSeconds;
+                    $groups[$bucket]??=['count'=>0,'cpu'=>0,'ram'=>0,'disk_sum'=>0,'disk_count'=>0];
+                    $groups[$bucket]['count']++;
+                    $groups[$bucket]['cpu']+=(float)$row['cpu_percent'];
+                    $groups[$bucket]['ram']+=(float)$row['ram_percent'];
+                    if (is_numeric($row['disk_free_gb']??null) && is_finite((float)$row['disk_free_gb']) && $row['disk_free_gb']>=0) {
+                        $groups[$bucket]['disk_sum']+=(float)$row['disk_free_gb'];
+                        $groups[$bucket]['disk_count']++;
+                    }
+                }
+            } finally { fclose($handle); }
+        }
+        ksort($groups);
+        $result=[];
+        foreach ($groups as $at=>$g) {
+            $result[]=['at'=>$at,'count'=>$g['count'],'cpu'=>round($g['cpu']/$g['count'],1),'ram'=>round($g['ram']/$g['count'],1),'disk'=>$g['disk_count'] ? round($g['disk_sum']/$g['disk_count'],2) : null];
+        }
+        return $result;
+    }
+
     public function backup(string $name='backup-status.json'): ?array
     {
         $data=$this->read($name);
