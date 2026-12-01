@@ -368,4 +368,41 @@ class Dko3SchoolEducationAdminTest extends TestCase
             ->assertOk()->assertSee('aerts@example.test')->assertDontSee('zwaan@example.test');
     }
 
+    public function test_subject_options_are_school_scoped_and_must_match_domain(): void
+    {
+        $school=$this->academy('OPT-A');$other=$this->academy('OPT-B');
+        $admin=$this->member($school,'school_admin');
+        $music=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu']);
+        $visual=EducationDomain::create(['school_id'=>$school->id,'name'=>'Beeld','code'=>'Be']);
+        $foreignDomain=EducationDomain::create(['school_id'=>$other->id,'name'=>'Muziek','code'=>'Mu']);
+        $program=\App\Models\EducationProgram::create([
+            'school_id'=>$school->id,'education_domain_id'=>$music->id,
+            'name'=>'Vertolkend muzikant','kind'=>'regular','audience'=>'youth',
+        ]);
+        $foreignProgram=\App\Models\EducationProgram::create([
+            'school_id'=>$other->id,'education_domain_id'=>$foreignDomain->id,
+            'name'=>'Vertolkend muzikant','kind'=>'regular','audience'=>'youth',
+        ]);
+        $option=\App\Models\EducationOption::create([
+            'school_id'=>$school->id,'education_program_id'=>$program->id,'name'=>'Klassiek','is_active'=>true,
+        ]);
+        $foreign=\App\Models\EducationOption::create([
+            'school_id'=>$other->id,'education_program_id'=>$foreignProgram->id,'name'=>'Jazz-Pop-Rock','is_active'=>true,
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $base=['education_domain_id'=>$music->id,'name'=>'Instrument','discipline'=>'Piano','evaluation_type'=>'icj'];
+        $this->post(route('school.education.subjects.store'),$base+['education_option_id'=>$foreign->id])
+            ->assertNotFound();
+        $this->post(route('school.education.subjects.store'),
+            array_replace($base,['education_domain_id'=>$visual->id,'education_option_id'=>$option->id]))
+            ->assertSessionHasErrors('education_option_id');
+        $this->post(route('school.education.subjects.store'),$base+['education_option_id'=>$option->id])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('education_subjects',[
+            'school_id'=>$school->id,'name'=>'Instrument','discipline'=>'Piano','education_option_id'=>$option->id,
+        ]);
+        $this->get(route('school.education.index',['option_id'=>$option->id]))
+            ->assertOk()->assertSee('Klassiek')->assertSee('Piano');
+    }
+
 }
