@@ -43,7 +43,9 @@ class EducationCatalogController extends Controller
     private function redirectTo(Request $request, School $school): RedirectResponse
     {
         $route = $this->platform($request) ? 'platform.education.index' : 'school.education.index';
-        return redirect()->route($route, $this->platform($request) ? ['school_id' => $school->id] : []);
+        $section = str_contains((string) $request->route()?->getName(), '.domains.') ? 'domains' : 'subjects';
+        $params = ($this->platform($request) ? ['school_id' => $school->id] : []) + ['view' => $section];
+        return redirect()->to(route($route, $params).'#ed-'.$section);
     }
 
     public function index(Request $request): View
