@@ -87,37 +87,41 @@
     </nav>
 
     @if($competencies->isNotEmpty())
-    <details class="lg-add" id="nieuw-leerdoel">
+    <details class="lg-add" id="nieuw-leerdoel" @if(old('_goal_create')) open @endif>
         <summary>Nieuw leerdoel toevoegen</summary>
         <form class="lg-fields" method="POST" action="{{ route($platform ? 'platform.education.goals.store' : 'school.education.goals.store', $platform ? ['school_id'=>$school->id] : []) }}">
             @csrf
+            <input type="hidden" name="_goal_create" value="1">
             <input type="hidden" name="return_grade" value="{{ $filters['grade'] ?? '' }}">
             <label>Kerncompetentie<select name="core_competency_id" required>
                 @foreach($competencies as $competency)
-                    <option value="{{ $competency->id }}">{{ $competency->name }}</option>
+                    <option value="{{ $competency->id }}" @selected(old('_goal_create') && (string)old('core_competency_id')===(string)$competency->id)>{{ $competency->name }}</option>
                 @endforeach
             </select></label>
-            <label class="lg-wide">Leerdoel<textarea name="description" rows="3" required placeholder="De leerling ... / Je ..."></textarea></label>
+            <label class="lg-wide">Leerdoelen (één per regel)
+                <textarea name="description" rows="7" required maxlength="300000" placeholder="Je oefent zelfstandig.&#10;Je luistert aandachtig.&#10;Je werkt nauwkeurig.">{{ old('_goal_create') ? old('description') : '' }}</textarea>
+                <span style="font-weight:400">Plak één of meerdere leerdoelen (maximaal 100). Alle regels krijgen dezelfde kerncompetentie, domein, graad, vak en evaluatievorm. Lege regels en bestaande identieke doelen worden overgeslagen.</span>
+            </label>
             <label>Domein<select name="education_domain_id"><option value="">Alle domeinen</option>
                 @foreach($domains as $domain)
-                    <option value="{{ $domain->id }}">{{ $domain->name }}</option>
+                    <option value="{{ $domain->id }}" @selected(old('_goal_create') && (string)old('education_domain_id')===(string)$domain->id)>{{ $domain->name }}</option>
                 @endforeach
             </select></label>
             <label>Graad<select name="grade_code"><option value="">Algemeen (alle graden)</option>
                 @foreach($gradeLabels as $grade=>$label)
                     @continue($grade === 'general')
-                    <option value="{{ $grade }}" @selected((string)old('grade_code',$filters['grade'] ?? '') === (string)$grade)>{{ $label }}</option>
+                    <option value="{{ $grade }}" @selected((string)(old('_goal_create') ? old('grade_code') : ($filters['grade'] ?? '')) === (string)$grade)>{{ $label }}</option>
                 @endforeach
             </select></label>
             <label>Vak<select name="education_subject_id"><option value="">Alle vakken</option>
                 @foreach($subjects as $subject)
-                    <option value="{{ $subject->id }}">{{ $subject->domain?->name }} · {{ $subject->name }}{{ $subject->discipline ? ' — '.$subject->discipline : '' }}</option>
+                    <option value="{{ $subject->id }}" @selected(old('_goal_create') && (string)old('education_subject_id')===(string)$subject->id)>{{ $subject->domain?->name }} · {{ $subject->name }}{{ $subject->discipline ? ' — '.$subject->discipline : '' }}</option>
                 @endforeach
             </select></label>
-            <label>Evaluatievorm<select name="evaluation_type"><option value="">ICJ en KCJ</option><option value="icj">ICJ</option><option value="kcj">KCJ</option></select></label>
-            <label>Bron<input name="source" placeholder="Optioneel, bijv. leerplan"></label>
-            <label>Volgorde<input name="sort_order" type="number" min="0" max="999"></label>
-            <button type="submit" class="btn">Leerdoel toevoegen</button>
+            <label>Evaluatievorm<select name="evaluation_type"><option value="">ICJ en KCJ</option><option value="icj" @selected(old('_goal_create') && old('evaluation_type')==='icj')>ICJ</option><option value="kcj" @selected(old('_goal_create') && old('evaluation_type')==='kcj')>KCJ</option></select></label>
+            <label>Bron<input name="source" maxlength="255" value="{{ old('_goal_create') ? old('source') : '' }}" placeholder="Optioneel, bijv. leerplan"></label>
+            <label>Volgorde<input name="sort_order" type="number" min="0" max="999" value="{{ old('_goal_create') ? old('sort_order') : '' }}"></label>
+            <button type="submit" class="btn">Leerdoel(en) toevoegen</button>
         </form>
     </details>
 
