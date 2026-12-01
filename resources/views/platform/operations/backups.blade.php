@@ -11,13 +11,20 @@
 <div class="bk-card"><small>Volledig geslaagde runs</small><strong>{{ $successful }}</strong></div>
 <div class="bk-card"><small>Mislukte runs</small><strong>{{ $failed }}</strong></div>
 </div>
+<div class="bk-section"><h2>Laatste succesvolle externe back-up</h2>
+@if(!$lastSuccess || $lastSuccess['age'] > config('artelynx_operations.backup_max_age_hours')*3600)
+<p class="bk-error"><strong>Waarschuwing:</strong> Geen volledig geslaagde back-up in de afgelopen {{ config('artelynx_operations.backup_max_age_hours') }} uur.</p>
+@endif
+@if($lastSuccess)<p>{{ \Illuminate\Support\Carbon::parse($lastSuccess['timestamp'])->timezone(config('app.timezone'))->format('d/m/Y H:i:s') }} · {{ number_format($lastSuccess['age']/3600,1) }} uur geleden</p>@endif
+@if($backup && ($backup['local']!=='ok' || $backup['external']!=='ok'))<p class="bk-error">De laatste uitvoering was niet volledig succesvol. Controleer de databanktaak en Azure-upload.</p>@endif
+</div>
 <div class="bk-section"><h2>Laatste uitvoering</h2>
 @if(!$backup)<p class="bk-warn">Nog geen status ontvangen. De geplande Windows-taak en externe opslag moeten worden ingesteld.</p>
 @else
 <p>Uitvoering: {{ $backup['timestamp'] }} · {{ number_format($backup['age']/3600,1) }} uur geleden</p>
-<p>Bestand: {{ $backup['file']??'Onbekend' }} · {{ number_format($backup['bytes']/1048576,2) }} MB</p>
+<p>Bestand: {{ $backup['file']??'Onbekend' }} · {{ number_format($backup['bytes']/1024,1) }} KiB · Duur: {{ isset($backup['duration_seconds']) ? number_format($backup['duration_seconds'],2).' s' : '—' }}</p>
 @if($backup['age'] > config('artelynx_operations.backup_max_age_hours')*3600)<p class="bk-error">De laatste status is te oud. Controleer Taakplanner en externe opslag.</p>@endif
 @endif
 <p>Een geslaagde upload is geen bewijs van een geslaagde hersteltest. Bewaar de private decryptiesleutel buiten de webserver. Bestanden en configuratie vereisen een afzonderlijke back-up.</p></div>
-<div class="bk-section"><h2>Uitvoeringsgeschiedenis</h2><div class="bk-scroll"><table class="bk-table"><tr><th>Datum</th><th>Lokaal</th><th>Extern</th><th>Grootte</th><th>Bestand</th></tr>@forelse($history as $row)<tr><td>{{ $row['timestamp'] }}</td><td>{{ $labels[$row['local']] }}</td><td>{{ $labels[$row['external']] }}</td><td>{{ number_format($row['bytes']/1048576,2) }} MB</td><td>{{ $row['file']??'—' }}</td></tr>@empty<tr><td colspan="5">Nog geen uitvoeringsgeschiedenis.</td></tr>@endforelse</table></div></div>
+<div class="bk-section"><h2>Uitvoeringsgeschiedenis</h2><div class="bk-scroll"><table class="bk-table"><tr><th>Datum</th><th>Lokaal</th><th>Extern</th><th>Grootte</th><th>Duur</th><th>Bestand</th></tr>@forelse($history as $row)<tr><td>{{ $row['timestamp'] }}</td><td class="{{ $row['local']==='ok' ? 'bk-ok' : 'bk-error' }}">{{ $labels[$row['local']] }}</td><td class="{{ $row['external']==='ok' ? 'bk-ok' : ($row['external']==='failed' ? 'bk-error' : 'bk-warn') }}">{{ $labels[$row['external']] }}</td><td>{{ number_format($row['bytes']/1024,1) }} KiB</td><td>{{ isset($row['duration_seconds']) ? number_format($row['duration_seconds'],2).' s' : '—' }}</td><td>{{ $row['file']??'—' }}</td></tr>@empty<tr><td colspan="6">Nog geen uitvoeringsgeschiedenis.</td></tr>@endforelse</table></div></div>
 @endsection
