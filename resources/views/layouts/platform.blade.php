@@ -687,6 +687,7 @@
         <div class="menu-label">TECHNISCH BEHEER</div>
         <a href="{{ route('platform.operations.performance') }}" class="nav-item {{ request()->routeIs('platform.operations.performance') ? 'active' : '' }}"><span class="nav-icon">▥</span><span class="nav-text">Systeemprestaties</span></a>
         <a href="{{ route('platform.operations.security') }}" class="nav-item {{ request()->routeIs('platform.operations.security') ? 'active' : '' }}"><span class="nav-icon">◈</span><span class="nav-text">Beveiliging</span></a>
+        <a href="{{ route('platform.operations.tasks') }}" class="nav-item {{ request()->routeIs('platform.operations.tasks') ? 'active' : '' }}"><span class="nav-icon">◷</span><span class="nav-text">Geplande taken</span></a>
         <a href="{{ route('platform.operations.backups') }}" class="nav-item {{ request()->routeIs('platform.operations.backups') ? 'active' : '' }}"><span class="nav-icon">▣</span><span class="nav-text">Back-ups</span></a>
 
     </nav>
