@@ -105,7 +105,7 @@
     </form>
     <div id="ec-subject-results">
     <div class="ec-scroll"><table class="ec-table ec-subject-table">
-      <thead><tr><th><button type="button" class="ec-sort ec-subject-sort" data-sort="domain" data-direction="{{ $catalogFilters['sort']==='domain' ? $catalogFilters['direction'] : '' }}">Domein <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='domain' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="name" data-direction="{{ $catalogFilters['sort']==='name' ? $catalogFilters['direction'] : '' }}">Vaknaam <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='name' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="option">Optie <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='option' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Instrument / specialisatie</th>
+      <thead><tr><th><button type="button" class="ec-sort ec-subject-sort" data-sort="name" data-direction="{{ $catalogFilters['sort']==='name' ? $catalogFilters['direction'] : '' }}">Vaknaam <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='name' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="domain" data-direction="{{ $catalogFilters['sort']==='domain' ? $catalogFilters['direction'] : '' }}">Domein <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='domain' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="option">Optie <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='option' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Instrument / specialisatie</th>
         @if($canManage)<th>DKO3-code</th><th>Evaluatievorm</th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="status" data-direction="{{ $catalogFilters['sort']==='status' ? $catalogFilters['direction'] : '' }}">Status <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='status' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Acties</th>
         @else<th>Evaluatievorm</th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="status" data-direction="{{ $catalogFilters['sort']==='status' ? $catalogFilters['direction'] : '' }}">Status <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='status' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>@endif
       </tr></thead>
@@ -113,12 +113,12 @@
       @forelse($subjects as $subject)
       <tr>
         @if($canManage)
+        <td><input form="ec-subject-{{ $subject->id }}" name="name" value="{{ $subject->name }}" required maxlength="200" aria-label="Vaknaam aanpassen"></td>
         <td>
           <form id="ec-subject-{{ $subject->id }}" method="POST" action="{{ route($platform ? 'platform.education.subjects.update' : 'school.education.subjects.update', ($platform ? ['school_id'=>$school->id] : []) + ['subject'=>$subject->id]) }}">@csrf @method('PUT')
             <select name="education_domain_id" aria-label="Domein voor {{ $subject->name }}">@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected($domain->id===$subject->education_domain_id)>{{ $domain->name }}</option>@endforeach</select>
           </form>
         </td>
-        <td><input form="ec-subject-{{ $subject->id }}" name="name" value="{{ $subject->name }}" required maxlength="200" aria-label="Vaknaam aanpassen"></td>
         <td><select form="ec-subject-{{ $subject->id }}" name="education_option_id" class="ec-subject-option" aria-label="Optie voor {{ $subject->name }}"><option value="">Geen optie</option>@foreach($options as $option)<option value="{{ $option->id }}" data-domain="{{ $option->program?->education_domain_id }}" @selected($subject->education_option_id === $option->id) @disabled(! $option->is_active && $subject->education_option_id !== $option->id)>{{ $option->name }} — {{ $option->program?->name }}</option>@endforeach</select></td>
         <td><input form="ec-subject-{{ $subject->id }}" name="discipline" value="{{ $subject->discipline }}" maxlength="120" aria-label="Instrument of specialisatie" placeholder="Geen"></td>
         <td><input form="ec-subject-{{ $subject->id }}" name="code" value="{{ $subject->code }}" maxlength="60" aria-label="DKO3-code" placeholder="Optioneel"></td>
@@ -131,7 +131,7 @@
           </form>
         </div></td>
         @else
-        <td>{{ $subject->domain?->name }}</td><td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td><td>{{ $subject->option?->name ?: '—' }}</td><td>{{ $subject->discipline ?: '—' }}</td>
+        <td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td><td>{{ $subject->domain?->name }}</td><td>{{ $subject->option?->name ?: '—' }}</td><td>{{ $subject->discipline ?: '—' }}</td>
         <td>{{ strtoupper($subject->evaluation_type ?? 'kcj') }}</td>
         <td><span class="ec-pill {{ $subject->is_active ? 'ec-on' : 'ec-off' }}">{{ $subject->is_active ? 'Actief' : 'Inactief' }}</span></td>
         @endif
