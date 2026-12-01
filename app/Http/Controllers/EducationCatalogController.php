@@ -53,7 +53,7 @@ class EducationCatalogController extends Controller
             'q' => ['nullable','string','max:120'],
             'domain_id' => ['nullable','integer'],
             'status' => ['nullable', Rule::in(['all','active','inactive'])],
-            'sort' => ['nullable', Rule::in(['domain','name','status','option'])],
+            'sort' => ['nullable', Rule::in(['domain','name','discipline','status','option'])],
             'option_name' => ['nullable','string','max:150'],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
         ]);
@@ -97,6 +97,8 @@ class EducationCatalogController extends Controller
                 ->orderBy('name');
         } elseif ($sort === 'option') {
             $subjectsQuery->orderBy('option_name', $direction)->orderBy('name');
+        } elseif ($sort === 'discipline') {
+            $subjectsQuery->orderBy('discipline', $direction)->orderBy('name');
         } elseif ($sort === 'status') {
             $subjectsQuery->orderBy('is_active', $direction)->orderBy('name');
         } else {
