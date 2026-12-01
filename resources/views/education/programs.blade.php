@@ -188,9 +188,14 @@
 @foreach($programs as $program)@foreach($program->gradeYears as $year)
 <div class="ed-item"><strong>{{ $program->name }} / {{ $year->option?->name ?: 'Algemeen' }} / {{ $year->code }}</strong>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.years.update' : 'school.education.years.update', ($platform ? ['school_id'=>$school->id] : []) + ['gradeYear'=>$year->id]) }}">@csrf @method('PUT')
-<input name="code" value="{{ $year->code }}" required>
-<select name="is_active"><option value="1" @selected($year->is_active)>Actief</option><option value="0" @selected(! $year->is_active)>Inactief</option></select>
-<button class="btn btn-secondary">Bewaren</button></form>@endif
+<label>Leerjaar<input name="code" value="{{ $year->code }}" required></label>
+<label>Optie<select name="education_option_id"><option value="" @selected(!$year->education_option_id)>Algemeen</option>
+@foreach($program->options as $option)
+<option value="{{ $option->id }}" @selected((int)$year->education_option_id === (int)$option->id)>{{ $option->name }}{{ $option->is_active ? '' : ' (inactief)' }}</option>
+@endforeach
+</select></label>
+<label>Status<select name="is_active"><option value="1" @selected($year->is_active)>Actief</option><option value="0" @selected(! $year->is_active)>Inactief</option></select></label>
+<button class="btn btn-secondary">Wijzigingen bewaren</button></form>@endif
 </div>@endforeach @endforeach</div></details>
 @endif
 
