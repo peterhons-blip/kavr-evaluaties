@@ -22,3 +22,15 @@ try {
     if (Test-Path -LiteralPath $target) { [IO.File]::Replace($temp,$target,[NullString]::Value) }
     else { [IO.File]::Move($temp,$target) }
 } finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
+
+# Separate bounded daily history; current status remains backward compatible.
+$disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$([IO.Path]::GetPathRoot($StatusDirectory).TrimEnd('\'))'"
+if ($disk -and $disk.Size -gt 0) {
+    $data.disk_free_gb = [math]::Round($disk.FreeSpace / 1GB, 2)
+    $data.disk_total_gb = [math]::Round($disk.Size / 1GB, 2)
+}
+$history = Join-Path $StatusDirectory ('health-history-'+[DateTime]::UtcNow.ToString('yyyy-MM-dd')+'.jsonl')
+[IO.File]::AppendAllText($history, (($data | ConvertTo-Json -Compress)+[Environment]::NewLine), [Text.UTF8Encoding]::new($false))
+Get-ChildItem -LiteralPath $StatusDirectory -File -Filter 'health-history-????-??-??.jsonl' |
+    Where-Object { $_.Name -match '^health-history-\d{4}-\d{2}-\d{2}\.jsonl$' -and $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-30) } |
+    Remove-Item -Force
