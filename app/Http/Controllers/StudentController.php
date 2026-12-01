@@ -73,6 +73,8 @@ class StudentController extends Controller
             'school_year' => ['nullable', 'regex:/^20[0-9]{2}-20[0-9]{2}$/'],
             'location_id' => ['nullable', 'integer'],
             'domain_id' => ['nullable', 'regex:/^(?:[1-9][0-9]*|none)$/D'],
+            'domain_ids' => ['nullable','array','max:100'],
+            'domain_ids.*' => ['required','distinct','regex:/^(?:[1-9][0-9]*|none)$/D'],
             'sort' => ['nullable', Rule::in(['number','last_name','first_name','status','domain','school_year'])],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
             'per_page' => ['nullable', Rule::in([25,50,100])],
@@ -81,12 +83,14 @@ class StudentController extends Controller
         $status = $query['status'] ?? 'all';
         $schoolYearFilter = $query['school_year'] ?? '';
         $locationId = $query['location_id'] ?? null;
-        $domainId = $query['domain_id'] ?? null;
+        $selectedDomains = array_map('strval', $query['domain_ids'] ?? (isset($query['domain_id']) ? [$query['domain_id']] : []));
+        $includeUnassigned = in_array('none', $selectedDomains, true);
+        $domainIds = array_values(array_filter($selectedDomains, fn ($id) => $id !== 'none'));
         $sort = $query['sort'] ?? 'last_name';
         $direction = $query['direction'] ?? 'asc';
         $perPage = (int) ($query['per_page'] ?? 50);
         if ($locationId !== null) SchoolLocation::where('school_id', $school->id)->findOrFail($locationId);
-        if ($domainId !== null && $domainId !== 'none') EducationDomain::where('school_id', $school->id)->findOrFail($domainId);
+        if ($domainIds) abort_unless(EducationDomain::where('school_id', $school->id)->whereIn('id', $domainIds)->count() === count($domainIds), 404);
         $domainEnrollments = fn ($q) => $q->where('student_domain_enrollments.school_id', $school->id)
             ->where('is_active', true)
             ->whereHas('domain', fn ($d) => $d->where('school_id', $school->id));
@@ -108,9 +112,17 @@ class StudentController extends Controller
                 ->when($schoolYearFilter !== '', fn ($y) => $y->where('school_year', $schoolYearFilter))
                 ->whereHas('subjects.assignments', fn ($assignment) => $assignment->where('school_location_id', $locationId))))
             ->when($schoolYearFilter !== '', fn ($q) => $q->whereHas('schoolYears', fn ($enrollment) => $enrollment->where('school_year', $schoolYearFilter)))
-            ->when($domainId === 'none', fn ($q) => $q->whereDoesntHave('schoolYears', fn ($year) => $domainYears($year)->whereHas('domainEnrollments', $domainEnrollments)))
-            ->when($domainId !== null && $domainId !== 'none', fn ($q) => $q->whereHas('schoolYears', fn ($year) => $domainYears($year)
-                ->whereHas('domainEnrollments', fn ($enrollment) => $domainEnrollments($enrollment)->where('education_domain_id', $domainId))));
+            ->when($selectedDomains !== [], function ($q) use ($domainIds, $includeUnassigned, $domainYears, $domainEnrollments) {
+                $q->where(function ($scope) use ($domainIds, $includeUnassigned, $domainYears, $domainEnrollments) {
+                    if ($domainIds) {
+                        $scope->whereHas('schoolYears', fn ($year) => $domainYears($year)
+                            ->whereHas('domainEnrollments', fn ($enrollment) => $domainEnrollments($enrollment)->whereIn('education_domain_id', $domainIds)));
+                    }
+                    if ($includeUnassigned) {
+                        $scope->orWhereDoesntHave('schoolYears', fn ($year) => $domainYears($year)->whereHas('domainEnrollments', $domainEnrollments));
+                    }
+                });
+            });
 
         if ($sort === 'domain') {
             $domainSort = DB::table('student_school_years as sy')
@@ -151,7 +163,7 @@ class StudentController extends Controller
             'status' => $status,
             'schoolYearFilter' => $schoolYearFilter,
             'locationId' => $locationId,
-            'domainId' => $domainId,
+            'selectedDomains' => $selectedDomains,
             'domains' => EducationDomain::where('school_id', $school->id)->orderBy('name')->get(),
             'sort' => $sort,
             'direction' => $direction,
