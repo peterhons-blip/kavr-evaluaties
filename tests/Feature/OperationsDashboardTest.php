@@ -14,7 +14,7 @@ class OperationsDashboardTest extends TestCase
     {
         $regular=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
         $admin=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
-        foreach (['platform.operations.performance','platform.operations.security','platform.operations.backups'] as $name) {
+        foreach (['platform.operations.performance','platform.operations.security','platform.operations.tasks','platform.operations.backups'] as $name) {
             $this->get(route($name))->assertRedirect(route('login'));
             $this->actingAs($regular)->get(route($name))->assertForbidden();
             $this->actingAs($admin)->get(route($name))->assertOk()->assertHeader('Cache-Control','no-store, private');
