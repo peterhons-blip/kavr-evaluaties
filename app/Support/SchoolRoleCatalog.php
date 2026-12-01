@@ -63,8 +63,12 @@ final class SchoolRoleCatalog
 
     public static function ensureFor(School $school): void
     {
-        foreach (self::defaults() as $slug => $role) {
-            DB::table('school_roles')->insertOrIgnore([
+        $defaults = self::defaults();
+        $existing = DB::table('school_roles')->where('school_id', $school->id)->whereIn('slug', array_keys($defaults))->pluck('slug')->all();
+        $rows = [];
+        foreach ($defaults as $slug => $role) {
+            if (in_array($slug, $existing, true)) continue;
+            $rows[] = [
                 'school_id' => $school->id,
                 'slug' => $slug,
                 'name' => $role['name'],
@@ -73,7 +77,8 @@ final class SchoolRoleCatalog
                 'is_system' => true,
                 'created_at' => now(),
                 'updated_at' => now(),
-            ]);
+            ];
         }
+        if ($rows !== []) DB::table('school_roles')->insertOrIgnore($rows);
     }
 }
