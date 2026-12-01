@@ -24,9 +24,10 @@
         .brand-name{font-size:20px;font-weight:800;letter-spacing:-.6px;color:#fff;line-height:1.15}
         .brand-name span{color:#5dc8c6}
         .brand-tagline{font-size:10px;color:#b5c7d8;letter-spacing:.1px}
-        .nav{padding:22px 13px;flex:1}
-        .nav-label{padding:0 14px;margin:17px 0 11px;font-size:10px;font-weight:800;letter-spacing:1.3px;color:#88a0b8}
-        .nav-link,.nav-disabled{display:flex;align-items:center;gap:13px;padding:13px 15px;margin-bottom:5px;border-radius:10px;text-decoration:none;font-size:12px;font-weight:700}
+        .nav{padding:12px 11px;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+        .nav::-webkit-scrollbar{display:none}
+        .nav-label{padding:0 14px;margin:11px 0 7px;font-size:10px;font-weight:800;letter-spacing:1.3px;color:#88a0b8}
+        .nav-link,.nav-disabled{display:flex;align-items:center;gap:11px;padding:9px 13px;margin-bottom:2px;border-radius:10px;text-decoration:none;font-size:12px;font-weight:700}
         .nav-link{color:#dae6f2;transition:background .18s}
         .nav-link:hover{background:#ffffff18}
         .nav-link.active{background:#167f9a;color:#fff}
