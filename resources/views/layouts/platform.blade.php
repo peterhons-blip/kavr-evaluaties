@@ -637,7 +637,7 @@
             'grades'=>['Graden','▦'],
             'programs'=>['Studierichtingen','♧'],
             'options'=>['Opties','⌘'],
-            'years'=>['Leerjaren','▤'],
+            'years'=>['Leerjaren per studierichting','▤'],
         ] as $key=>$nav)
         <a href="{{ route('platform.education.programs', ['school_id'=>request('school_id'),'section'=>$key]) }}"
            class="nav-item {{ request()->routeIs('platform.education.programs') && request('section','all')===$key ? 'active' : '' }}"
@@ -646,6 +646,7 @@
         </a>
         @endforeach
 
+        <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
         <a href="{{ route('platform.education.goals', ['school_id'=>request('school_id')]) }}"
            class="nav-item {{ request()->routeIs('platform.education.goals*') || request()->routeIs('platform.education.competencies.*') ? 'active' : '' }}">
             <span class="nav-icon">◎</span><span class="nav-text">Kerncompetenties en leerdoelen</span>
