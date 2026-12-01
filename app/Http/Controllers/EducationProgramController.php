@@ -91,6 +91,7 @@ class EducationProgramController extends Controller
         $school=$this->school($r,true);
         $data=$r->validate([
             'education_domain_id'=>['required','integer'],
+            'grade_id'=>['nullable','integer'],
             'grade_code'=>['required','string','max:12','regex:/^(?:[1-4]|[CS])$/iD'],
             'label'=>['required','string','max:100'],
             'years_youth'=>['nullable','integer','min:1','max:9'],
@@ -102,17 +103,29 @@ class EducationProgramController extends Controller
         if (empty($data['years_youth']) && empty($data['years_adult'])) {
             throw ValidationException::withMessages(['years_youth'=>'Geef minstens één trajectlengte op.']);
         }
-        $grade=EducationDomainGrade::updateOrCreate([
+        $identity = [
             'school_id'=>$school->id,
             'education_domain_id'=>$data['education_domain_id'],
             'grade_code'=>strtoupper($data['grade_code']),
-        ],[
+        ];
+        $attributes = [
             'label'=>$data['label'],
             'years_youth'=>$data['years_youth']??null,
             'years_adult'=>$data['years_adult']??null,
             'can_combine_with_fourth'=>$r->boolean('can_combine_with_fourth'),
             'is_active'=>$r->boolean('is_active',true),
-        ]);
+        ];
+        if (!empty($data['grade_id'])) {
+            $grade = EducationDomainGrade::where($identity)->findOrFail($data['grade_id']);
+            $grade->update($attributes);
+        } else {
+            $grade = EducationDomainGrade::firstOrCreate($identity, $attributes);
+            if (!$grade->wasRecentlyCreated) {
+                throw ValidationException::withMessages([
+                    'grade_code'=>'Deze graad bestaat al in dit domein. Bewerk de bestaande rij of kies een andere graad.',
+                ]);
+            }
+        }
         AccessAudit::record('education.domain_grade.saved',$school,null,['grade_id'=>$grade->id]);
         return $this->done($r,$school,'Graad en aantal leerjaren opgeslagen.');
     }
