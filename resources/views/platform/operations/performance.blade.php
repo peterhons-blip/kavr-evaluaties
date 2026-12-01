@@ -31,8 +31,44 @@
     <div class="ops-box"><small>Databankverbinding</small><strong>{{ $local ? 'Lokaal' : 'Niet lokaal herkend' }}</strong><p>{{ $local ? 'Databank op lokale host' : 'Controleer verbindingsconfiguratie' }}</p></div>
 </div>
 @if($databaseError)<p class="ops-warn">Een deel van de databankdiagnostiek kon niet worden opgehaald.</p>@endif
+<div class="ops-section"><h2>Serverhistoriek</h2>
+<form method="GET" class="ops-controls">
+<input type="hidden" name="period" value="{{ $period }}">
+<label>Periode <select name="hardware_hours" onchange="this.form.submit()">@foreach([24=>'24 uur',168=>'7 dagen',720=>'30 dagen'] as $hours=>$label)<option value="{{ $hours }}" @selected($hardwareHours===$hours)>{{ $label }}</option>@endforeach</select></label>
+</form>
+<p>Gemiddelden per tijdvak. Ontbrekende metingen worden niet als nul getoond. Schijfruimte betreft het volume van de Windows-statusmap.</p>
+@if(count($hardwareHistory))
+@php
+$chartEnd=time();
+$chartStart=$chartEnd-$hardwareHours*3600;
+$diskMax=max(1,collect($hardwareHistory)->max('disk') ?? 0);
+@endphp
+<div class="ops-scroll">
+@foreach(['cpu'=>'CPU-belasting (%)','ram'=>'RAM-gebruik (%)','disk'=>'Vrije schijfruimte (GB)'] as $metric=>$label)
+<h3 style="font-size:14px">{{ $label }}</h3>
+@if(collect($hardwareHistory)->whereNotNull($metric)->count())
+<svg viewBox="0 0 760 150" style="width:100%;min-width:380px;max-height:180px" role="img" aria-label="{{ $label }}">
+@php($scale=$metric==='disk' ? $diskMax : 100)
+@foreach([0,25,50,75,100] as $tick)
+<line x1="52" x2="748" y1="{{ 122-$tick*1.1 }}" y2="{{ 122-$tick*1.1 }}" stroke="#dce5eb"/>
+<text x="46" y="{{ 126-$tick*1.1 }}" text-anchor="end" font-size="10" fill="#607588">{{ round($scale*$tick/100,1) }}</text>
+@endforeach
+@foreach($hardwareHistory as $point)
+@if($point[$metric]!==null)
+@php($x=52+696*max(0,min(1,($point['at']-$chartStart)/($chartEnd-$chartStart))))
+@php($y=122-110*min(1,$point[$metric]/$scale))
+<circle cx="{{ $x }}" cy="{{ $y }}" r="2.8" fill="{{ $metric==='cpu' ? '#527ca5' : ($metric==='ram' ? '#17765a' : '#a56c17') }}"><title>{{ date('d/m H:i',$point['at']) }}: {{ $point[$metric] }} ({{ $point['count'] }} metingen)</title></circle>
+@endif
+@endforeach
+<text x="52" y="144" font-size="11" fill="#607588">{{ date('d/m H:i',$chartStart) }}</text><text x="748" y="144" text-anchor="end" font-size="11" fill="#607588">{{ date('d/m H:i',$chartEnd) }}</text>
+</svg>
+@else<p>Geen metingen voor dit onderdeel.</p>@endif
+@endforeach
+</div>
+@else<p>Nog geen historische gegevens. De Windows-meettaak bouwt de historiek automatisch op.</p>@endif
+</div>
 <div class="ops-section"><h2>Verzoekmetingen</h2>
-<form method="GET" class="ops-controls"><label>Periode <select name="period" onchange="this.form.submit()">@foreach(['15'=>'15 minuten','60'=>'1 uur','1440'=>'24 uur','all'=>'Beschikbare metingen'] + ($baseline ? ['baseline'=>'Sinds nieuwe meting'] : []) as $key=>$label)<option value="{{ $key }}" @selected((string)$period===(string)$key)>{{ $label }}</option>@endforeach</select></label><button class="btn" type="submit">Vernieuwen</button><label><input id="ops-refresh" type="checkbox"> Automatisch vernieuwen (60 sec)</label></form>
+<form method="GET" class="ops-controls"><input type="hidden" name="hardware_hours" value="{{ $hardwareHours }}"><label>Periode <select name="period" onchange="this.form.submit()">@foreach(['15'=>'15 minuten','60'=>'1 uur','1440'=>'24 uur','all'=>'Beschikbare metingen'] + ($baseline ? ['baseline'=>'Sinds nieuwe meting'] : []) as $key=>$label)<option value="{{ $key }}" @selected((string)$period===(string)$key)>{{ $label }}</option>@endforeach</select></label><button class="btn" type="submit">Vernieuwen</button><label><input id="ops-refresh" type="checkbox"> Automatisch vernieuwen (60 sec)</label></form>
 <form method="POST" action="{{ route('platform.operations.baseline') }}" class="ops-controls" style="margin-top:12px">@csrf<button class="btn" type="submit">Nieuwe meetperiode starten</button><small>Oude logs blijven behouden.</small></form>
 @if($baseline && $period==='baseline')<p>Meetperiode gestart op {{ $baseline }} (servertijd).</p>@endif
 <p>{{ count($rows) }} gemeten verzoeken. @if((int)config('artelynx_operations.sample_percent')>=100) De huidige instelling registreert alle verzoeken; oudere metingen kunnen een steekproef zijn. @else Trage en mislukte verzoeken plus een steekproef van overige verzoeken. @endif Maximaal 2000 recente regels uit de logs van vandaag en gisteren.</p>
