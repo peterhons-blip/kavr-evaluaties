@@ -7,6 +7,7 @@ use App\Http\Controllers\SchoolSelectionController;
 use App\Http\Controllers\MyProfileController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\EducationCatalogController;
+use App\Http\Controllers\LearningGoalController;
 use App\Http\Controllers\Dko3EducationImportController;
 use App\Http\Controllers\EducationProgramController;
 use App\Http\Controllers\Platform\PermissionMatrixController;
@@ -85,6 +86,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/school/rollen/{role}', [SchoolRoleManagementController::class, 'destroy'])->name('school.roles.destroy');
 
         // DKO-onderwijsaanbod: domeinen en vakken binnen de actieve school.
+        Route::get('/school/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'index'])->name('school.education.goals');
+        Route::post('/school/onderwijsaanbod/kerncompetenties', [LearningGoalController::class, 'storeCompetency'])->name('school.education.competencies.store');
+        Route::put('/school/onderwijsaanbod/kerncompetenties/{competency}', [LearningGoalController::class, 'updateCompetency'])->name('school.education.competencies.update');
+        Route::post('/school/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'storeGoal'])->name('school.education.goals.store');
+        Route::put('/school/onderwijsaanbod/leerdoelen/{goal}', [LearningGoalController::class, 'updateGoal'])->name('school.education.goals.update');
+        Route::post('/school/onderwijsaanbod/leerdoelen/import', [LearningGoalController::class, 'import'])->name('school.education.goals.import');
         Route::get('/school/onderwijsaanbod', [EducationCatalogController::class, 'index'])->name('school.education.index');
         Route::post('/school/onderwijsaanbod/domeinen', [EducationCatalogController::class, 'storeDomain'])->name('school.education.domains.store');
         Route::put('/school/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'updateDomain'])->name('school.education.domains.update');
@@ -200,6 +207,12 @@ Route::middleware(['auth', 'platform.admin'])
 
 
         // Platformbeheer: hetzelfde schoolgebonden onderwijsaanbod met academiekeuze.
+        Route::get('/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'index'])->name('education.goals');
+        Route::post('/onderwijsaanbod/kerncompetenties', [LearningGoalController::class, 'storeCompetency'])->name('education.competencies.store');
+        Route::put('/onderwijsaanbod/kerncompetenties/{competency}', [LearningGoalController::class, 'updateCompetency'])->name('education.competencies.update');
+        Route::post('/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'storeGoal'])->name('education.goals.store');
+        Route::put('/onderwijsaanbod/leerdoelen/{goal}', [LearningGoalController::class, 'updateGoal'])->name('education.goals.update');
+        Route::post('/onderwijsaanbod/leerdoelen/import', [LearningGoalController::class, 'import'])->name('education.goals.import');
         Route::get('/onderwijsaanbod', [EducationCatalogController::class, 'index'])->name('education.index');
         Route::post('/onderwijsaanbod/domeinen', [EducationCatalogController::class, 'storeDomain'])->name('education.domains.store');
         Route::put('/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'updateDomain'])->name('education.domains.update');
