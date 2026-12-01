@@ -79,7 +79,7 @@ class SchoolSettingsController extends Controller
             'logo' => [
                 'nullable',
                 'file',
-                'mimes:png,jpg,jpeg,webp',
+                'mimes:png,jpg,jpeg,webp', 'image', 'dimensions:max_width=4096,max_height=4096',
                 'max:2048',
             ],
 
@@ -102,6 +102,9 @@ class SchoolSettingsController extends Controller
                 'school-logos/' . $school->id,
                 'public'
             );
+            if (!is_string($newLogo) || $newLogo === '') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['logo'=>'Het logo kon niet worden opgeslagen.']);
+            }
         }
 
         try {
