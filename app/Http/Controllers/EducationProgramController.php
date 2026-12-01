@@ -54,7 +54,7 @@ class EducationProgramController extends Controller
             'domainGrades' => EducationDomainGrade::where('school_id', $school->id)->with('domain')->orderBy('grade_code')->get()->groupBy('education_domain_id'),
             'programs' => EducationProgram::where('school_id', $school->id)->with(['domain','options','gradeYears.option','gradeYears.offerings.subject'])
                 ->orderBy('name')->get(),
-            'subjects' => EducationSubject::where('school_id', $school->id)->orderBy('name')->get(),
+            'subjects' => EducationSubject::where('school_id', $school->id)->with('option')->orderBy('name')->get(),
             'canManage' => $platform || SchoolAccess::allows($request->user(), $school, 'groups.manage')
                 || SchoolAccess::allows($request->user(), $school, 'school.settings'),
         ]);
