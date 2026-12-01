@@ -169,9 +169,25 @@ class EducationProgramController extends Controller
         $school=$this->school($r,true);
         abort_unless((int)$option->school_id===$school->id,404);
         $data=$r->validate(['name'=>['required','string','max:150'],'is_active'=>['required','boolean']]);
-        $option->update($data);
+        $oldName = $option->name;
+        $newName = trim($data['name']);
+        if (mb_strtolower($newName) !== mb_strtolower($oldName)
+            && EducationOption::where('school_id',$school->id)->where('name',$newName)->exists()) {
+            throw ValidationException::withMessages(['name'=>'Er bestaat al een optie met deze naam in deze academie.']);
+        }
+
+        // De beheerpagina toont elke optienaam eenmaal. Werk daarom alle
+        // schoolgebonden koppelingen en de vrije vak-optielabels samen bij.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($school, $oldName, $newName, $data) {
+            EducationOption::where('school_id',$school->id)->where('name',$oldName)
+                ->update(['name'=>$newName,'is_active'=>(bool)$data['is_active']]);
+            if ($newName !== $oldName) {
+                EducationSubject::where('school_id',$school->id)->where('option_name',$oldName)
+                    ->update(['option_name'=>$newName]);
+            }
+        });
         AccessAudit::record('education.option.updated',$school,null,['option_id'=>$option->id]);
-        return $this->done($r,$school,'Optie bijgewerkt.');
+        return $this->done($r,$school,'Optie en gekoppelde studierichtingen bijgewerkt.');
     }
 
     public function storeGradeYear(Request $r): RedirectResponse
