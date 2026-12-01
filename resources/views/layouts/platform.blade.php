@@ -108,12 +108,16 @@
 
         .sidebar-menu {
             flex: 1;
-            padding: 25px 12px;
+            min-height: 0;
+            padding: 12px 10px;
             overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
         }
+        .sidebar-menu::-webkit-scrollbar { display: none; }
 
         .menu-label {
-            margin: 15px 14px 12px;
+            margin: 12px 14px 7px;
             color: #839eb5;
             font-size: 10px;
             font-weight: 800;
@@ -125,8 +129,8 @@
             align-items: center;
             gap: 13px;
             width: 100%;
-            padding: 13px 15px;
-            margin-bottom: 5px;
+            padding: 9px 13px;
+            margin-bottom: 2px;
             color: #d5e1ec;
             text-decoration: none;
             border-radius: 9px;
