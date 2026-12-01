@@ -103,9 +103,12 @@ class OperationsController extends Controller
     {
         $backup=$ops->backup();
         $history=$ops->history();
-        $successful=count(array_filter($history,fn($row)=>$row['local']==='ok' && $row['external']==='ok'));
+        $successes=array_values(array_filter($history,fn($row)=>$row['local']==='ok' && $row['external']==='ok'));
+        $successful=count($successes);
+        $lastSuccess=$successes[0]??null;
+        if ($backup && $backup['local']==='ok' && $backup['external']==='ok' && (!$lastSuccess || $backup['age']<$lastSuccess['age'])) $lastSuccess=$backup;
         $failed=count(array_filter($history,fn($row)=>$row['local']==='failed' || $row['external']==='failed'));
-        return response()->view('platform.operations.backups',compact('backup','history','successful','failed'))
+        return response()->view('platform.operations.backups',compact('backup','history','successful','failed','lastSuccess'))
             ->header('Cache-Control','private, no-store');
     }
 }
