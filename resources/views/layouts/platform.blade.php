@@ -592,9 +592,27 @@
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
         </a>
 
-        <a href="{{ route('platform.education.index') }}"
-           class="nav-item {{ request()->routeIs('platform.education.*') ? 'active' : '' }}">
+        <div class="menu-label">ONDERWIJSAANBOD</div>
+        <a href="{{ route('platform.education.index', ['school_id'=>request('school_id')]) }}"
+           class="nav-item {{ request()->routeIs('platform.education.index') ? 'active' : '' }}">
             <span class="nav-icon">♫</span><span class="nav-text">Domeinen en vakken</span>
+        </a>
+        @foreach([
+            'grades'=>['Graden en trajecten','▦'],
+            'programs'=>['Studierichtingen','♧'],
+            'options'=>['Opties','⌘'],
+            'years'=>['Leerjaren','▤'],
+            'offerings'=>['Vakken koppelen','⊞'],
+        ] as $key=>$nav)
+        <a href="{{ route('platform.education.programs', ['school_id'=>request('school_id'),'section'=>$key]) }}"
+           class="nav-item {{ request()->routeIs('platform.education.programs') && request('section','all')===$key ? 'active' : '' }}"
+           @if(request()->routeIs('platform.education.programs') && request('section','all')===$key) aria-current="page" @endif>
+            <span class="nav-icon">{{ $nav[1] }}</span><span class="nav-text">{{ $nav[0] }}</span>
+        </a>
+        @endforeach
+        <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}"
+           class="nav-item {{ request()->routeIs('platform.education.imports*') ? 'active' : '' }}">
+            <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
         </a>
 
         <div class="menu-label">BEHEER</div>
