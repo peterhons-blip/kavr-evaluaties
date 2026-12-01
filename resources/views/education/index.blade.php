@@ -81,9 +81,9 @@
     <form class="ec-add" method="POST" action="{{ route($platform ? 'platform.education.subjects.store' : 'school.education.subjects.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
        <label>Domein<select name="education_domain_id" id="ec-new-domain" required><option value="">Kies domein</option>@foreach($domains->where('is_active',true) as $domain)<option value="{{ $domain->id }}">{{ $domain->name }}</option>@endforeach</select></label>
        <label>Vak<input name="name" required maxlength="200" placeholder="Bijv. Instrument: klassiek"></label>
-       <label>Optie <small>(indien van toepassing)</small><select name="education_option_id" id="ec-new-option">
+       <label>Optie <small>(indien van toepassing)</small><select name="option_name" id="ec-new-option">
          <option value="">Geen optie</option>
-         @foreach($options as $option)<option value="{{ $option->id }}" data-domain="{{ $option->program?->education_domain_id }}" @disabled(! $option->is_active)>{{ $option->name }} — {{ $option->program?->name }}</option>@endforeach
+         @foreach($optionChoices as $option)<option value="{{ $option->name }}" data-domain="{{ $option->program?->education_domain_id }}">{{ $option->name }}</option>@endforeach
        </select></label>
        <label>Instrument / specialisatie<input name="discipline" maxlength="120" placeholder="Bijv. Piano"></label>
        <label>DKO3-code <small>(optioneel)</small><input name="code" maxlength="60" placeholder="Officiële code indien bekend"></label>
@@ -96,7 +96,7 @@
       @if($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
       <label>Zoek vak<input type="search" name="q" value="{{ $catalogFilters['search'] }}" placeholder="Vak, instrument of code…" autocomplete="off"></label>
       <label>Domein<select name="domain_id"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected((string)$catalogFilters['selectedDomain']===(string)$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
-      <label>Optie<select name="option_id"><option value="">Alle opties</option>@foreach($options as $option)<option value="{{ $option->id }}" @selected((string)$catalogFilters['selectedOption']===(string)$option->id)>{{ $option->name }} — {{ $option->program?->name }}</option>@endforeach</select></label>
+      <label>Optie<select name="option_name"><option value="">Alle opties</option>@foreach($options->pluck('name')->unique()->sort()->values() as $optionName)<option value="{{ $optionName }}" @selected($catalogFilters['selectedOption']===$optionName)>{{ $optionName }}</option>@endforeach</select></label>
       <label>Status<select name="status"><option value="all" @selected($catalogFilters['statusFilter']==='all')>Alle statussen</option><option value="active" @selected($catalogFilters['statusFilter']==='active')>Actief</option><option value="inactive" @selected($catalogFilters['statusFilter']==='inactive')>Inactief</option></select></label>
       <input type="hidden" name="sort" value="{{ $catalogFilters['sort'] }}">
       <input type="hidden" name="direction" value="{{ $catalogFilters['direction'] }}">
@@ -119,7 +119,7 @@
             <select name="education_domain_id" aria-label="Domein voor {{ $subject->name }}">@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected($domain->id===$subject->education_domain_id)>{{ $domain->name }}</option>@endforeach</select>
           </form>
         </td>
-        <td><select form="ec-subject-{{ $subject->id }}" name="education_option_id" class="ec-subject-option" aria-label="Optie voor {{ $subject->name }}"><option value="">Geen optie</option>@foreach($options as $option)<option value="{{ $option->id }}" data-domain="{{ $option->program?->education_domain_id }}" @selected($subject->education_option_id === $option->id) @disabled(! $option->is_active && $subject->education_option_id !== $option->id)>{{ $option->name }} — {{ $option->program?->name }}</option>@endforeach</select></td>
+        <td><select form="ec-subject-{{ $subject->id }}" name="option_name" class="ec-subject-option" aria-label="Optie voor {{ $subject->name }}"><option value="">Geen optie</option>@foreach($optionChoices as $option)<option value="{{ $option->name }}" data-domain="{{ $option->program?->education_domain_id }}" @selected(($subject->option_name ?: $subject->option?->name) === $option->name)>{{ $option->name }}</option>@endforeach</select></td>
         <td><input form="ec-subject-{{ $subject->id }}" name="discipline" value="{{ $subject->discipline }}" maxlength="120" aria-label="Instrument of specialisatie" placeholder="Geen"></td>
         <td><input form="ec-subject-{{ $subject->id }}" name="code" value="{{ $subject->code }}" maxlength="60" aria-label="DKO3-code" placeholder="Optioneel"></td>
         <td><select form="ec-subject-{{ $subject->id }}" name="evaluation_type" aria-label="Evaluatievorm"><option value="kcj" @selected($subject->evaluation_type==='kcj')>KCJ — klassikaal</option><option value="icj" @selected($subject->evaluation_type==='icj')>ICJ — individueel</option></select></td>
@@ -131,7 +131,7 @@
           </form>
         </div></td>
         @else
-        <td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td><td>{{ $subject->domain?->name }}</td><td>{{ $subject->option?->name ?: '—' }}</td><td>{{ $subject->discipline ?: '—' }}</td>
+        <td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td><td>{{ $subject->domain?->name }}</td><td>{{ $subject->option_name ?: ($subject->option?->name ?: '—') }}</td><td>{{ $subject->discipline ?: '—' }}</td>
         <td>{{ strtoupper($subject->evaluation_type ?? 'kcj') }}</td>
         <td><span class="ec-pill {{ $subject->is_active ? 'ec-on' : 'ec-off' }}">{{ $subject->is_active ? 'Actief' : 'Inactief' }}</span></td>
         @endif
@@ -257,7 +257,7 @@ results.addEventListener('click',event=>{
 });
 window.addEventListener('popstate',()=>{
   const params=new URLSearchParams(location.search);
-  for(const name of ['q','domain_id','option_id','status','sort','direction']){
+  for(const name of ['q','domain_id','option_name','status','sort','direction']){
     const field=form.elements.namedItem(name);
     if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'domain':name==='direction'?'asc':'');
   }
