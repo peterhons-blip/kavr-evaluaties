@@ -94,6 +94,25 @@ class Dko3SchoolEducationAdminTest extends TestCase
             ->assertOk()->assertSee('ec-subject-filter');
     }
 
+    public function test_dko3_subject_import_link_opens_upload_form_for_school_and_platform(): void
+    {
+        $school=$this->academy('IMPORT-LINK');
+        $admin=$this->member($school,'school_admin');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->get(route('school.education.imports',['mode'=>'subjects']))
+            ->assertOk()->assertSee('id="di-subject-import"',false)
+            ->assertSee('name="file"',false)
+            ->assertSee('name="type" value="subjects"',false)
+            ->assertDontSee('Stap 1 — Leerlingen en domeininschrijvingen');
+
+        $this->actingAs($platform)
+            ->get(route('platform.education.imports',['school_id'=>$school->id,'mode'=>'subjects']))
+            ->assertOk()->assertSee('id="di-subject-import"',false)
+            ->assertSee('name="file"',false);
+    }
+
     public function test_domain_grade_changes_never_cross_academies(): void
     {
         $a=$this->academy('GR-A');$b=$this->academy('GR-B');
