@@ -88,7 +88,7 @@ class Dko3SchoolEducationAdminTest extends TestCase
 
         $this->actingAs($platform)
             ->get(route('platform.education.programs',['school_id'=>$school->id,'section'=>'options']))
-            ->assertOk()->assertSee('Opties binnen een studierichting')
+            ->assertOk()->assertSee('Opties per domein')
             ->assertDontSee('id="ed-offering-year"',false);
         $this->get(route('platform.education.index',['school_id'=>$school->id,'view'=>'subjects']))
             ->assertOk()->assertSee('ec-subject-filter');
