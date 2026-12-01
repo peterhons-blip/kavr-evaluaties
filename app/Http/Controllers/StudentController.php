@@ -8,6 +8,7 @@ use App\Models\StudentSchoolYear;
 use App\Models\StudentProgramEnrollment;
 use App\Models\StudentSubjectEnrollment;
 use App\Models\EducationSubject;
+use App\Models\EducationDomain;
 use App\Models\EducationGradeYear;
 use App\Models\SchoolLocation;
 use App\Support\AccessAudit;
@@ -71,16 +72,24 @@ class StudentController extends Controller
             'status' => ['nullable', Rule::in(['active', 'inactive', 'all', 'deleted'])],
             'school_year' => ['nullable', 'regex:/^20[0-9]{2}-20[0-9]{2}$/'],
             'location_id' => ['nullable', 'integer'],
-            'sort' => ['nullable', Rule::in(['number','last_name','first_name','status'])],
+            'domain_id' => ['nullable', 'regex:/^(?:[1-9][0-9]*|none)$/D'],
+            'sort' => ['nullable', Rule::in(['number','last_name','first_name','status','domain','school_year'])],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
         ]);
         $search = trim($query['q'] ?? '');
         $status = $query['status'] ?? 'all';
         $schoolYearFilter = $query['school_year'] ?? '';
         $locationId = $query['location_id'] ?? null;
+        $domainId = $query['domain_id'] ?? null;
         $sort = $query['sort'] ?? 'last_name';
         $direction = $query['direction'] ?? 'asc';
         if ($locationId !== null) SchoolLocation::where('school_id', $school->id)->findOrFail($locationId);
+        if ($domainId !== null && $domainId !== 'none') EducationDomain::where('school_id', $school->id)->findOrFail($domainId);
+        $domainEnrollments = fn ($q) => $q->where('student_domain_enrollments.school_id', $school->id)
+            ->where('is_active', true)
+            ->whereHas('domain', fn ($d) => $d->where('school_id', $school->id));
+        $domainYears = fn ($q) => $q->where('student_school_years.school_id', $school->id)
+            ->when($schoolYearFilter !== '', fn ($y) => $y->where('school_year', $schoolYearFilter));
         $students = Student::query()
             ->when($status === 'deleted', fn ($q) => $q->onlyTrashed())
             ->with(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')->with(['subjects.assignments.location', 'domainEnrollments.domain'])])->where('school_id', $school->id)
@@ -97,13 +106,39 @@ class StudentController extends Controller
                 ->when($schoolYearFilter !== '', fn ($y) => $y->where('school_year', $schoolYearFilter))
                 ->whereHas('subjects.assignments', fn ($assignment) => $assignment->where('school_location_id', $locationId))))
             ->when($schoolYearFilter !== '', fn ($q) => $q->whereHas('schoolYears', fn ($enrollment) => $enrollment->where('school_year', $schoolYearFilter)))
-            ->orderBy(match ($sort) {
+            ->when($domainId === 'none', fn ($q) => $q->whereDoesntHave('schoolYears', fn ($year) => $domainYears($year)->whereHas('domainEnrollments', $domainEnrollments)))
+            ->when($domainId !== null && $domainId !== 'none', fn ($q) => $q->whereHas('schoolYears', fn ($year) => $domainYears($year)
+                ->whereHas('domainEnrollments', fn ($enrollment) => $domainEnrollments($enrollment)->where('education_domain_id', $domainId))));
+
+        if ($sort === 'domain') {
+            $domainSort = DB::table('student_school_years as sy')
+                ->join('student_domain_enrollments as de', 'de.student_school_year_id', '=', 'sy.id')
+                ->join('education_domains as ed', 'ed.id', '=', 'de.education_domain_id')
+                ->whereColumn('sy.student_id', 'students.id')
+                ->where('sy.school_id', $school->id)->where('de.school_id', $school->id)->where('ed.school_id', $school->id)
+                ->where('de.is_active', true)
+                ->when($schoolYearFilter !== '', fn ($q) => $q->where('sy.school_year', $schoolYearFilter))
+                ->selectRaw('MIN(ed.name)');
+            $students->select('students.*')->selectSub($domainSort, 'domain_sort')
+                ->orderByRaw('CASE WHEN ('.$domainSort->toSql().') IS NULL THEN 1 ELSE 0 END', $domainSort->getBindings())
+                ->orderBy('domain_sort', $direction);
+        } elseif ($sort === 'school_year') {
+            $yearSort = DB::table('student_school_years as sy')
+                ->whereColumn('sy.student_id', 'students.id')->where('sy.school_id', $school->id)
+                ->when($schoolYearFilter !== '', fn ($q) => $q->where('sy.school_year', $schoolYearFilter))
+                ->selectRaw('MAX(sy.school_year)');
+            $students->select('students.*')->selectSub($yearSort, 'year_sort')
+                ->orderByRaw('CASE WHEN ('.$yearSort->toSql().') IS NULL THEN 1 ELSE 0 END', $yearSort->getBindings())
+                ->orderBy('year_sort', $direction);
+        } else {
+            $students->orderBy(match ($sort) {
                 'number' => 'dko3_stamnummer',
                 'first_name' => 'first_name',
                 'status' => 'is_active',
                 default => 'last_name',
-            }, $direction)->orderBy('last_name')->orderBy('first_name')->orderBy('id')
-            ->paginate(25)->withQueryString();
+            }, $direction);
+        }
+        $students = $students->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(25)->withQueryString();
 
         $canManage = $this->isPlatform($request)
             || SchoolAccess::allows($request->user(), $school, 'students.manage');
@@ -114,6 +149,8 @@ class StudentController extends Controller
             'status' => $status,
             'schoolYearFilter' => $schoolYearFilter,
             'locationId' => $locationId,
+            'domainId' => $domainId,
+            'domains' => EducationDomain::where('school_id', $school->id)->orderBy('name')->get(),
             'sort' => $sort,
             'direction' => $direction,
             'locations' => SchoolLocation::where('school_id', $school->id)->orderBy('name')->get(),
