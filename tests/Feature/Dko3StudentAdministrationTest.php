@@ -224,10 +224,15 @@ class Dko3StudentAdministrationTest extends TestCase
         $this->assertSame([],$getIds($this->get(route('school.students.index',['domain_id'=>$music->id,'school_year'=>'2026-2027']))));
         $this->assertSame([$c->id],$getIds($this->get(route('school.students.index',['domain_id'=>'none']))));
         $this->get(route('school.students.index',['domain_id'=>$foreign->id]))->assertNotFound();
+        $this->assertSame([$a->id,$b->id],$getIds($this->get(route('school.students.index',['domain_ids'=>[$music->id,$art->id]]))));
+        $this->assertSame([$a->id,$c->id],$getIds($this->get(route('school.students.index',['domain_ids'=>[$art->id,'none'],'school_year'=>'2026-2027']))));
+        $this->assertSame([$a->id],$getIds($this->get(route('school.students.index',['domain_ids'=>[$music->id,$art->id],'school_year'=>'2026-2027']))));
+        $this->get(route('school.students.index',['domain_ids'=>[$music->id,$foreign->id]]))->assertNotFound();
         $this->assertSame(50,$this->get(route('school.students.index'))->assertOk()->viewData('students')->perPage());
         $this->actingAs($platform);
         $response=$this->get(route('platform.students.index',['school_id'=>$school->id,'domain_id'=>$music->id,'school_year'=>'2025-2026','per_page'=>100]));
         $this->assertSame([$a->id,$b->id],$getIds($response));
         $this->assertSame(100,$response->viewData('students')->perPage());
+        $this->assertSame([$a->id,$b->id],$getIds($this->get(route('platform.students.index',['school_id'=>$school->id,'domain_ids'=>[$music->id,$art->id]]))));
     }
 }
