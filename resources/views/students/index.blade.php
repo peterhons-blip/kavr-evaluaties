@@ -14,11 +14,13 @@
         </div>@endif
     </div>
     <form method="GET" id="st-filter-form" class="st-filters" action="{{ route($platform ? 'platform.students.index' : 'school.students.index') }}">
-        @if($platform)<label>Academie<select name="school_id" onchange="this.form.submit()">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id === $school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach</select></label>@endif
+        @if($platform)<label>Academie<select name="school_id" onchange="this.form.elements.namedItem('domain_id').value=''; this.form.elements.namedItem('location_id').value=''; this.form.elements.namedItem('school_year').value=''; this.form.submit()">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id === $school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach</select></label>@endif
         <label>Zoeken<input type="search" name="q" value="{{ $search }}" placeholder="Naam, voornaam of stamnummer"></label>
         <label>Schooljaar<select name="school_year"><option value="">Alle schooljaren</option>@foreach($schoolYears as $year)<option value="{{ $year }}" @selected($schoolYearFilter===$year)>{{ $year }}</option>@endforeach</select></label>
+        <label>Domein<select name="domain_id"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected((string)$domainId===(string)$domain->id)>{{ $domain->name }}</option>@endforeach<option value="none" @selected($domainId==='none')>Nog geen domein</option></select></label>
         <label>Vestigingsplaats<select name="location_id"><option value="">Alle vestigingen</option>@foreach($locations as $location)<option value="{{ $location->id }}" @selected((string)$locationId===(string)$location->id)>{{ $location->name }}</option>@endforeach</select></label>
         <label>Status leerling<select name="status"><option value="all" @selected($status==='all')>Alle leerlingen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option><option value="deleted" @selected($status==='deleted')>Verwijderd (herstelbaar)</option></select></label>
+        <label class="st-page-size">Per pagina<select name="per_page">@foreach([25,50,100] as $size)<option value="{{ $size }}" @selected($perPage===$size)>{{ $size }}</option>@endforeach</select></label>
         <input type="hidden" name="sort" value="{{ $sort }}">
         <input type="hidden" name="direction" value="{{ $direction }}">
         <button class="btn st-filter-apply" type="submit">Zoeken</button>
@@ -45,12 +47,12 @@
             <button type="submit" class="btn">Toepassen</button>
         </div>
         <label class="st-confirm" id="st-confirm-box" hidden><input type="checkbox" name="confirm_delete" value="1" id="st-confirm-delete"> Ik bevestig dat ik de geselecteerde leerlingen wil verwijderen. Ze blijven herstelbaar.</label>
-        <p class="st-bulk-help">Vink leerlingen aan in de tabel. Je selecteert alleen leerlingen op deze pagina (maximaal 25).</p>
+        <p class="st-bulk-help">Vink leerlingen aan in de tabel. Je selecteert alleen leerlingen op deze pagina (maximaal 100).</p>
     </form>
     @endif
     <div id="st-student-results">
     <div class="st-scroll"><table class="st-table">
-        <thead><tr>@if($canManage)<th><input type="checkbox" id="st-select-all" aria-label="Alle leerlingen op deze pagina selecteren"></th>@endif<th><button type="button" class="st-sort" data-sort="number" aria-label="Sorteer op number">Stamnummer <span class="st-arrow" aria-hidden="true">{{ $sort==='number' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="last_name" aria-label="Sorteer op last_name">Familienaam <span class="st-arrow" aria-hidden="true">{{ $sort==='last_name' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="first_name" aria-label="Sorteer op first_name">Voornaam <span class="st-arrow" aria-hidden="true">{{ $sort==='first_name' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="status" aria-label="Sorteer op status">Status <span class="st-arrow" aria-hidden="true">{{ $sort==='status' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Domeinen</th><th>Schooljaren</th><th>Vestigingsplaatsen (per vak)</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
+        <thead><tr>@if($canManage)<th><input type="checkbox" id="st-select-all" aria-label="Alle leerlingen op deze pagina selecteren"></th>@endif<th><button type="button" class="st-sort" data-sort="number" aria-label="Sorteer op number">Stamnummer <span class="st-arrow" aria-hidden="true">{{ $sort==='number' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="last_name" aria-label="Sorteer op last_name">Familienaam <span class="st-arrow" aria-hidden="true">{{ $sort==='last_name' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="first_name" aria-label="Sorteer op first_name">Voornaam <span class="st-arrow" aria-hidden="true">{{ $sort==='first_name' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="status" aria-label="Sorteer op status">Status <span class="st-arrow" aria-hidden="true">{{ $sort==='status' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="domain" aria-label="Sorteer op domein">Domeinen <span class="st-arrow" aria-hidden="true">{{ $sort==='domain' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="st-sort" data-sort="school_year" aria-label="Sorteer op schooljaar">Schooljaren <span class="st-arrow" aria-hidden="true">{{ $sort==='school_year' ? ($direction==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Vestigingsplaatsen (per vak)</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
         <tbody>@forelse($students as $student)<tr>
             @if($canManage)<td><input type="checkbox" class="st-select" name="student_ids[]" value="{{ $student->id }}" form="st-bulk" aria-label="Selecteer {{ $student->full_name }}"></td>@endif
             <td><strong>{{ $student->dko3_stamnummer }}</strong></td>
@@ -104,8 +106,9 @@
 .st-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;padding:16px;border:1px solid #e3ecf0;border-radius:10px;margin-bottom:20px}.st-filters .st-clear-filters,.st-filters .st-filter-apply{height:41px;white-space:nowrap}.st-filter-hint{align-self:center;color:#718096;font-size:11px;white-space:nowrap;margin-top:16px}@media(max-width:700px){.st-filters label{flex:1 1 100%!important}.st-filters .st-clear-filters,.st-filters .st-filter-apply{width:100%}.st-filter-hint{margin:0}}
 .st-filters label{display:flex;flex:1;min-width:170px;flex-direction:column;gap:6px;color:#475d73;font-size:11px;font-weight:700}
 .st-filters input,.st-filters select{height:41px;border:1px solid #cddbe4;border-radius:8px;padding:0 12px;font:inherit;color:#142b45;background:white}
-.st-scroll{overflow-x:auto}.st-table{border-collapse:collapse;width:100%}.st-table th,.st-table td{padding:13px 11px;border-bottom:1px solid #edf1f5;text-align:left;font-size:12px}.st-table th{color:#718096;font-size:10px;text-transform:uppercase}.st-table tr:hover td{background:#f9fbfc}
-.st-year{display:inline-block;margin:2px 4px 2px 0;font-size:10px;padding:4px 8px;background:#edf3f6;border-radius:9px}.st-muted{color:#718096}.st-pill{display:inline-block;font-size:10px;font-weight:800;border-radius:15px;padding:5px 9px}.st-on{background:#e6f4ed;color:#277653}.st-off{background:#fcecec;color:#ac4848}.st-empty{text-align:center;padding:30px!important;color:#718096}.st-pages{margin-top:19px}
+.st-scroll{overflow-x:auto}.st-table{border-collapse:collapse;width:100%}.st-table th,.st-table td{padding:6px 9px;vertical-align:middle;line-height:1.35;border-bottom:1px solid #edf1f5;text-align:left;font-size:12px}.st-table th{color:#718096;font-size:10px;text-transform:uppercase}.st-table tr:hover td{background:#f9fbfc}
+.st-year{display:inline-block;margin:1px 3px 1px 0;font-size:10px;padding:2px 6px;background:#edf3f6;border-radius:9px}.st-muted{color:#718096}.st-pill{display:inline-block;font-size:10px;font-weight:800;border-radius:15px;padding:3px 7px}.st-on{background:#e6f4ed;color:#277653}.st-off{background:#fcecec;color:#ac4848}.st-empty{text-align:center;padding:30px!important;color:#718096}.st-pages{margin-top:19px}
+.st-table td .btn{min-height:0;height:auto;padding:5px 9px;font-size:11px;line-height:1.3}.st-filters label.st-page-size{flex:0 1 95px;min-width:95px}.st-table th{padding-top:8px;padding-bottom:8px}.st-table .st-sort{padding:2px 0}
 </style>
 @endpush
 
@@ -170,7 +173,9 @@ filter.querySelector('input[name=q]')?.addEventListener('input',schedule);
 filter.querySelector('.st-clear-filters')?.addEventListener('click',event=>{
   event.preventDefault();
   clearTimeout(timeout);
-  filter.reset();
+  for(const name of ['q','school_year','domain_id','location_id']) filter.elements.namedItem(name).value='';
+  filter.elements.namedItem('status').value='all';
+  filter.elements.namedItem('per_page').value='50';
   filter.querySelector('input[name=sort]').value='last_name';
   filter.querySelector('input[name=direction]').value='asc';
   fetchResults(buildUrl());
@@ -193,9 +198,9 @@ results.addEventListener('change',event=>{
 });
 window.addEventListener('popstate',()=>{
   const params=new URLSearchParams(location.search);
-  for(const name of ['q','school_year','location_id','status','sort','direction']){
+  for(const name of ['q','school_year','domain_id','location_id','status','sort','direction','per_page']){
     const field=filter.elements.namedItem(name);
-    if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'last_name':name==='direction'?'asc':'');
+    if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'last_name':name==='direction'?'asc':name==='per_page'?'50':'');
   }
   fetchResults(location.href,false);
 });
