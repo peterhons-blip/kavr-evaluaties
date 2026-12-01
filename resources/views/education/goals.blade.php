@@ -34,7 +34,7 @@
 <div class="card lg-section">
     <div class="lg-heading">
         <div>
-            <h2>De zes kerncompetenties</h2>
+            <h2>Kerncompetenties</h2>
             <p>Deze competenties vormen de vaste categorieën. Ze zijn niet aan een specifiek domein of leerjaar gekoppeld.</p>
         </div>
         <span>{{ $competencies->count() }} competenties</span>
@@ -42,7 +42,6 @@
     @foreach($competencies as $competency)
     <details class="lg-competency" id="competency-{{ $competency->id }}">
         <summary>
-            <span class="lg-competency-code">{{ $competency->code }}</span>
             <strong>{{ $competency->name }}</strong>
             <small>{{ $competency->goals_count ?? \App\Models\LearningGoal::where('school_id',$school->id)->where('core_competency_id',$competency->id)->count() }} doelen</small>
             <span class="lg-status">{{ $competency->is_active ? 'Actief' : 'Inactief' }}</span>
@@ -83,7 +82,7 @@
             @csrf
             <label>Kerncompetentie<select name="core_competency_id" required>
                 @foreach($competencies as $competency)
-                    <option value="{{ $competency->id }}">{{ $competency->code }} — {{ $competency->name }}</option>
+                    <option value="{{ $competency->id }}">{{ $competency->name }}</option>
                 @endforeach
             </select></label>
             <label class="lg-wide">Leerdoel<textarea name="description" rows="3" required placeholder="De leerling ... / Je ..."></textarea></label>
@@ -113,7 +112,7 @@
         @if($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
         <label>Zoeken<input name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Zoek in leerdoelen"></label>
         <label>Competentie<select name="competency"><option value="">Alle competenties</option>
-            @foreach($competencies as $competency)<option value="{{ $competency->id }}" @selected(($filters['competency'] ?? '')==$competency->id)>{{ $competency->code }} — {{ $competency->name }}</option>@endforeach
+            @foreach($competencies as $competency)<option value="{{ $competency->id }}" @selected(($filters['competency'] ?? '')==$competency->id)>{{ $competency->name }}</option>@endforeach
         </select></label>
         <label>Domein<select name="domain"><option value="">Alle domeinen</option>
             @foreach($domains as $domain)<option value="{{ $domain->id }}" @selected(($filters['domain'] ?? '')==$domain->id)>{{ $domain->name }}</option>@endforeach
@@ -130,7 +129,7 @@
     @forelse($goals as $goal)
     <details class="lg-goal">
         <summary>
-            <span class="lg-competency-code">{{ $goal->competency?->code }}</span>
+            <span class="lg-competency-code">{{ $goal->competency?->name }}</span>
             <span class="lg-goal-description">{{ $goal->description }}</span>
             <span class="lg-goal-meta">{{ $goal->domain?->name ?? 'Alle domeinen' }} · {{ $goal->grade_code ? 'Graad '.$goal->grade_code : 'Alle graden' }} · {{ strtoupper($goal->evaluation_type ?? 'ICJ/KCJ') }}</span>
             @unless($goal->is_active)<span class="lg-status">Inactief</span>@endunless
@@ -138,7 +137,7 @@
         <form class="lg-fields" method="POST" action="{{ route($platform ? 'platform.education.goals.update' : 'school.education.goals.update', ($platform ? ['school_id'=>$school->id] : []) + ['goal'=>$goal->id]) }}">
             @csrf @method('PUT')
             <label>Competentie<select name="core_competency_id" required>
-                @foreach($competencies as $competency)<option value="{{ $competency->id }}" @selected($goal->core_competency_id===$competency->id)>{{ $competency->code }} — {{ $competency->name }}</option>@endforeach
+                @foreach($competencies as $competency)<option value="{{ $competency->id }}" @selected($goal->core_competency_id===$competency->id)>{{ $competency->name }}</option>@endforeach
             </select></label>
             <label class="lg-wide">Leerdoel<textarea name="description" rows="3" required>{{ $goal->description }}</textarea></label>
             <label>Domein<select name="education_domain_id"><option value="">Alle domeinen</option>
@@ -176,6 +175,6 @@
 @endsection
 @push('styles')
 <style>
-.lg-section{margin-bottom:20px;min-width:0}.lg-section h2{margin:0 0 7px;font-size:18px}.lg-section p{color:#617489;font-size:12px;line-height:1.75}.lg-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.lg-heading>span{font-size:12px;color:#57748b}.lg-competency,.lg-goal,.lg-add{border:1px solid #dce7ed;border-radius:10px;margin-bottom:9px;min-width:0}.lg-competency summary,.lg-goal summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 15px;cursor:pointer}.lg-add summary{padding:14px;color:#187f83;font-weight:800;font-size:12px;cursor:pointer}.lg-competency-code{flex:none;padding:5px 8px;border-radius:7px;background:#e6f4f3;color:#226c75;font-size:11px;font-weight:800}.lg-competency summary strong{font-size:13px;flex:1}.lg-competency summary small,.lg-status{font-size:11px;color:#6b7b90}.lg-goal-description{font-size:12px;min-width:190px;flex:2;line-height:1.7}.lg-goal-meta{font-size:10px;color:#657c91;flex:1;min-width:155px}.lg-fields{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:16px;border-top:1px solid #e6eef3;background:#f8fbfc}.lg-fields label,.lg-filters label,.lg-import label,.lg-school label{display:flex;flex:1;flex-direction:column;gap:5px;min-width:150px;font-size:11px;font-weight:700;color:#5a7187}.lg-fields label.lg-wide{flex-basis:100%}.lg-fields label.lg-grow{flex:2}.lg-fields input,.lg-fields select,.lg-fields textarea,.lg-filters input,.lg-filters select,.lg-import input,.lg-school select{width:100%;min-width:0;padding:9px;border:1px solid #d1e0e9;border-radius:8px;color:#17364a;background:#fff;font:inherit;font-size:12px;box-sizing:border-box}.lg-fields textarea{resize:vertical;min-height:75px}.lg-filters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:12px 0 20px}.lg-filters label{min-width:130px}.lg-filters label:first-child{min-width:200px;flex:2}.lg-import{display:flex;align-items:end;flex-wrap:wrap;gap:15px}.lg-import label{min-width:230px}.lg-success,.lg-error{padding:14px;border-radius:8px;margin-bottom:16px;background:#e9f7ee;color:#216d48}.lg-error{background:#fff0f0;color:#94333f}.lg-empty{padding:16px;background:#f5f8fa;border-radius:9px}.lg-pagination{margin-top:15px}.lg-school{margin-bottom:20px}.lg-school label{max-width:400px}.lg-section code{font-size:11px}
+.lg-section{margin-bottom:20px;min-width:0}.lg-section h2{margin:0 0 7px;font-size:18px}.lg-section p{color:#617489;font-size:12px;line-height:1.75}.lg-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.lg-heading>span{font-size:12px;color:#57748b}.lg-competency,.lg-goal,.lg-add{border:1px solid #dce7ed;border-radius:10px;margin-bottom:9px;min-width:0}.lg-competency summary,.lg-goal summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 15px;cursor:pointer}.lg-add summary{padding:14px;color:#187f83;font-weight:800;font-size:12px;cursor:pointer}.lg-competency-code{flex:0 1 155px;overflow-wrap:anywhere;padding:5px 8px;border-radius:7px;background:#e6f4f3;color:#226c75;font-size:11px;font-weight:800}.lg-competency summary strong{font-size:13px;flex:1}.lg-competency summary small,.lg-status{font-size:11px;color:#6b7b90}.lg-goal-description{font-size:12px;min-width:190px;flex:2;line-height:1.7}.lg-goal-meta{font-size:10px;color:#657c91;flex:1;min-width:155px}.lg-fields{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:16px;border-top:1px solid #e6eef3;background:#f8fbfc}.lg-fields label,.lg-filters label,.lg-import label,.lg-school label{display:flex;flex:1;flex-direction:column;gap:5px;min-width:150px;font-size:11px;font-weight:700;color:#5a7187}.lg-fields label.lg-wide{flex-basis:100%}.lg-fields label.lg-grow{flex:2}.lg-fields input,.lg-fields select,.lg-fields textarea,.lg-filters input,.lg-filters select,.lg-import input,.lg-school select{width:100%;min-width:0;padding:9px;border:1px solid #d1e0e9;border-radius:8px;color:#17364a;background:#fff;font:inherit;font-size:12px;box-sizing:border-box}.lg-fields textarea{resize:vertical;min-height:75px}.lg-filters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:12px 0 20px}.lg-filters label{min-width:130px}.lg-filters label:first-child{min-width:200px;flex:2}.lg-import{display:flex;align-items:end;flex-wrap:wrap;gap:15px}.lg-import label{min-width:230px}.lg-success,.lg-error{padding:14px;border-radius:8px;margin-bottom:16px;background:#e9f7ee;color:#216d48}.lg-error{background:#fff0f0;color:#94333f}.lg-empty{padding:16px;background:#f5f8fa;border-radius:9px}.lg-pagination{margin-top:15px}.lg-school{margin-bottom:20px}.lg-school label{max-width:400px}.lg-section code{font-size:11px}
 </style>
 @endpush
