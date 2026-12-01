@@ -21,7 +21,7 @@
 <div class="card si-secondary" style="max-width:960px;margin-top:18px">
 <h2>2. Daarna: vakken koppelen aan leerlingen</h2>
 <p>Wanneer de leerlingen en domeinen geïmporteerd zijn, kun je de DKO3-lijst <strong>Alle vakken</strong> importeren. Hiermee koppel je vakken, leerkrachten, graden en vestigingsplaatsen aan bestaande leerlingen.</p>
-<a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">Vakken en leerkrachten koppelen</a>
+<a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}#di-subject-import">Vakken en leerkrachten koppelen</a>
 </div>
 <details class="card si-secondary" style="max-width:960px;margin-top:18px">
 <summary><strong>Alleen leerlingen importeren (zonder domeinen)</strong></summary>
