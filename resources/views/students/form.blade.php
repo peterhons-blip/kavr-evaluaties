@@ -17,7 +17,7 @@
 @if($student->exists)
 <div class="sf-quick-links">
   <a class="btn btn-secondary" href="#sf-vakinschrijvingen">Vakken bekijken en beheren</a>
-  <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">Vakinschrijvingen importeren uit DKO3</a>
+  <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}#di-subject-import">Vakinschrijvingen importeren uit DKO3</a>
 </div>
 <div class="card sf-traject" id="sf-vakinschrijvingen">
     <h2>Vakken en lesgegevens per schooljaar</h2>
@@ -55,7 +55,7 @@
     @else
     <p class="sf-muted">Maak eerst vakken aan onder Domeinen en vakken.</p>
     @endif
-    <p><a href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">Meerdere vakinschrijvingen, leerkrachten en vestigingen importeren uit DKO3</a></p>
+    <p><a href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}#di-subject-import">Meerdere vakinschrijvingen, leerkrachten en vestigingen importeren uit DKO3</a></p>
 </div>
 <div class="card sf-traject">
     <h2>Opleidingen en leerjaren per schooljaar</h2>
