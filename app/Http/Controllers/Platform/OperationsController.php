@@ -92,6 +92,13 @@ class OperationsController extends Controller
             ->header('Cache-Control','private, no-store');
     }
 
+    public function tasks(ArtelynxOperationsStatus $ops)
+    {
+        $snapshot=$ops->scheduledTasks();
+        $history=array_slice($ops->history(),0,50);
+        return response()->view('platform.operations.tasks',compact('snapshot','history'))->header('Cache-Control','private, no-store');
+    }
+
     public function backups(ArtelynxOperationsStatus $ops)
     {
         $backup=$ops->backup();
