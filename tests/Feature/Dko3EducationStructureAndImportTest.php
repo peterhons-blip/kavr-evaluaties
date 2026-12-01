@@ -102,7 +102,7 @@ class Dko3EducationStructureAndImportTest extends TestCase
         $this->post(route('school.education.programs.store'),[
             'education_domain_id'=>$domain->id,'name'=>'Muziekopleiding',
             'kind'=>'regular','audience'=>'youth',
-        ])->assertRedirect(route('school.education.programs', ['section'=>'programs']).'#ed-programs')->assertSessionHasNoErrors();
+        ])->assertRedirect(route('school.education.programs', ['section'=>'programs']).'#opleidingen')->assertSessionHasNoErrors();
         $program=EducationProgram::firstOrFail();
         $this->post(route('school.education.options.store'),[
             'education_program_id'=>$program->id,'name'=>'Klassiek',
