@@ -6,7 +6,17 @@
 <style>
 .ops-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:18px 0}.ops-box,.ops-section{background:#fff;border:1px solid #dce5eb;border-radius:12px;padding:18px;margin-bottom:16px}.ops-box small{display:block;color:#607588}.ops-box strong{display:block;font-size:23px;margin:9px 0}.ops-box p,.ops-section p{color:#607588;font-size:13px}.ops-scroll{overflow:auto}.ops-table{width:100%;border-collapse:collapse;font-size:13px}.ops-table td,.ops-table th{text-align:left;padding:10px;border-bottom:1px solid #e8edf1;white-space:nowrap}.ops-table th{color:#607588}.ops-section h2{margin:0 0 12px;font-size:18px}.ops-section summary{cursor:pointer;font-weight:600}.ops-warn{color:#a56c17}.ops-ok{color:#17765a}
 </style>
+@php
+    $configCached = app()->configurationIsCached();
+    $routesCached = app()->routesAreCached();
+    $opcacheEnabled = filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOLEAN);
+    $opcacheStatus = $opcacheEnabled && function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
+    $opcacheActive = is_array($opcacheStatus) && !empty($opcacheStatus['opcache_enabled']);
+@endphp
 <div class="ops-grid">
+<div class="ops-box"><small>Laravel-configuratiecache</small><strong class="{{ $configCached ? 'ops-ok' : 'ops-warn' }}">{{ $configCached ? 'Actief' : 'Uit' }}</strong><p>Sessie: {{ config('session.driver') }} · Cache: {{ config('cache.default') }}</p></div>
+<div class="ops-box"><small>Laravel-routecache</small><strong class="{{ $routesCached ? 'ops-ok' : 'ops-warn' }}">{{ $routesCached ? 'Actief' : 'Uit' }}</strong><p>Gecompileerde routes</p></div>
+<div class="ops-box"><small>PHP OPcache</small><strong class="{{ $opcacheActive ? 'ops-ok' : 'ops-warn' }}">{{ $opcacheActive ? 'Actief' : ($opcacheEnabled ? 'Niet bevestigd' : 'Uit') }}</strong><p>@if($opcacheActive){{ number_format(($opcacheStatus['memory_usage']['used_memory'] ?? 0)/1048576,1) }} MB gebruikt · {{ $opcacheStatus['opcache_statistics']['num_cached_scripts'] ?? 0 }} scripts @elseif($opcacheEnabled)Ingeschakeld in configuratie; status niet beschikbaar @else PHP-bytecodecache niet actief @endif</p></div>
 <div class="ops-box"><small>Monitoring</small><strong>{{ config('artelynx_operations.enabled') ? 'Actief' : 'Uit' }}</strong><p>Trage verzoeken en steekproef</p></div>
 <div class="ops-box"><small>Databanklatentie</small><strong>{{ $latency!==null ? number_format($latency,1).' ms' : 'Onbekend' }}</strong><p>5 eenvoudige SQL-verzoeken</p></div>
 <div class="ops-box"><small>Databankgrootte</small><strong>{{ $size!==null ? number_format($size/1048576,1).' MB' : 'Onbekend' }}</strong><p>Data en indexen, geschat</p></div>
@@ -15,7 +25,7 @@
 <div class="ops-box"><small>RAM</small><strong>{{ $health && $health['age']<=180 ? $health['ram_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? number_format($health['ram_free_mb']/1024,1).' GB vrij bij laatste meting' : 'Geen meting' }}</p></div>
 </div>
 <div class="ops-section"><h2>Omgeving</h2><p>PHP {{ PHP_VERSION }} · Laravel {{ app()->version() }} · {{ $driver }} {{ $version }} · {{ $local ? 'Lokale databank' : 'Niet als lokaal herkend' }}</p>
-<p>Configuratiecache: {{ app()->configurationIsCached() ? 'Actief' : 'Uit' }} · Routecache: {{ app()->routesAreCached() ? 'Actief' : 'Uit' }} · Sessie: {{ config('session.driver') }} · Cache: {{ config('cache.default') }} · OPcache: {{ filter_var(ini_get('opcache.enable'),FILTER_VALIDATE_BOOLEAN) ? 'Ingeschakeld' : 'Uit' }}</p>
+
 @if($databaseError)<p class="ops-warn">Een deel van de databankdiagnostiek kon niet worden opgehaald.</p>@endif
 </div>
 <div class="ops-section"><h2>Verzoekmetingen</h2>
