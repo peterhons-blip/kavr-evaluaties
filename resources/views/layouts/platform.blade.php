@@ -616,10 +616,6 @@
             <span class="nav-icon">{{ $nav[1] }}</span><span class="nav-text">{{ $nav[0] }}</span>
         </a>
         @endforeach
-        <a href="{{ route('platform.education.programs', ['school_id'=>request('school_id'),'section'=>'programs']) }}#vakken"
-           class="nav-item {{ request()->routeIs('platform.education.programs') && request('section')==='offerings' ? 'active' : '' }}">
-            <span class="nav-icon">⊞</span><span class="nav-text">Vakken koppelen</span>
-        </a>
         <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}"
            class="nav-item {{ request()->routeIs('platform.education.imports*') ? 'active' : '' }}">
             <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
