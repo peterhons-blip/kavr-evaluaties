@@ -83,7 +83,7 @@ class Dko3SchoolEducationAdminTest extends TestCase
         $this->get(route('school.education.index',['view'=>'domains']))
             ->assertOk()->assertSee('Domeinen van de academie')->assertDontSee('ec-subject-filter');
         $this->get(route('school.education.index',['view'=>'subjects']))
-            ->assertOk()->assertSee('ec-subject-filter')->assertDontSee('ec-domain-table');
+            ->assertOk()->assertSee('ec-subject-filter')->assertDontSee('<h2>Domeinen van de academie',false);
 
         $this->actingAs($platform)
             ->get(route('platform.education.programs',['school_id'=>$school->id,'section'=>'options']))
