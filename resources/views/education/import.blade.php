@@ -5,9 +5,6 @@
 <div class="page-header"><h1>{{ request('mode') === 'subjects' ? 'Vakinschrijvingen koppelen vanuit DKO3' : 'DKO3-imports' }}</h1>
 <p>{{ $school->name }} · {{ request('mode') === 'subjects' ? 'Koppel bestaande leerlingen aan hun vakken, leerkrachten, graden en vestigingsplaatsen.' : 'Importeer leerling- en domeingegevens bij Leerlingen; koppel vervolgens vakken vanuit DKO3.' }}</p>
 </div>
-@if(request('mode') === 'subjects')
-<div class="di-note" style="margin-bottom:18px!important"><strong>Leerlingen of domeinen importeren?</strong> Dat doe je voortaan bij <a href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id'=>$school->id] : []) }}">Leerlingen → Importeren uit DKO3</a>. Hier importeer je de koppelingen uit <strong>Lijsten → Alle vakken</strong>.</div>
-@endif
 @if(request('mode') !== 'subjects')
 <div class="card di-panel di-explain">
 <h2>Welke lijst uit DKO3 gebruik je?</h2>
@@ -30,8 +27,8 @@
   'explanation'=>'Kies in DKO3 Lijsten → Alle vakken. Artelynx koppelt per leerling het vak, de graad-/leerjaarcode, leerkracht en vestigingsplaats. Leerlingen, vakken, personeel en vestigingen moeten al bestaan. Onduidelijke koppelingen blokkeren de import.'],
 ] as $step)
 @if(request('mode') !== 'subjects' || $step['type'] === 'subjects')
-<div class="card di-panel">
-<h2>{{ $step['title'] }}</h2>
+<div class="card di-panel" @if($step['type']==='subjects') id="di-subject-import" @endif>
+<h2>{{ request('mode')==='subjects' ? 'DKO3-bestand Alle vakken importeren' : $step['title'] }}</h2>
 <p>{{ $step['explanation'] }}</p>
 <p><strong>Export:</strong> {{ $step['filename'] }}<br><strong>Kolommen:</strong> {{ $step['columns'] }}</p>
 <form method="POST" enctype="multipart/form-data" action="{{ route($platform ? 'platform.education.imports.preview' : 'school.education.imports.preview', $platform ? ['school_id'=>$school->id] : []) }}">
@@ -45,12 +42,17 @@
 @endif
 @endforeach
 </div>
+@if(request('mode') !== 'subjects')
 <div class="card di-panel">
 <h2>Vestigingsplaatsen uit het DKO3-bestand</h2>
 <p>De vakkenexport vermeldt acht leslocaties: Voeren, Zichen, Zichen (Jeugdhuis), GBS De Klinker Riemst, Val-Meer (De Bond), Herderen, Kanne en Vlijtingen.</p>
 <p>De import probeert deze namen uitsluitend binnen de geselecteerde academie te koppelen aan <strong>Vestigingsplaatsen</strong>. Als een vestigingsplaats nog niet bestaat of een andere benaming heeft, wordt dat in het voorbeeld gemeld en worden geen gegevens opgeslagen. Maak of corrigeer de vestiging eerst in Schoolbeheer. Leerlingdossiers zelf krijgen geen vaste vestigingsplaats: die volgt uit hun vakinschrijvingen.</p>
 </div>
+
+@endif
+@if(request('mode') !== 'subjects')
 <div class="card di-panel"><h2>Wanneer toch ‘Alle leerlingen’ apart importeren?</h2><p>Als de lijst Alle leerlingen stamnummers bevat die niet voorkomen in Alle inschrijvingen, kun je die ontbrekende leerlingdossiers met de aparte leerlingenimport aanvullen. Vergelijk daarvoor de unieke stamnummers, niet het aantal rijen. Een leerling zonder domeininschrijving kan anders ontbreken in Artelynx.</p><a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id'=>$school->id] : []) }}">Aparte leerlingenimport openen</a></div>
+@endif
 <div class="card di-panel"><h2>Veilige import</h2><p>Beide imports zijn afzonderlijk opnieuw uitvoerbaar. Afwezigheid in een export verwijdert of deactiveert niemand. Er worden geen wijzigingen doorgevoerd zonder voorbeeldscherm en bevestiging. De vakkenimport maakt bij onbekende of dubbelzinnige koppelingen geen gok.</p>
 <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.index' : 'school.education.index', $platform ? ['school_id'=>$school->id] : []) }}">Terug naar domeinen en vakken</a></div>
 @endsection
