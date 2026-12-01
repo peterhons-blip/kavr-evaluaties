@@ -32,6 +32,7 @@ Stand 1 december 2026. Afgevinkt betekent geïmplementeerd; live-validatie staat
 - [x] Privacy-/securityheaders voor normale webresponses; regressietest toegevoegd.
 - [x] Logo-validatie aangescherpt tot rasterafbeelding, maximaal 4096x4096 en 2 MB; opslagfouten afgevangen.
 - [ ] Nieuwe tests uitvoeren; bestaande sessies zonder hashmarker gecontroleerd vernieuwen.
+- [x] Alleen-lezen beveiligingsdashboard voor platformbeheerders; tests toegevoegd.
 - [ ] Live HTTPS, cookieconfiguratie, Apache-webroot, statische headers, HSTS/CSP, uploadpaden en databaseprivileges controleren.
 - [ ] Volledige tenant-/objectreview, MFA voor platformbeheerders, privacy/logretentie en GDPR-afspraken.
 
