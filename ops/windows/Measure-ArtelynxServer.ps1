@@ -36,7 +36,7 @@ Get-ChildItem -LiteralPath $StatusDirectory -File -Filter 'health-history-????-?
     Remove-Item -Force
 
 # Only explicitly named Artelynx tasks; never publish action arguments or credentials.
-$names = @('Artelynx - Systeemprestaties','Artelynx - Databankback-up','Artelynx - Bestandsback-up')
+$names = @('Artelynx - Systeemprestaties','Artelynx - Databankback-up')
 $rows = @()
 foreach ($name in $names) {
     $task = Get-ScheduledTask -TaskPath '\' -TaskName $name -ErrorAction SilentlyContinue
