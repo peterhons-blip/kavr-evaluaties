@@ -51,6 +51,7 @@ class EducationCatalogController extends Controller
         [$school, $platform] = $this->context($request);
         $filters = $request->validate([
             'q' => ['nullable','string','max:120'],
+            'view' => ['nullable', Rule::in(['all','domains','subjects'])],
             'domain_id' => ['nullable','integer'],
             'status' => ['nullable', Rule::in(['all','active','inactive'])],
             'sort' => ['nullable', Rule::in(['domain','name','discipline','status','option','evaluation_type'])],
@@ -59,6 +60,7 @@ class EducationCatalogController extends Controller
             'option_name' => ['nullable','string','max:150'],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
         ]);
+        $view = $filters['view'] ?? 'all';
         $search = trim($filters['q'] ?? '');
         $selectedDomain = $filters['domain_id'] ?? null;
         $selectedOption = $filters['option_name'] ?? null;
@@ -121,7 +123,7 @@ class EducationCatalogController extends Controller
             || SchoolAccess::allows($request->user(), $school, 'school.settings');
 
         return view('education.index', [
-            'school' => $school, 'platform' => $platform,
+            'school' => $school, 'platform' => $platform, 'catalogView' => $view,
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => $domains, 'disciplines' => $disciplines, 'options' => $options, 'optionChoices' => $optionChoices, 'subjects' => $subjects, 'canManage' => $canManage,
