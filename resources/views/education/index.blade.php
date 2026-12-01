@@ -79,8 +79,12 @@
     <div class="ec-header"><h2>2. Vakken binnen een domein</h2><p>Een vak hoort bij één domein en kan in verschillende studierichtingen of leerjaren worden aangeboden. De evaluatievorm is per vak instelbaar: <strong>KCJ</strong> (klassikaal) of <strong>ICJ</strong> (individueel). Bij KA-VR gebruikt Instrument doorgaans ICJ, de overige vakken KCJ. Verwijderen kan alleen als een vak nog geen aanbod of leerlinginschrijvingen heeft.</p></div>
     @if($canManage)
     <form class="ec-add" method="POST" action="{{ route($platform ? 'platform.education.subjects.store' : 'school.education.subjects.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
-       <label>Domein<select name="education_domain_id" required><option value="">Kies domein</option>@foreach($domains->where('is_active',true) as $domain)<option value="{{ $domain->id }}">{{ $domain->name }}</option>@endforeach</select></label>
+       <label>Domein<select name="education_domain_id" id="ec-new-domain" required><option value="">Kies domein</option>@foreach($domains->where('is_active',true) as $domain)<option value="{{ $domain->id }}">{{ $domain->name }}</option>@endforeach</select></label>
        <label>Vak<input name="name" required maxlength="200" placeholder="Bijv. Instrument: klassiek"></label>
+       <label>Optie <small>(indien van toepassing)</small><select name="education_option_id" id="ec-new-option">
+         <option value="">Geen optie</option>
+         @foreach($options as $option)<option value="{{ $option->id }}" data-domain="{{ $option->program?->education_domain_id }}" @disabled(! $option->is_active)>{{ $option->name }} — {{ $option->program?->name }}</option>@endforeach
+       </select></label>
        <label>Instrument / specialisatie<input name="discipline" maxlength="120" placeholder="Bijv. Piano"></label>
        <label>DKO3-code <small>(optioneel)</small><input name="code" maxlength="60" placeholder="Officiële code indien bekend"></label>
        <label>Evaluatiefiche<select name="evaluation_type"><option value="kcj">KCJ — klassikaal</option><option value="icj">ICJ — instrument (individueel)</option></select></label>
@@ -92,6 +96,7 @@
       @if($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
       <label>Zoek vak<input type="search" name="q" value="{{ $catalogFilters['search'] }}" placeholder="Vak, instrument of code…" autocomplete="off"></label>
       <label>Domein<select name="domain_id"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected((string)$catalogFilters['selectedDomain']===(string)$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
+      <label>Optie<select name="option_id"><option value="">Alle opties</option>@foreach($options as $option)<option value="{{ $option->id }}" @selected((string)$catalogFilters['selectedOption']===(string)$option->id)>{{ $option->name }} — {{ $option->program?->name }}</option>@endforeach</select></label>
       <label>Status<select name="status"><option value="all" @selected($catalogFilters['statusFilter']==='all')>Alle statussen</option><option value="active" @selected($catalogFilters['statusFilter']==='active')>Actief</option><option value="inactive" @selected($catalogFilters['statusFilter']==='inactive')>Inactief</option></select></label>
       <input type="hidden" name="sort" value="{{ $catalogFilters['sort'] }}">
       <input type="hidden" name="direction" value="{{ $catalogFilters['direction'] }}">
@@ -100,7 +105,7 @@
     </form>
     <div id="ec-subject-results">
     <div class="ec-scroll"><table class="ec-table ec-subject-table">
-      <thead><tr><th><button type="button" class="ec-sort ec-subject-sort" data-sort="domain" data-direction="{{ $catalogFilters['sort']==='domain' ? $catalogFilters['direction'] : '' }}">Domein <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='domain' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="name" data-direction="{{ $catalogFilters['sort']==='name' ? $catalogFilters['direction'] : '' }}">Vaknaam <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='name' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Instrument / specialisatie</th>
+      <thead><tr><th><button type="button" class="ec-sort ec-subject-sort" data-sort="domain" data-direction="{{ $catalogFilters['sort']==='domain' ? $catalogFilters['direction'] : '' }}">Domein <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='domain' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="name" data-direction="{{ $catalogFilters['sort']==='name' ? $catalogFilters['direction'] : '' }}">Vaknaam <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='name' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="option">Optie <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='option' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Instrument / specialisatie</th>
         @if($canManage)<th>DKO3-code</th><th>Evaluatievorm</th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="status" data-direction="{{ $catalogFilters['sort']==='status' ? $catalogFilters['direction'] : '' }}">Status <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='status' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th><th>Acties</th>
         @else<th>Evaluatievorm</th><th><button type="button" class="ec-sort ec-subject-sort" data-sort="status" data-direction="{{ $catalogFilters['sort']==='status' ? $catalogFilters['direction'] : '' }}">Status <span class="ec-arrow" aria-hidden="true">{{ $catalogFilters['sort']==='status' ? ($catalogFilters['direction']==='asc' ? '▲' : '▼') : '↕' }}</span></button></th>@endif
       </tr></thead>
@@ -114,6 +119,7 @@
           </form>
         </td>
         <td><input form="ec-subject-{{ $subject->id }}" name="name" value="{{ $subject->name }}" required maxlength="200" aria-label="Vaknaam aanpassen"></td>
+        <td><select form="ec-subject-{{ $subject->id }}" name="education_option_id" class="ec-subject-option" aria-label="Optie voor {{ $subject->name }}"><option value="">Geen optie</option>@foreach($options as $option)<option value="{{ $option->id }}" data-domain="{{ $option->program?->education_domain_id }}" @selected($subject->education_option_id === $option->id) @disabled(! $option->is_active && $subject->education_option_id !== $option->id)>{{ $option->name }} — {{ $option->program?->name }}</option>@endforeach</select></td>
         <td><input form="ec-subject-{{ $subject->id }}" name="discipline" value="{{ $subject->discipline }}" maxlength="120" aria-label="Instrument of specialisatie" placeholder="Geen"></td>
         <td><input form="ec-subject-{{ $subject->id }}" name="code" value="{{ $subject->code }}" maxlength="60" aria-label="DKO3-code" placeholder="Optioneel"></td>
         <td><select form="ec-subject-{{ $subject->id }}" name="evaluation_type" aria-label="Evaluatievorm"><option value="kcj" @selected($subject->evaluation_type==='kcj')>KCJ — klassikaal</option><option value="icj" @selected($subject->evaluation_type==='icj')>ICJ — individueel</option></select></td>
@@ -125,12 +131,12 @@
           </form>
         </div></td>
         @else
-        <td>{{ $subject->domain?->name }}</td><td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td><td>{{ $subject->discipline ?: '—' }}</td>
+        <td>{{ $subject->domain?->name }}</td><td><strong>{{ $subject->name }}</strong><small>{{ $subject->code ?: '' }}</small></td><td>{{ $subject->option?->name ?: '—' }}</td><td>{{ $subject->discipline ?: '—' }}</td>
         <td>{{ strtoupper($subject->evaluation_type ?? 'kcj') }}</td>
         <td><span class="ec-pill {{ $subject->is_active ? 'ec-on' : 'ec-off' }}">{{ $subject->is_active ? 'Actief' : 'Inactief' }}</span></td>
         @endif
       </tr>
-      @empty<tr><td colspan="{{ $canManage ? 7 : 5 }}">Nog geen vakken toegevoegd.</td></tr>
+      @empty<tr><td colspan="{{ $canManage ? 8 : 6 }}">Nog geen vakken toegevoegd.</td></tr>
       @endforelse
       </tbody>
     </table></div>
@@ -150,7 +156,7 @@
 .ec-add input,.ec-add select,.ec-inline input,.ec-inline select,.ec-school-switch select{height:39px;min-width:0;width:100%;border:1px solid #d5e0e8;border-radius:8px;background:#fff;padding:0 10px;font:inherit;font-size:12px;color:#142b45}
 .ec-scroll{overflow-x:auto}.ec-table{width:100%;border-collapse:collapse}.ec-table th,.ec-table td{padding:13px 10px;border-bottom:1px solid #e9eef2;font-size:12px;text-align:left;vertical-align:middle}
 .ec-table th{font-size:10px;text-transform:uppercase;color:#718096}.ec-table small{display:block;color:#8090a0;margin-top:4px}
-.ec-table input,.ec-table select{height:39px;min-width:0;width:100%;border:1px solid #d5e0e8;border-radius:8px;background:#fff;padding:0 10px;font:inherit;font-size:12px;color:#142b45}.ec-table form{margin:0}.ec-table .btn{white-space:nowrap}.ec-row-actions{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}.ec-row-actions .btn{min-height:39px}.ec-domain-table{min-width:940px}.ec-subject-table{min-width:1250px}.ec-domain-table th:nth-child(1){min-width:150px}.ec-domain-table th:nth-child(2){min-width:105px}.ec-domain-table th:nth-child(3){min-width:180px}.ec-domain-table th:nth-child(4){min-width:130px}.ec-domain-table th:nth-child(5){min-width:130px}.ec-domain-table th:nth-child(6){min-width:210px}.ec-subject-table th:nth-child(1){min-width:125px}.ec-subject-table th:nth-child(2){min-width:195px}.ec-subject-table th:nth-child(3){min-width:175px}.ec-subject-table th:nth-child(4){min-width:120px}.ec-subject-table th:nth-child(5){min-width:155px}.ec-subject-table th:nth-child(6){min-width:125px}.ec-subject-table th:nth-child(7){min-width:215px}.ec-delete-btn{background:transparent!important;color:#a33c46!important;border:1px solid #e8c9cd!important;font-size:11px!important;padding:9px 12px!important}.ec-delete-btn:hover{background:#fff0f1!important}
+.ec-table input,.ec-table select{height:39px;min-width:0;width:100%;border:1px solid #d5e0e8;border-radius:8px;background:#fff;padding:0 10px;font:inherit;font-size:12px;color:#142b45}.ec-table form{margin:0}.ec-table .btn{white-space:nowrap}.ec-row-actions{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}.ec-row-actions .btn{min-height:39px}.ec-domain-table{min-width:940px}.ec-subject-table{min-width:1430px}.ec-domain-table th:nth-child(1){min-width:150px}.ec-domain-table th:nth-child(2){min-width:105px}.ec-domain-table th:nth-child(3){min-width:180px}.ec-domain-table th:nth-child(4){min-width:130px}.ec-domain-table th:nth-child(5){min-width:130px}.ec-domain-table th:nth-child(6){min-width:210px}.ec-subject-table th:nth-child(1){min-width:125px}.ec-subject-table th:nth-child(2){min-width:195px}.ec-subject-table th:nth-child(3){min-width:210px}.ec-subject-table th:nth-child(4){min-width:175px}.ec-subject-table th:nth-child(5){min-width:120px}.ec-subject-table th:nth-child(6){min-width:155px}.ec-subject-table th:nth-child(7){min-width:125px}.ec-subject-table th:nth-child(8){min-width:215px}.ec-delete-btn{background:transparent!important;color:#a33c46!important;border:1px solid #e8c9cd!important;font-size:11px!important;padding:9px 12px!important}.ec-delete-btn:hover{background:#fff0f1!important}
 .ec-pill{font-size:10px;font-weight:700;padding:5px 9px;border-radius:15px}.ec-on{background:#e6f5ef;color:#277653}.ec-off{background:#fcecec;color:#ac4848}
 .ec-message,.ec-errors{padding:14px;border-radius:9px;margin-bottom:17px;background:#eaf7ef;color:#256c50}.ec-errors{background:#fff0f0;color:#9f3540}.ec-pages{margin-top:16px}
 @media(max-width:650px){.ec-school-switch{flex-direction:column;align-items:stretch}.ec-inline{min-width:400px}}
@@ -183,6 +189,27 @@ if(table && search){
   }));
   update();
 }
+const newDomain=document.getElementById('ec-new-domain'),newOption=document.getElementById('ec-new-option');
+const constrainOptions=(optionSelect,domainId)=>{
+  if(!optionSelect)return;
+  [...optionSelect.options].forEach(option=>{
+    if(!option.value)return;
+    const valid=String(option.dataset.domain)===String(domainId);
+    option.hidden=!valid;
+    option.disabled=!valid;
+  });
+  if(optionSelect.selectedOptions[0]?.disabled)optionSelect.value='';
+};
+if(newDomain&&newOption){
+  const refreshNew=()=>constrainOptions(newOption,newDomain.value);
+  newDomain.addEventListener('change',refreshNew);refreshNew();
+}
+document.querySelectorAll('.ec-subject-option').forEach(select=>{
+  const domain=document.querySelector('select[form="'+select.getAttribute('form')+'"][name="education_domain_id"]');
+  if(!domain)return;
+  const refresh=()=>constrainOptions(select,domain.value);
+  domain.addEventListener('change',refresh);refresh();
+});
 const form=document.getElementById('ec-subject-filter'),results=document.getElementById('ec-subject-results'),countText=document.getElementById('ec-subject-count');
 if(!form||!results)return;
 let pending=null,controller=null;
@@ -222,7 +249,7 @@ results.addEventListener('click',event=>{
 });
 window.addEventListener('popstate',()=>{
   const params=new URLSearchParams(location.search);
-  for(const name of ['q','domain_id','status','sort','direction']){
+  for(const name of ['q','domain_id','option_id','status','sort','direction']){
     const field=form.elements.namedItem(name);
     if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'domain':name==='direction'?'asc':'');
   }
