@@ -43,13 +43,13 @@ class EducationCatalogTest extends TestCase
 
         $this->post(route('school.education.domains.store'), [
             'name'=>'Muziek', 'code'=>'MUZ',
-        ])->assertRedirect(route('school.education.index'))->assertSessionHasNoErrors();
+        ])->assertRedirect(route('school.education.index', ['view'=>'domains']).'#ed-domains')->assertSessionHasNoErrors();
         $domain = EducationDomain::where('school_id',$a->id)->firstOrFail();
 
         $this->post(route('school.education.subjects.store'), [
             'education_domain_id'=>$domain->id,
             'name'=>'Instrument: klassiek', 'discipline'=>'Piano',
-        ])->assertRedirect(route('school.education.index'))->assertSessionHasNoErrors();
+        ])->assertRedirect(route('school.education.index', ['view'=>'subjects']).'#ed-subjects')->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('education_subjects',[
             'school_id'=>$a->id, 'education_domain_id'=>$domain->id,
