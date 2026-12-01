@@ -199,7 +199,7 @@
 <div class="card ed-student-link" id="leerling-vakken">
   <h2>Leerlingen en vakken koppelen</h2>
   <p>Via de DKO3-lijst <strong>Alle vakken</strong> importeer je welke leerling welk vak volgt, met leerkracht, vestigingsplaats en graad. Dit is iets anders dan het vakkenaanbod per studierichting hierboven.</p>
-  <a class="btn" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">Leerling-vakken importeren uit DKO3</a>
+  <a class="btn" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}#di-subject-import">Leerling-vakken importeren uit DKO3</a>
   <a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.index' : 'school.students.index', $platform ? ['school_id'=>$school->id] : []) }}">Leerlingen bekijken en handmatig koppelen</a>
 </div>
 @endif
