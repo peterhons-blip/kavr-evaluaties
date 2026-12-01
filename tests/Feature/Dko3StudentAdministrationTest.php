@@ -159,4 +159,39 @@ class Dko3StudentAdministrationTest extends TestCase
             @unlink($path);
         }
     }
+    public function test_student_edit_renders_subject_enrollments_in_school_and_platform(): void
+    {
+        $school = $this->academy('EDIT-SUBJECTS');
+        $admin = $this->member($school, 'school_admin');
+        $platform = User::factory()->create(['is_active' => true, 'is_platform_admin' => true]);
+        $student = Student::create([
+            'school_id' => $school->id, 'dko3_stamnummer' => '005001',
+            'first_name' => 'Sam', 'last_name' => 'Test', 'is_active' => true,
+        ]);
+        $schoolYear = \App\Models\StudentSchoolYear::create([
+            'school_id' => $school->id, 'student_id' => $student->id,
+            'school_year' => '2026-2027', 'status' => 'enrolled',
+        ]);
+        $domain = \App\Models\EducationDomain::create([
+            'school_id' => $school->id, 'name' => 'Muziek', 'code' => 'Mu', 'is_active' => true,
+        ]);
+        $subject = \App\Models\EducationSubject::create([
+            'school_id' => $school->id, 'education_domain_id' => $domain->id,
+            'name' => 'Piano', 'discipline' => 'Piano', 'evaluation_type' => 'icj', 'is_active' => true,
+        ]);
+        \App\Models\StudentSubjectEnrollment::create([
+            'school_id' => $school->id, 'student_school_year_id' => $schoolYear->id,
+            'education_subject_id' => $subject->id, 'grade' => '2.3', 'study_year' => '2.3',
+            'is_active' => true,
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id' => $school->id])
+            ->get(route('school.students.edit', ['student' => $student->id]))
+            ->assertOk()->assertSee('Vakken en lesgegevens per schooljaar')
+            ->assertSee('Piano')->assertSee('Vakinschrijvingen importeren uit DKO3');
+        $this->actingAs($platform)
+            ->get(route('platform.students.edit', ['student' => $student->id, 'school_id' => $school->id]))
+            ->assertOk()->assertSee('Vakken en lesgegevens per schooljaar')
+            ->assertSee('Piano')->assertSee('Vakinschrijvingen importeren uit DKO3');
+    }
+
 }
