@@ -119,8 +119,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/school/leerlingen/import/bevestig', [StudentController::class, 'commit'])->name('school.students.commit');
         Route::post('/school/leerlingen/{student}/vakken', [StudentController::class, 'storeSubjectEnrollment'])->name('school.students.subjects.store');
         Route::put('/school/leerlingen/vakken/{enrollment}', [StudentController::class, 'updateSubjectEnrollment'])->name('school.students.subjects.update');
-        Route::post('/leerlingen/{student}/vakken', [StudentController::class, 'storeSubjectEnrollment'])->name('students.subjects.store');
-        Route::put('/leerlingen/vakken/{enrollment}', [StudentController::class, 'updateSubjectEnrollment'])->name('students.subjects.update');
         Route::post('/school/leerlingen/{student}/trajecten', [StudentController::class, 'storeProgramEnrollment'])->name('school.students.programs.store');
         Route::put('/school/leerlingen/trajecten/{enrollment}', [StudentController::class, 'updateProgramEnrollment'])->name('school.students.programs.update');
         Route::get('/school/leerlingen/{student}/bewerken', [StudentController::class, 'edit'])->name('school.students.edit');
@@ -233,6 +231,8 @@ Route::middleware(['auth', 'platform.admin'])
         Route::get('/leerlingen/import', [StudentController::class, 'importForm'])->name('students.import');
         Route::post('/leerlingen/import/voorbeeld', [StudentController::class, 'preview'])->name('students.preview');
         Route::post('/leerlingen/import/bevestig', [StudentController::class, 'commit'])->name('students.commit');
+        Route::post('/leerlingen/{student}/vakken', [StudentController::class, 'storeSubjectEnrollment'])->name('students.subjects.store');
+        Route::put('/leerlingen/vakken/{enrollment}', [StudentController::class, 'updateSubjectEnrollment'])->name('students.subjects.update');
         Route::post('/leerlingen/{student}/vakken', [StudentController::class, 'storeSubjectEnrollment'])->name('students.subjects.store');
         Route::put('/leerlingen/vakken/{enrollment}', [StudentController::class, 'updateSubjectEnrollment'])->name('students.subjects.update');
         Route::post('/leerlingen/{student}/trajecten', [StudentController::class, 'storeProgramEnrollment'])->name('students.programs.store');
