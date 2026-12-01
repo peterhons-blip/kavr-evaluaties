@@ -50,7 +50,7 @@ class Dko3SchoolEducationAdminTest extends TestCase
         $this->post(route('school.education.grades.save'),[
             'education_domain_id'=>$domain->id,'grade_code'=>'2',
             'label'=>'2e graad','years_youth'=>4,'years_adult'=>3,
-        ])->assertRedirect(route('school.education.programs'))->assertSessionHasNoErrors();
+        ])->assertRedirect(route('school.education.programs', ['section'=>'grades']).'#ed-grades')->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('education_domain_grades',[
             'school_id'=>$school->id,'education_domain_id'=>$domain->id,
