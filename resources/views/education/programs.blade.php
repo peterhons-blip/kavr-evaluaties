@@ -158,13 +158,12 @@
 @endif
 
 @if(in_array($section, ['all','options'], true))
-<details class="card ed-section" id="opties" @if($section==='options') open @endif><summary><span class="ed-summary"><strong>Opties binnen een studierichting</strong><small>Optionele onderverdeling van een studierichting, bijvoorbeeld Klassiek of Jazz-Pop-Rock.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
+<details class="card ed-section" id="opties" @if($section==='options') open @endif><summary><span class="ed-summary"><strong>Opties</strong><small>Opties per domein, bijvoorbeeld Klassiek of Jazz-Pop-Rock.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
 <div class="ed-inner">
-<p class="ed-help">Dit is de lijst van beschikbare opties. Eenzelfde optie wordt maar één keer getoond, ook wanneer ze bij meerdere studierichtingen gebruikt wordt.</p>
-<p class="ed-help">Elke optie wordt hieronder één keer getoond en kan rechtstreeks worden bewerkt.</p>
+<p class="ed-help">Beheer de opties per domein, bijvoorbeeld Klassiek, Jazz-Pop-Rock en Oude muziek. Elke naam staat één keer in het overzicht, ook als meerdere opleidingen dezelfde optie gebruiken.</p>
 @if($canManage)
 <form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.options.store' : 'school.education.options.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
-<label>Studierichting<select name="education_program_id" required>@foreach($programs as $program)<option value="{{ $program->id }}">{{ $program->domain?->name }} — {{ $program->name }}</option>@endforeach</select></label>
+<label>Domein<select name="education_domain_id" required>@foreach($domains as $domain)<option value="{{ $domain->id }}">{{ $domain->name }}</option>@endforeach</select></label>
 <label>Nieuwe optie<input name="name" required placeholder="Bijv. Klassiek"></label><button class="btn">Optie toevoegen</button></form>
 @foreach($programs->flatMap(fn ($program) => $program->options)->unique(fn ($option) => mb_strtolower(trim($option->name)))->sortBy('name') as $option)
 <div class="ed-item"><strong>{{ $option->name }}</strong>
@@ -193,15 +192,6 @@
 <select name="is_active"><option value="1" @selected($year->is_active)>Actief</option><option value="0" @selected(! $year->is_active)>Inactief</option></select>
 <button class="btn btn-secondary">Bewaren</button></form>@endif
 </div>@endforeach @endforeach</div></details>
-@endif
-
-@if(in_array($section,['all','programs','offerings'],true))
-<div class="card ed-student-link" id="leerling-vakken">
-  <h2>Leerlingen en vakken koppelen</h2>
-  <p>Via de DKO3-lijst <strong>Alle vakken</strong> importeer je welke leerling welk vak volgt, met leerkracht, vestigingsplaats en graad. Dit is iets anders dan het vakkenaanbod per studierichting hierboven.</p>
-  <a class="btn" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}#di-subject-import">Leerling-vakken importeren uit DKO3</a>
-  <a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.index' : 'school.students.index', $platform ? ['school_id'=>$school->id] : []) }}">Leerlingen bekijken en handmatig koppelen</a>
-</div>
 @endif
 
 @push('styles')<style>
