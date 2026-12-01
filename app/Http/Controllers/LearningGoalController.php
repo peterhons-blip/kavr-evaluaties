@@ -80,11 +80,16 @@ class LearningGoalController extends Controller
     {
         $school=$this->school($request,true);
         $data=$request->validate([
-            'code'=>['required','string','max:20', Rule::unique('core_competencies','code')->where('school_id',$school->id)],
+            'code'=>['sometimes','required','string','max:20', Rule::unique('core_competencies','code')->where('school_id',$school->id)],
             'name'=>['required','string','max:200'],
             'description'=>['nullable','string','max:10000'],
             'sort_order'=>['nullable','integer','min:0','max:999'],
         ]);
+        if (!isset($data['code'])) {
+            do {
+                $data['code'] = \Illuminate\Support\Str::random(20);
+            } while (CoreCompetency::where('school_id', $school->id)->where('code', $data['code'])->exists());
+        }
         $competency=CoreCompetency::create($data+['school_id'=>$school->id,'is_active'=>true]);
         AccessAudit::record('education.competency.created',$school,null,['competency_id'=>$competency->id]);
         return $this->back($request,$school)->with('success','Kerncompetentie toegevoegd.');
@@ -95,7 +100,7 @@ class LearningGoalController extends Controller
         $school=$this->school($request,true);
         abort_unless((int)$competency->school_id===(int)$school->id,404);
         $data=$request->validate([
-            'code'=>['required','string','max:20',Rule::unique('core_competencies','code')->where('school_id',$school->id)->ignore($competency->id)],
+            'code'=>['sometimes','required','string','max:20',Rule::unique('core_competencies','code')->where('school_id',$school->id)->ignore($competency->id)],
             'name'=>['required','string','max:200'],
             'description'=>['nullable','string','max:10000'],
             'is_active'=>['required','boolean'],
