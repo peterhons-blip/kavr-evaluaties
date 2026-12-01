@@ -53,13 +53,17 @@ class EducationCatalogController extends Controller
             'q' => ['nullable','string','max:120'],
             'domain_id' => ['nullable','integer'],
             'status' => ['nullable', Rule::in(['all','active','inactive'])],
-            'sort' => ['nullable', Rule::in(['domain','name','discipline','status','option'])],
+            'sort' => ['nullable', Rule::in(['domain','name','discipline','status','option','evaluation_type'])],
+            'discipline' => ['nullable', 'string', 'max:120'],
+            'evaluation_type' => ['nullable', Rule::in(['icj','kcj'])],
             'option_name' => ['nullable','string','max:150'],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
         ]);
         $search = trim($filters['q'] ?? '');
         $selectedDomain = $filters['domain_id'] ?? null;
         $selectedOption = $filters['option_name'] ?? null;
+        $selectedDiscipline = $filters['discipline'] ?? '';
+        $selectedEvaluationType = $filters['evaluation_type'] ?? '';
         $statusFilter = $filters['status'] ?? 'all';
         $sort = $filters['sort'] ?? 'domain';
         $direction = $filters['direction'] ?? 'asc';
@@ -72,6 +76,9 @@ class EducationCatalogController extends Controller
         $options = EducationOption::where('school_id', $school->id)
             ->with('program.domain')->orderBy('name')->get();
         $optionChoices = $options->unique(fn ($option) => $option->program?->education_domain_id.'|'.mb_strtolower($option->name))->values();
+        $disciplines = EducationSubject::where('school_id', $school->id)
+            ->whereNotNull('discipline')->where('discipline', '<>', '')
+            ->distinct()->orderBy('discipline')->pluck('discipline');
         $domains = EducationDomain::where('school_id', $school->id)
             ->withCount('subjects')->orderBy('name')->get();
         $subjectsQuery = EducationSubject::where('school_id', $school->id)
@@ -81,6 +88,8 @@ class EducationCatalogController extends Controller
                     ->orWhereHas('option', fn ($option) => $option->where('name', $selectedOption));
             }))
             ->when($selectedDomain !== null, fn ($q) => $q->where('education_domain_id', $selectedDomain))
+            ->when($selectedDiscipline !== '', fn ($q) => $q->where('discipline', $selectedDiscipline))
+            ->when($selectedEvaluationType !== '', fn ($q) => $q->where('evaluation_type', $selectedEvaluationType))
             ->when($statusFilter !== 'all', fn ($q) => $q->where('is_active', $statusFilter === 'active'))
             ->when($search !== '', function ($q) use ($search) {
                 $term = '%'.addcslashes($search, '%_\\\\').'%';
@@ -99,6 +108,8 @@ class EducationCatalogController extends Controller
             $subjectsQuery->orderBy('option_name', $direction)->orderBy('name');
         } elseif ($sort === 'discipline') {
             $subjectsQuery->orderBy('discipline', $direction)->orderBy('name');
+        } elseif ($sort === 'evaluation_type') {
+            $subjectsQuery->orderBy('evaluation_type', $direction)->orderBy('name');
         } elseif ($sort === 'status') {
             $subjectsQuery->orderBy('is_active', $direction)->orderBy('name');
         } else {
@@ -113,8 +124,8 @@ class EducationCatalogController extends Controller
             'school' => $school, 'platform' => $platform,
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
-            'domains' => $domains, 'options' => $options, 'optionChoices' => $optionChoices, 'subjects' => $subjects, 'canManage' => $canManage,
-            'catalogFilters' => compact('search','selectedDomain','selectedOption','statusFilter','sort','direction'),
+            'domains' => $domains, 'disciplines' => $disciplines, 'options' => $options, 'optionChoices' => $optionChoices, 'subjects' => $subjects, 'canManage' => $canManage,
+            'catalogFilters' => compact('search','selectedDomain','selectedOption','selectedDiscipline','selectedEvaluationType','statusFilter','sort','direction'),
         ]);
     }
 
