@@ -3,7 +3,7 @@
 @section('page-title','Domeinen en vakken')
 @section('content')
 <div class="page-header">
-    <h1>Domeinen en vakken</h1>
+    <h1>{{ $catalogView === 'domains' ? 'Domeinen' : ($catalogView === 'subjects' ? 'Vakken' : 'Domeinen en vakken') }}</h1>
     <p>Beheer de domeinen en de bijbehorende vakken van {{ $school->name }}. Alleen ongebruikte onderdelen kunnen definitief verwijderd worden; onderdelen met inschrijvingen of historiek zet je inactief.</p>
 </div>
 @if(session('success'))<div class="ec-message">{{ session('success') }}</div>@endif
@@ -16,15 +16,16 @@
     @endif
 </div>
 @if($platform)
-<form method="GET" action="{{ route('platform.education.index') }}" class="card ec-school-switch">
+<form method="GET" action="{{ route('platform.education.index') }}" class="card ec-school-switch"><input type="hidden" name="view" value="{{ $catalogView }}">
     <label>Academie<select name="school_id" onchange="this.form.submit()">
     @foreach($schools as $choice)<option value="{{ $choice->id }}" @selected((int)$choice->id===(int)$school->id)>{{ $choice->name }}{{ $choice->is_active ? '' : ' (inactief)' }}</option>@endforeach
     </select></label><button class="btn" type="submit">Open academie</button>
 </form>
 @endif
 
+@if(in_array($catalogView,['all','domains'],true))
 <div class="card ec-panel">
-    <div class="ec-header"><h2>1. Domeinen van de academie</h2><p>Een domein is het brede onderwijsgebied, bijvoorbeeld <strong>Beeld (Be), Muziek (Mu) of Woord (Wo)</strong> bij deze academie. Beheer hier de naam, DKO3-code en actieve status. Een ongebruikt domein kun je verwijderen; bij gekoppelde vakken, graden, studierichtingen of leerlingen gebruik je <strong>Inactief</strong>.</p></div>
+    <div class="ec-header"><h2>Domeinen van de academie</h2><p>Een domein is het brede onderwijsgebied, bijvoorbeeld <strong>Beeld (Be), Muziek (Mu) of Woord (Wo)</strong> bij deze academie. Beheer hier de naam, DKO3-code en actieve status. Een ongebruikt domein kun je verwijderen; bij gekoppelde vakken, graden, studierichtingen of leerlingen gebruik je <strong>Inactief</strong>.</p></div>
     @if($canManage)
     <form class="ec-add" method="POST" action="{{ route($platform ? 'platform.education.domains.store' : 'school.education.domains.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
        <label>Naam<input name="name" required maxlength="150" placeholder="Bijv. Muziek" value="{{ old('name') }}"></label>
@@ -74,9 +75,11 @@
       </tbody>
     </table></div>
 </div>
+@endif
 
+@if(in_array($catalogView,['all','subjects'],true))
 <div class="card ec-panel">
-    <div class="ec-header"><h2>2. Vakken binnen een domein</h2><p>Een vak hoort bij één domein en kan in verschillende studierichtingen of leerjaren worden aangeboden. De evaluatievorm is per vak instelbaar: <strong>KCJ</strong> (klassikaal) of <strong>ICJ</strong> (individueel). Bij KA-VR gebruikt Instrument doorgaans ICJ, de overige vakken KCJ. Verwijderen kan alleen als een vak nog geen aanbod of leerlinginschrijvingen heeft.</p></div>
+    <div class="ec-header"><h2>Vakken binnen een domein</h2><p>Een vak hoort bij één domein en kan in verschillende studierichtingen of leerjaren worden aangeboden. De evaluatievorm is per vak instelbaar: <strong>KCJ</strong> (klassikaal) of <strong>ICJ</strong> (individueel). Bij KA-VR gebruikt Instrument doorgaans ICJ, de overige vakken KCJ. Verwijderen kan alleen als een vak nog geen aanbod of leerlinginschrijvingen heeft.</p></div>
     @if($canManage)
     <form class="ec-add" method="POST" action="{{ route($platform ? 'platform.education.subjects.store' : 'school.education.subjects.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
        <label>Domein<select name="education_domain_id" id="ec-new-domain" required><option value="">Kies domein</option>@foreach($domains->where('is_active',true) as $domain)<option value="{{ $domain->id }}">{{ $domain->name }}</option>@endforeach</select></label>
@@ -94,6 +97,7 @@
 
     <form class="ec-quickbar" id="ec-subject-filter" method="GET" action="{{ route($platform ? 'platform.education.index' : 'school.education.index') }}">
       @if($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
+      <input type="hidden" name="view" value="subjects">
       <label>Zoek vak<input type="search" name="q" value="{{ $catalogFilters['search'] }}" placeholder="Vak, instrument of code…" autocomplete="off"></label>
       <label>Domein<select name="domain_id"><option value="">Alle domeinen</option>@foreach($domains as $domain)<option value="{{ $domain->id }}" @selected((string)$catalogFilters['selectedDomain']===(string)$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
       <label>Instrument / specialisatie<select name="discipline"><option value="">Alle instrumenten</option>@foreach($disciplines as $discipline)<option value="{{ $discipline }}" @selected($catalogFilters['selectedDiscipline']===$discipline)>{{ $discipline }}</option>@endforeach</select></label>
@@ -102,7 +106,7 @@
       <label>Status<select name="status"><option value="all" @selected($catalogFilters['statusFilter']==='all')>Alle statussen</option><option value="active" @selected($catalogFilters['statusFilter']==='active')>Actief</option><option value="inactive" @selected($catalogFilters['statusFilter']==='inactive')>Inactief</option></select></label>
       <input type="hidden" name="sort" value="{{ $catalogFilters['sort'] }}">
       <input type="hidden" name="direction" value="{{ $catalogFilters['direction'] }}">
-      <a class="btn btn-secondary ec-clear-filter" href="{{ route($platform ? 'platform.education.index' : 'school.education.index', $platform ? ['school_id'=>$school->id] : []) }}">Filters wissen</a>
+      <a class="btn btn-secondary ec-clear-filter" href="{{ route($platform ? 'platform.education.index' : 'school.education.index', ($platform ? ['school_id'=>$school->id] : []) + ['view'=>'subjects']) }}">Filters wissen</a>
       <span class="ec-filter-count" id="ec-subject-count" aria-live="polite">{{ $subjects->total() }} vakken gevonden</span>
     </form>
     <div id="ec-subject-results">
@@ -147,8 +151,9 @@
     <div class="ec-pages">{{ $subjects->links('vendor.pagination.artelynx') }}</div>
     </div>
 </div>
+@endif
 
-<div class="card ec-panel"><h2>3. Leerlingen en vakken koppelen</h2><p>Nieuwe leerlingen en hun domeininschrijvingen importeer je onder <strong>Leerlingen → Importeren uit DKO3</strong> met de lijst <em>Alle inschrijvingen</em>. Hier in het onderwijsaanbod kun je de DKO3-lijst <em>Alle vakken</em> verwerken om bestaande leerlingen te koppelen aan vakken, leerkrachten en vestigingen. Verwijderen van domeinen of vakken wist nooit leerlinghistoriek.</p>
+<div class="card ec-panel"><h2>Leerlingen en vakken koppelen</h2><p>Nieuwe leerlingen en hun domeininschrijvingen importeer je onder <strong>Leerlingen → Importeren uit DKO3</strong> met de lijst <em>Alle inschrijvingen</em>. Hier in het onderwijsaanbod kun je de DKO3-lijst <em>Alle vakken</em> verwerken om bestaande leerlingen te koppelen aan vakken, leerkrachten en vestigingen. Verwijderen van domeinen of vakken wist nooit leerlinghistoriek.</p>
 <a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id'=>$school->id] : []) }}">Naar leerlingenimport</a>
 </div>
 @endsection
@@ -261,7 +266,7 @@ results.addEventListener('click',event=>{
 });
 window.addEventListener('popstate',()=>{
   const params=new URLSearchParams(location.search);
-  for(const name of ['q','domain_id','discipline','option_name','evaluation_type','status','sort','direction']){
+  for(const name of ['q','view','domain_id','discipline','option_name','evaluation_type','status','sort','direction']){
     const field=form.elements.namedItem(name);
     if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'domain':name==='direction'?'asc':'');
   }
