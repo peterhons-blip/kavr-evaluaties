@@ -204,12 +204,19 @@ if(newDomain&&newOption){
   const refreshNew=()=>constrainOptions(newOption,newDomain.value);
   newDomain.addEventListener('change',refreshNew);refreshNew();
 }
-document.querySelectorAll('.ec-subject-option').forEach(select=>{
-  const domain=document.querySelector('select[form="'+select.getAttribute('form')+'"][name="education_domain_id"]');
-  if(!domain)return;
-  const refresh=()=>constrainOptions(select,domain.value);
-  domain.addEventListener('change',refresh);refresh();
+const refreshSubjectOptions=()=>{
+  document.querySelectorAll('.ec-subject-option').forEach(select=>{
+    const domain=document.querySelector('select[form="'+select.getAttribute('form')+'"][name="education_domain_id"]');
+    if(domain)constrainOptions(select,domain.value);
+  });
+};
+document.addEventListener('change',event=>{
+  if(event.target.matches('select[name="education_domain_id"][form^="ec-subject-"]')){
+    const select=document.querySelector('.ec-subject-option[form="'+event.target.getAttribute('form')+'"]');
+    if(select)constrainOptions(select,event.target.value);
+  }
 });
+refreshSubjectOptions();
 const form=document.getElementById('ec-subject-filter'),results=document.getElementById('ec-subject-results'),countText=document.getElementById('ec-subject-count');
 if(!form||!results)return;
 let pending=null,controller=null;
@@ -225,6 +232,7 @@ const refresh=async(url,push=true)=>{
     const next=documentResult.getElementById('ec-subject-results');
     if(!next)throw Error('Geen resultaten ontvangen');
     results.innerHTML=next.innerHTML;
+    refreshSubjectOptions();
     const updatedCount=documentResult.getElementById('ec-subject-count');
     if(updatedCount&&countText)countText.textContent=updatedCount.textContent;
     if(push)history.pushState({catalog:true},'',url);
