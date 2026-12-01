@@ -16,6 +16,17 @@ final class SchoolAccess
 
         $schoolId = $school instanceof School ? $school->id : $school;
 
+        // Cache only within this HTTP GET request. Never share across users,
+        // schools, requests or write operations. Keep write checks fresh.
+        $request = app()->bound('request') ? app('request') : null;
+        $cacheable = $request && $request->isMethod('GET') && $request->route() !== null;
+        $key = 'artelynx.school_access.'.(int)$user->id.'.'.(int)$schoolId;
+        if ($cacheable && $request->attributes->has($key)) {
+            $access = $request->attributes->get($key);
+            return $access !== null && (array_key_exists($permission,$access['overrides'])
+                ? $access['overrides'][$permission] : in_array($permission,$access['permissions'],true));
+        }
+
         // Platformbeheer is een afzonderlijke bevoegdheid, geen inzagerecht
         // in vertrouwelijke evaluatiegegevens.
         $pivot = DB::table('school_user')
@@ -29,6 +40,7 @@ final class SchoolAccess
             ->first();
 
         if (! $pivot) {
+            if ($cacheable) $request->attributes->set($key,null);
             return false;
         }
 
@@ -38,7 +50,18 @@ final class SchoolAccess
             ->first();
 
         if (! $role) {
+            if ($cacheable) $request->attributes->set($key,null);
             return false;
+        }
+
+        if ($cacheable) {
+            $overrides = DB::table('school_user_permissions')->where('school_id',$schoolId)
+                ->where('user_id',$user->id)->pluck('allowed','permission')
+                ->map(fn ($value)=>(bool)$value)->all();
+            $permissions = json_decode($role->permissions,true) ?: [];
+            $request->attributes->set($key,compact('overrides','permissions'));
+            return array_key_exists($permission,$overrides)
+                ? $overrides[$permission] : in_array($permission,$permissions,true);
         }
 
         // Individuele afwijkingen krijgen voorrang op het rollenprofiel,
