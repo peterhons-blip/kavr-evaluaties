@@ -561,4 +561,59 @@ class Dko3SchoolEducationAdminTest extends TestCase
         ]);
     }
 
+    public function test_same_instrument_can_be_used_in_classical_and_jazz_options(): void
+    {
+        $school = $this->academy('TWO-OPTIONS');
+        $admin = $this->member($school, 'school_admin');
+        $domain = EducationDomain::create(['school_id'=>$school->id, 'name'=>'Muziek', 'code'=>'Mu']);
+        $program = \App\Models\EducationProgram::create([
+            'school_id'=>$school->id, 'education_domain_id'=>$domain->id,
+            'name'=>'Vertolkend muzikant', 'kind'=>'regular', 'audience'=>'both',
+        ]);
+        foreach (['Klassiek','Jazz-Pop-Rock'] as $name) {
+            \App\Models\EducationOption::create([
+                'school_id'=>$school->id, 'education_program_id'=>$program->id,
+                'name'=>$name, 'is_active'=>true,
+            ]);
+        }
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        foreach (['Klassiek','Jazz-Pop-Rock'] as $optionName) {
+            $this->post(route('school.education.subjects.store'), [
+                'education_domain_id'=>$domain->id, 'name'=>'Instrument',
+                'discipline'=>'Viool', 'option_name'=>$optionName,
+                'evaluation_type'=>'icj',
+            ])->assertSessionHasNoErrors();
+        }
+        $this->assertSame(2, \App\Models\EducationSubject::where('school_id',$school->id)
+            ->where('name','Instrument')->where('discipline','Viool')->count());
+        $this->post(route('school.education.subjects.store'), [
+            'education_domain_id'=>$domain->id, 'name'=>'Instrument',
+            'discipline'=>'Viool', 'option_name'=>'Klassiek',
+            'evaluation_type'=>'icj',
+        ])->assertSessionHasErrors('name');
+    }
+
+    public function test_multiple_study_years_can_be_added_at_once_and_are_atomic(): void
+    {
+        $school = $this->academy('MULTI-YEAR');
+        $admin = $this->member($school, 'school_admin');
+        $domain = EducationDomain::create(['school_id'=>$school->id, 'name'=>'Woord', 'code'=>'Wo']);
+        $program = \App\Models\EducationProgram::create([
+            'school_id'=>$school->id, 'education_domain_id'=>$domain->id,
+            'name'=>'Vertolkend acteur', 'kind'=>'regular', 'audience'=>'both',
+        ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->post(route('school.education.years.store'), [
+                'education_program_id'=>$program->id, 'code'=>'4.1, 4.2, 4.3',
+            ])->assertSessionHasNoErrors();
+        $this->assertSame(['4.1','4.2','4.3'],
+            \App\Models\EducationGradeYear::where('school_id',$school->id)
+                ->where('education_program_id',$program->id)
+                ->orderBy('code')->pluck('code')->all());
+        $this->post(route('school.education.years.store'), [
+            'education_program_id'=>$program->id, 'code'=>'4.3, 4.4',
+        ])->assertSessionHasErrors('code');
+        $this->assertSame(3, \App\Models\EducationGradeYear::where('school_id',$school->id)->count());
+    }
+
 }
