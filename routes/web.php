@@ -55,7 +55,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // Dashboard: alleen toegankelijk na aanmelden
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'auth.session'])->group(function () {
     // Iedere ingelogde gebruiker kan zijn eigen profiel wijzigen,
     // ongeacht schoolrol. Nooit platform- of schoolrechten via dit formulier.
     Route::get('/mijn-profiel', [MyProfileController::class, 'edit'])->name('profile.edit');
@@ -165,7 +165,7 @@ Route::middleware('auth')->group(function () {
 
 
 // Centraal platformbeheer
-Route::middleware(['auth', 'platform.admin'])
+Route::middleware(['auth', 'auth.session', 'platform.admin'])
     ->prefix('platform')
     ->name('platform.')
     ->group(function () {
