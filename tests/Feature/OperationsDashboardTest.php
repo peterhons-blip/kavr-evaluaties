@@ -27,7 +27,7 @@ class OperationsDashboardTest extends TestCase
         $admin=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
         $this->actingAs($admin)->get(route('platform.operations.security'))
             ->assertOk()->assertSee('Applicatiesleutel aanwezig')
-            ->assertSee('Handmatig te verifiëren')
+            ->assertDontSee('Handmatig te verifiëren')
             ->assertDontSee(config('app.key'));
     }
 
