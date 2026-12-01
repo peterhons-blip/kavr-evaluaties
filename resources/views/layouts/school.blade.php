@@ -179,7 +179,7 @@
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage'))
                 <a class="nav-link {{ request()->routeIs('school.education.imports*') ? 'active' : '' }}"
-                   href="{{ route('school.education.imports', ['mode'=>'subjects']) }}#di-subject-import"><span class="nav-icon">⇩</span> Leerling-vakken importeren</a>
+                   href="{{ route('school.education.imports', ['mode'=>'subjects']) }}"><span class="nav-icon">⇩</span> Leerling-vakken importeren</a>
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
