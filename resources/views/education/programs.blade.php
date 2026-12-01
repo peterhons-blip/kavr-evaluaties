@@ -31,6 +31,7 @@
 <td>
 <form id="ed-grade-{{ $grade->id }}" method="POST" action="{{ route($platform ? 'platform.education.grades.save' : 'school.education.grades.save', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <input type="hidden" name="education_domain_id" value="{{ $domain->id }}">
+<input type="hidden" name="grade_id" value="{{ $grade->id }}">
 <input class="ed-cell-input" name="label" value="{{ $grade->label }}" required maxlength="100" aria-label="Graadnaam">
 </form>
 </td>
@@ -50,7 +51,13 @@
 <details class="ed-add-grade"><summary>+ Toevoegen aan {{ $domain->name }}</summary>
 <form method="POST" class="ed-form" action="{{ route($platform ? 'platform.education.grades.save' : 'school.education.grades.save', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <input type="hidden" name="education_domain_id" value="{{ $domain->id }}">
-<label>Graadcode<select name="grade_code"><option value="1">1 — 1e graad</option><option value="2">2 — 2e graad</option><option value="3">3 — 3e graad</option><option value="4">4 — 4e graad</option><option value="S">S — Specialisatie</option><option value="C">C — Kortlopend</option></select></label>
+<label>Graadcode<select name="grade_code" required onchange="this.form.elements.label.value = this.selectedOptions[0].dataset.label || ''"><option value="">Kies graad of opleiding</option>
+@foreach(['1'=>'1e graad','2'=>'2e graad','3'=>'3e graad','4'=>'4e graad','S'=>'Specialisatie','C'=>'Kortlopende opleiding'] as $code=>$label)
+@if(!($domainGrades[$domain->id] ?? collect())->contains(fn ($existing) => (string)$existing->grade_code === (string)$code))
+<option value="{{ $code }}" data-label="{{ $label }}">{{ $label }}</option>
+@endif
+@endforeach
+</select></label>
 <label>Naam<input name="label" required placeholder="Bijv. 3e graad" maxlength="100"></label>
 <label>Leerjaren jongeren<input name="years_youth" type="number" min="1" max="9" placeholder="Bijv. 3"></label>
 <label>Leerjaren volwassenen<input name="years_adult" type="number" min="1" max="9" placeholder="Indien anders"></label>
