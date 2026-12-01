@@ -9,6 +9,7 @@
     <div class="st-heading"><div><h2>Leerlingenoverzicht</h2><p id="st-total-count">{{ $students->total() }} leerlingen volgens de huidige filters</p></div>
         @if($canManage)<div class="st-actions">
             <a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id' => $school->id] : []) }}">↓ Importeren uit DKO3</a>
+            <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">↓ Leerling-vakken importeren</a>
             <a class="btn" href="{{ route($platform ? 'platform.students.create' : 'school.students.create', $platform ? ['school_id' => $school->id] : []) }}">+ Leerling toevoegen</a>
         </div>@endif
     </div>
