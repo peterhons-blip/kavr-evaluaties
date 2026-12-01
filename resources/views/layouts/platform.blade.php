@@ -593,10 +593,13 @@
         </a>
 
         <div class="menu-label">ONDERWIJSAANBOD</div>
-        <a href="{{ route('platform.education.index', ['school_id'=>request('school_id')]) }}"
-           class="nav-item {{ request()->routeIs('platform.education.index') ? 'active' : '' }}">
-            <span class="nav-icon">♫</span><span class="nav-text">Domeinen en vakken</span>
+        @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
+        <a href="{{ route('platform.education.index', ['school_id'=>request('school_id'),'view'=>$catalogKey]) }}"
+           class="nav-item {{ request()->routeIs('platform.education.index') && request('view','all')===$catalogKey ? 'active' : '' }}"
+           @if(request()->routeIs('platform.education.index') && request('view','all')===$catalogKey) aria-current="page" @endif>
+            <span class="nav-icon">{{ $catalogNav[1] }}</span><span class="nav-text">{{ $catalogNav[0] }}</span>
         </a>
+        @endforeach
         @foreach([
             'grades'=>['Graden en trajecten','▦'],
             'programs'=>['Studierichtingen','♧'],
