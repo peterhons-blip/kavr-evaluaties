@@ -160,16 +160,8 @@
     <div class="lg-pagination">{{ $goals->links() }}</div>
 </div>
 
-<div class="card lg-section">
-    <h2>Leerdoelen importeren uit CSV</h2>
-    <p>Gebruik het brondocument met kolommen <code>competency_code</code>, <code>goal</code>, <code>domain</code>, <code>grade_code</code>, <code>evaluation_type</code> en eventueel <code>source</code>. Bestaande identieke combinaties worden overgeslagen, andere academies blijven onaangeroerd.</p>
-    <form class="lg-import" method="POST" enctype="multipart/form-data" action="{{ route($platform ? 'platform.education.goals.import' : 'school.education.goals.import', $platform ? ['school_id'=>$school->id] : []) }}">
-        @csrf
-        <label>CSV-bestand (UTF-8, puntkomma of komma als scheiding)<input name="file" type="file" accept=".csv,.txt,text/csv" required></label>
-        <button class="btn" type="submit">Leerdoelen importeren</button>
-    </form>
-    <p><small>Controleer voor het importeren of de domeinen op deze academie bestaan. Een lege domein-, graad- of evaluatievormkolom betekent: algemeen toepasbaar.</small></p>
-</div>
+{{-- CSV-import tijdelijk verborgen; route en importfunctionaliteit blijven beschikbaar. --}}
+
 @endsection
 @push('styles')
 <style>
