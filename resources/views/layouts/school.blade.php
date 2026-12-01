@@ -176,6 +176,11 @@
             @if ($schoolCanViewStudents)
                 <a class="nav-link {{ request()->routeIs('school.students.*') ? 'active' : '' }}" href="{{ route('school.students.index') }}"><span class="nav-icon">♙</span> Leerlingen</a>
             @endif
+            @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage')
+                || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage'))
+                <a class="nav-link {{ request()->routeIs('school.education.imports*') ? 'active' : '' }}"
+                   href="{{ route('school.education.imports', ['mode'=>'subjects']) }}#di-subject-import"><span class="nav-icon">⇩</span> Leerling-vakken importeren</a>
+            @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
                 <div class="nav-label">ONDERWIJSAANBOD</div>
@@ -198,8 +203,6 @@
                        <span class="nav-icon">{{ $nav[1] }}</span> {{ $nav[0] }}
                     </a>
                 @endforeach
-                <a class="nav-link {{ request()->routeIs('school.education.imports*') ? 'active' : '' }}"
-                   href="{{ route('school.education.imports', ['mode'=>'subjects']) }}#di-subject-import"><span class="nav-icon">⇩</span> Leerling-vakken importeren</a>
             @endif
             <span class="nav-disabled"><span class="nav-icon">▦</span> Lesgroepen</span>
             @if ($schoolCanViewUsers || $schoolCanManageRoles || $schoolCanManageSettings)
