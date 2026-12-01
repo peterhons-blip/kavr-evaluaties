@@ -195,6 +195,7 @@ class EducationCatalogController extends Controller
             'name' => ['required', 'string', 'max:200'],
             'code' => ['nullable', 'string', 'max:60'],
             'discipline' => ['nullable', 'string', 'max:120'],
+            'evaluation_type' => ['nullable', Rule::in(['kcj','icj'])],
             'is_active' => ['required', 'boolean'],
         ]);
         EducationDomain::where('school_id', $school->id)
