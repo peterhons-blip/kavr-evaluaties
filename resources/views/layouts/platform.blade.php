@@ -601,7 +601,7 @@
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
         </a>
 
-        <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}#di-subject-import"
+        <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}"
            class="nav-item {{ request()->routeIs('platform.education.imports*') ? 'active' : '' }}">
             <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
         </a>
