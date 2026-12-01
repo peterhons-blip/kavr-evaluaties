@@ -51,6 +51,13 @@ return [
     */
 
     'channels' => [
+        'artelynx_performance' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/artelynx-performance.log'),
+            'level' => 'info',
+            'days' => 14,
+            'locking' => true,
+        ],
 
         'stack' => [
             'driver' => 'stack',
