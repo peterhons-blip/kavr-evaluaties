@@ -23,8 +23,8 @@
 <div class="ops-box"><small>Databanklatentie</small><strong>{{ $latency!==null ? number_format($latency,1).' ms' : 'Onbekend' }}</strong><p>5 eenvoudige SQL-verzoeken</p></div>
 <div class="ops-box"><small>Databankgrootte</small><strong>{{ $size!==null ? number_format($size/1048576,1).' MB' : 'Onbekend' }}</strong><p>Data en indexen, geschat</p></div>
 <div class="ops-box"><small>Vrije schijfruimte</small><strong>{{ $disk!==false ? number_format($disk/1073741824,1).' GB' : 'Onbekend' }}</strong><p>Volume van Laravel-opslag</p></div>
-<div class="ops-box"><small>CPU</small><strong>{{ $health && $health['age']<=180 ? $health['cpu_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? 'Metingen: '.$health['age'].' sec oud' : 'Windows-monitoring niet verbonden' }}</p></div>
-<div class="ops-box"><small>RAM</small><strong>{{ $health && $health['age']<=180 ? $health['ram_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? number_format($health['ram_free_mb']/1024,1).' GB vrij bij laatste meting' : 'Geen meting' }}</p></div>
+<div class="ops-box"><small>CPU</small><strong>{{ $health && $health['age']<=900 ? $health['cpu_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? 'Metingen: '.$health['age'].' sec oud' : 'Windows-monitoring niet verbonden' }}</p></div>
+<div class="ops-box"><small>RAM</small><strong>{{ $health && $health['age']<=900 ? $health['ram_percent'].'%' : 'Onbekend' }}</strong><p>{{ $health ? number_format($health['ram_free_mb']/1024,1).' GB vrij bij laatste meting' : 'Geen meting' }}</p></div>
     <div class="ops-box"><small>PHP-versie</small><strong>{{ PHP_VERSION }}</strong><p>PHP {{ PHP_SAPI }}</p></div>
     <div class="ops-box"><small>Laravel-versie</small><strong>{{ app()->version() }}</strong><p>Applicatieframework</p></div>
     <div class="ops-box"><small>Databankserver</small><strong>{{ str_contains(strtolower((string)$version),'mariadb') ? 'MariaDB' : strtoupper($driver) }}</strong><p>{{ $version ?? 'Versie onbekend' }}</p></div>
