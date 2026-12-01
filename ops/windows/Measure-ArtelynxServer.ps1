@@ -34,3 +34,24 @@ $history = Join-Path $StatusDirectory ('health-history-'+[DateTime]::UtcNow.ToSt
 Get-ChildItem -LiteralPath $StatusDirectory -File -Filter 'health-history-????-??-??.jsonl' |
     Where-Object { $_.Name -match '^health-history-\d{4}-\d{2}-\d{2}\.jsonl$' -and $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-30) } |
     Remove-Item -Force
+
+# Only explicitly named Artelynx tasks; never publish action arguments or credentials.
+$names = @('Artelynx - Systeemprestaties','Artelynx - Databankback-up','Artelynx - Bestandsback-up')
+$rows = @()
+foreach ($name in $names) {
+    $task = Get-ScheduledTask -TaskPath '\' -TaskName $name -ErrorAction SilentlyContinue
+    if (!$task) { $rows += @{name=$name;state='NotConfigured';last=$null;next=$null;result=$null;missed=$null}; continue }
+    $info = Get-ScheduledTaskInfo -InputObject $task
+    $last = $null; $next = $null; $result = $null
+    if ($info.LastRunTime.Year -gt 2000) { $last=$info.LastRunTime.ToUniversalTime().ToString('o'); $result=[long]$info.LastTaskResult }
+    if ($info.NextRunTime.Year -gt 2000) { $next=$info.NextRunTime.ToUniversalTime().ToString('o') }
+    $rows += @{name=$name;state=[string]$task.State;last=$last;next=$next;result=$result;missed=[int]$info.NumberOfMissedRuns}
+}
+$target = Join-Path $StatusDirectory 'scheduled-tasks.json'
+$temp = Join-Path $StatusDirectory ('tasks-'+[guid]::NewGuid().ToString('N')+'.tmp')
+$snapshot = @{timestamp=[DateTimeOffset]::UtcNow.ToString('o');tasks=$rows}
+[IO.File]::WriteAllText($temp,($snapshot | ConvertTo-Json -Depth 5 -Compress),[Text.UTF8Encoding]::new($false))
+try {
+    if (Test-Path -LiteralPath $target) { [IO.File]::Replace($temp,$target,[NullString]::Value) }
+    else { [IO.File]::Move($temp,$target) }
+} finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
