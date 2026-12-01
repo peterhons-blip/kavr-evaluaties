@@ -9,17 +9,17 @@ class ArtelynxDatabaseIndexAudit
     // Candidate left-prefixes derived from current application queries.
     // These are inspection hints, not instructions to execute DDL.
     private const CANDIDATES = [
-        'students' => [['school_id','dko3_stamnummer'],['school_id','is_active']],
+        'students' => [['school_id','dko3_stamnummer'],['school_id','is_active','deleted_at']],
         'school_user' => [['user_id','school_id'],['school_id','is_active']],
         'school_roles' => [['school_id','slug']],
         'school_user_permissions' => [['school_id','user_id','permission']],
         'core_competencies' => [['school_id','code']],
-        'learning_goals' => [['school_id','core_competency_id','is_active'],['school_id','grade_code']],
+        'learning_goals' => [['school_id','core_competency_id','is_active'],['school_id','grade_code','core_competency_id']],
         'education_subjects' => [['school_id','education_domain_id']],
         'education_programs' => [['school_id','education_domain_id']],
         'education_grade_years' => [['school_id','education_program_id']],
         'student_school_years' => [['school_id','student_id']],
-        'student_subject_assignments' => [['school_id','student_id']],
+        'student_subject_assignments' => [['student_subject_enrollment_id','teacher_user_id'],['school_location_id']],
         'access_audit_events' => [['school_id','created_at']],
     ];
 
