@@ -616,7 +616,7 @@
             <span class="nav-icon">{{ $nav[1] }}</span><span class="nav-text">{{ $nav[0] }}</span>
         </a>
         @endforeach
-        <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}"
+        <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}#di-subject-import"
            class="nav-item {{ request()->routeIs('platform.education.imports*') ? 'active' : '' }}">
             <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
         </a>
