@@ -43,7 +43,9 @@ class Dko3SchoolEducationAdminTest extends TestCase
 
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
             ->get(route('school.education.programs'))
-            ->assertOk()->assertSee('Domeinen en graden')->assertSee('Muziek');
+            ->assertOk()->assertSee('Domeinen en graden')->assertSee('Muziek')
+            ->assertSee('id="ed-program-search"', false)
+            ->assertSee('id="ed-program-domain"', false);
 
         $this->post(route('school.education.grades.save'),[
             'education_domain_id'=>$domain->id,'grade_code'=>'2',
@@ -57,7 +59,8 @@ class Dko3SchoolEducationAdminTest extends TestCase
 
         $this->actingAs($platform)
             ->get(route('platform.education.programs',['school_id'=>$school->id]))
-            ->assertOk()->assertSee('2e graad')->assertSee('Muziek');
+            ->assertOk()->assertSee('2e graad')->assertSee('Muziek')
+            ->assertSee('id="ed-program-search"', false);
 
         $this->get(route('platform.education.index',['school_id'=>$school->id]))
             ->assertOk()->assertSee('Domeinen en vakken');
