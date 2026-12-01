@@ -105,7 +105,9 @@ class Dko3SchoolEducationAdminTest extends TestCase
             ->assertOk()->assertSee('id="di-subject-import"',false)
             ->assertSee('name="file"',false)
             ->assertSee('name="type" value="subjects"',false)
-            ->assertDontSee('Stap 1 — Leerlingen en domeininschrijvingen');
+            ->assertDontSee('Stap 1 — Leerlingen en domeininschrijvingen')
+            ->assertDontSee('@endif')
+            ->assertSee('DKO3-bestand Alle vakken importeren');
 
         $this->actingAs($platform)
             ->get(route('platform.education.imports',['school_id'=>$school->id,'mode'=>'subjects']))
