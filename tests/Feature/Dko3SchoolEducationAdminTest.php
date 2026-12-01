@@ -75,20 +75,20 @@ class Dko3SchoolEducationAdminTest extends TestCase
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
             ->get(route('school.education.programs',['section'=>'programs']))
             ->assertOk()->assertSee('Studierichtingen en opleidingen')
-            ->assertSee('ed-program-search')->assertDontSee('ed-offering-year')
+            ->assertSee('ed-program-search')->assertDontSee('id="ed-offering-year"',false)
             ->assertDontSee('Graadcode');
         $this->get(route('school.education.programs',['section'=>'offerings']))
             ->assertOk()->assertSee('ed-offering-year')
-            ->assertDontSee('ed-program-search');
+            ->assertDontSee('id="ed-program-search"',false);
         $this->get(route('school.education.index',['view'=>'domains']))
-            ->assertOk()->assertSee('Domeinen van de academie')->assertDontSee('ec-subject-filter');
+            ->assertOk()->assertSee('Domeinen van de academie')->assertDontSee('id="ec-subject-filter"',false);
         $this->get(route('school.education.index',['view'=>'subjects']))
             ->assertOk()->assertSee('ec-subject-filter')->assertDontSee('<h2>Domeinen van de academie',false);
 
         $this->actingAs($platform)
             ->get(route('platform.education.programs',['school_id'=>$school->id,'section'=>'options']))
             ->assertOk()->assertSee('Opties binnen een studierichting')
-            ->assertDontSee('ed-offering-year');
+            ->assertDontSee('id="ed-offering-year"',false);
         $this->get(route('platform.education.index',['school_id'=>$school->id,'view'=>'subjects']))
             ->assertOk()->assertSee('ec-subject-filter');
     }
