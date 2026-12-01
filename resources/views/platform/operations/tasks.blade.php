@@ -22,10 +22,10 @@
 <a href="{{ route('platform.operations.tasks') }}" class="btn">Vernieuwen</a>
 </div>
 <div class="tasks-card"><h2>Uitvoeringshistoriek databankback-up</h2>
-<div class="tasks-scroll"><table class="tasks-table"><thead><tr><th>Tijdstip</th><th>Lokaal</th><th>Extern</th><th>Grootte</th></tr></thead><tbody>
+<div class="tasks-scroll"><table class="tasks-table"><thead><tr><th>Tijdstip</th><th>Lokaal</th><th>Extern</th><th>Grootte</th><th>Duur</th></tr></thead><tbody>
 @forelse($history as $row)
-<tr><td>{{ \Illuminate\Support\Carbon::parse($row['timestamp'])->timezone(config('app.timezone'))->format('d/m/Y H:i:s') }}</td><td>{{ $row['local']==='ok' ? 'Geslaagd' : 'Mislukt' }}</td><td>{{ ['ok'=>'Geslaagd','failed'=>'Mislukt','not_configured'=>'Niet ingesteld'][$row['external']] }}</td><td>{{ number_format($row['bytes']/1048576,2) }} MB</td></tr>
-@empty<tr><td colspan="4">Nog geen back-upuitvoeringen geregistreerd.</td></tr>@endforelse
-</tbody></table></div><p>Uitvoeringsduur en volledige taakplannerhistoriek zijn nog niet beschikbaar.</p>
+<tr><td>{{ \Illuminate\Support\Carbon::parse($row['timestamp'])->timezone(config('app.timezone'))->format('d/m/Y H:i:s') }}</td><td class="{{ $row['local']==='ok' ? 'tasks-ok' : 'tasks-fail' }}">{{ $row['local']==='ok' ? 'Geslaagd' : 'Mislukt' }}</td><td class="{{ $row['external']==='ok' ? 'tasks-ok' : ($row['external']==='failed' ? 'tasks-fail' : 'tasks-warn') }}">{{ ['ok'=>'Geslaagd','failed'=>'Mislukt','not_configured'=>'Niet ingesteld'][$row['external']] }}</td><td>{{ number_format($row['bytes']/1024,1) }} KiB</td><td>{{ isset($row['duration_seconds']) ? number_format($row['duration_seconds'],2).' s' : '—' }}</td></tr>
+@empty<tr><td colspan="5">Nog geen back-upuitvoeringen geregistreerd.</td></tr>@endforelse
+</tbody></table></div><p>Duur wordt geregistreerd bij nieuwe databankback-ups. Oudere runs tonen geen duur. Volledige Windows-taakplannerhistoriek is niet beschikbaar.</p>
 </div>
 @endsection
