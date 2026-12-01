@@ -178,7 +178,13 @@
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
                 <div class="nav-label">ONDERWIJSAANBOD</div>
-                <a class="nav-link {{ request()->routeIs('school.education.index') ? 'active' : '' }}" href="{{ route('school.education.index') }}"><span class="nav-icon">♫</span> Domeinen en vakken</a>
+                @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
+                    <a class="nav-link {{ request()->routeIs('school.education.index') && request('view','all')===$catalogKey ? 'active' : '' }}"
+                       href="{{ route('school.education.index', ['view'=>$catalogKey]) }}"
+                       @if(request()->routeIs('school.education.index') && request('view','all')===$catalogKey) aria-current="page" @endif>
+                       <span class="nav-icon">{{ $catalogNav[1] }}</span> {{ $catalogNav[0] }}
+                    </a>
+                @endforeach
                 @foreach([
                     'grades'=>['Graden en trajecten','▦'],
                     'programs'=>['Studierichtingen','♧'],
