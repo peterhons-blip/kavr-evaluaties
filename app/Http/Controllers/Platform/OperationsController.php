@@ -108,7 +108,9 @@ class OperationsController extends Controller
         $lastSuccess=$successes[0]??null;
         if ($backup && $backup['local']==='ok' && $backup['external']==='ok' && (!$lastSuccess || $backup['age']<$lastSuccess['age'])) $lastSuccess=$backup;
         $failed=count(array_filter($history,fn($row)=>$row['local']==='failed' || $row['external']==='failed'));
-        return response()->view('platform.operations.backups',compact('backup','history','successful','failed','lastSuccess'))
+        $taskSnapshot=$ops->scheduledTasks();
+        $backupTask=collect($taskSnapshot['tasks']??[])->firstWhere('name','Artelynx - Databankback-up');
+        return response()->view('platform.operations.backups',compact('backup','history','successful','failed','lastSuccess','taskSnapshot','backupTask'))
             ->header('Cache-Control','private, no-store');
     }
 }
