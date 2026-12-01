@@ -596,6 +596,11 @@
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
         </a>
 
+        <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}#di-subject-import"
+           class="nav-item {{ request()->routeIs('platform.education.imports*') ? 'active' : '' }}">
+            <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
+        </a>
+
         <div class="menu-label">ONDERWIJSAANBOD</div>
         @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
         <a href="{{ route('platform.education.index', ['school_id'=>request('school_id'),'view'=>$catalogKey]) }}"
@@ -616,10 +621,6 @@
             <span class="nav-icon">{{ $nav[1] }}</span><span class="nav-text">{{ $nav[0] }}</span>
         </a>
         @endforeach
-        <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}#di-subject-import"
-           class="nav-item {{ request()->routeIs('platform.education.imports*') ? 'active' : '' }}">
-            <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
-        </a>
 
         <div class="menu-label">BEHEER</div>
 
