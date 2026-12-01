@@ -50,10 +50,12 @@ class EducationProgramController extends Controller
         $params = ($this->platform($r) ? ['school_id' => $school->id] : [])
             + ['section' => $section];
 
+        $anchors = ['grades'=>'ed-grades','programs'=>'opleidingen',
+            'options'=>'opties','years'=>'leerjaren','offerings'=>'vakken'];
         return redirect()->to(route(
             $this->platform($r) ? 'platform.education.programs' : 'school.education.programs',
             $params
-        ).'#ed-'.$section)->with('success', $message);
+        ).'#'.$anchors[$section])->with('success', $message);
     }
 
     public function index(Request $request): View
