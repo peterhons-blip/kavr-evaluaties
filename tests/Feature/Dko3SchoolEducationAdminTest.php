@@ -76,7 +76,7 @@ class Dko3SchoolEducationAdminTest extends TestCase
             ->get(route('school.education.programs',['section'=>'programs']))
             ->assertOk()->assertSee('Studierichtingen en opleidingen')
             ->assertSee('ed-program-search')->assertSee('ed-program-offerings')
-            ->assertSee('Leerlingen en vakken koppelen')
+            ->assertDontSee('<h2>Leerlingen en vakken koppelen</h2>', false)
             ->assertDontSee('Graadcode');
         $this->get(route('school.education.programs',['section'=>'offerings']))
             ->assertOk()->assertSee('ed-program-search')
