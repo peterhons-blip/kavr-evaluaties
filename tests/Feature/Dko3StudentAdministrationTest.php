@@ -194,4 +194,40 @@ class Dko3StudentAdministrationTest extends TestCase
             ->assertSee('Piano')->assertSee('Vakinschrijvingen importeren uit DKO3');
     }
 
+
+    public function test_student_domain_year_filters_sorting_and_page_size_in_both_admins(): void
+    {
+        $school=$this->academy('FILTER-DOM');
+        $other=$this->academy('FILTER-OTHER');
+        $music=\App\Models\EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $art=\App\Models\EducationDomain::create(['school_id'=>$school->id,'name'=>'Beeld','code'=>'Be','is_active'=>true]);
+        $foreign=\App\Models\EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        $make=function ($number,$name,$years) use ($school) {
+            $student=Student::create(['school_id'=>$school->id,'dko3_stamnummer'=>$number,'first_name'=>'Test','last_name'=>$name,'is_active'=>true]);
+            foreach ($years as $year=>$domains) {
+                $sy=\App\Models\StudentSchoolYear::create(['school_id'=>$school->id,'student_id'=>$student->id,'school_year'=>$year,'status'=>'enrolled']);
+                foreach ($domains as $domain) \App\Models\StudentDomainEnrollment::create(['school_id'=>$school->id,'student_school_year_id'=>$sy->id,'education_domain_id'=>$domain->id,'is_active'=>true]);
+            }
+            return $student;
+        };
+        $a=$make('00001','Alfa',['2025-2026'=>[$music],'2026-2027'=>[$art]]);
+        $b=$make('00002','Beta',['2025-2026'=>[$music]]);
+        $c=$make('00003','Gamma',['2026-2027'=>[]]);
+        $admin=$this->member($school,'school_admin');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $getIds=fn ($response)=>$response->assertOk()->viewData('students')->getCollection()->pluck('id')->all();
+        $this->assertSame([$a->id,$b->id,$c->id],$getIds($this->get(route('school.students.index',['sort'=>'domain','direction'=>'asc']))));
+        $this->assertSame([$b->id,$a->id,$c->id],$getIds($this->get(route('school.students.index',['sort'=>'domain','direction'=>'desc']))));
+        $this->assertSame([$b->id,$a->id,$c->id],$getIds($this->get(route('school.students.index',['sort'=>'school_year','direction'=>'asc']))));
+        $this->assertSame([$a->id],$getIds($this->get(route('school.students.index',['domain_id'=>$art->id,'school_year'=>'2026-2027']))));
+        $this->assertSame([],$getIds($this->get(route('school.students.index',['domain_id'=>$music->id,'school_year'=>'2026-2027']))));
+        $this->assertSame([$c->id],$getIds($this->get(route('school.students.index',['domain_id'=>'none']))));
+        $this->get(route('school.students.index',['domain_id'=>$foreign->id]))->assertNotFound();
+        $this->assertSame(50,$this->get(route('school.students.index'))->assertOk()->viewData('students')->perPage());
+        $this->actingAs($platform);
+        $response=$this->get(route('platform.students.index',['school_id'=>$school->id,'domain_id'=>$music->id,'school_year'=>'2025-2026','per_page'=>100]));
+        $this->assertSame([$a->id,$b->id],$getIds($response));
+        $this->assertSame(100,$response->viewData('students')->perPage());
+    }
 }
