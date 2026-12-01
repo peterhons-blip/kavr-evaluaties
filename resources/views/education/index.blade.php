@@ -9,12 +9,6 @@
 @if(session('success'))<div class="ec-message">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="ec-errors"><strong>Controleer de ingevoerde gegevens:</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 
-<div class="ec-links">
-    <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.programs' : 'school.education.programs', $platform ? ['school_id'=>$school->id] : []) }}">Graden, studierichtingen en leerjaren</a>
-    @if($canManage)
-    <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">Vakinschrijvingen koppelen vanuit DKO3</a>
-    @endif
-</div>
 @if($platform)
 <form method="GET" action="{{ route('platform.education.index') }}" class="card ec-school-switch"><input type="hidden" name="view" value="{{ $catalogView }}">
     <label>Academie<select name="school_id" onchange="this.form.submit()">
@@ -153,9 +147,6 @@
 </div>
 @endif
 
-<div class="card ec-panel"><h2>Leerlingen en vakken koppelen</h2><p>Nieuwe leerlingen en hun domeininschrijvingen importeer je onder <strong>Leerlingen → Importeren uit DKO3</strong> met de lijst <em>Alle inschrijvingen</em>. Hier in het onderwijsaanbod kun je de DKO3-lijst <em>Alle vakken</em> verwerken om bestaande leerlingen te koppelen aan vakken, leerkrachten en vestigingen. Verwijderen van domeinen of vakken wist nooit leerlinghistoriek.</p>
-<a class="btn btn-secondary" href="{{ route($platform ? 'platform.students.import' : 'school.students.import', $platform ? ['school_id'=>$school->id] : []) }}">Naar leerlingenimport</a>
-</div>
 @endsection
 @push('styles')<style>
 .ec-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-transform:uppercase;cursor:pointer;padding:7px 4px;white-space:nowrap}.ec-sort:hover,.ec-sort:focus-visible{color:#167f88}.ec-arrow{font-size:11px;margin-left:4px;color:#0b8d93}.ec-sort-help{font-size:11px;color:#6b8192;align-self:center}.ec-loading{opacity:.55;pointer-events:none}.ec-quickbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:#f6fafb;border:1px solid #e5edf2;border-radius:10px;padding:16px;margin-bottom:15px}.ec-quickbar label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font-weight:700;font-size:11px;line-height:1.4;color:#52677e;min-width:170px;flex:1 1 190px}.ec-quickbar label:first-child{min-width:215px;flex:2 1 260px}.ec-quickbar input,.ec-quickbar select{height:40px;border:1px solid #d5e0e8;background:#fff;border-radius:8px;padding:0 11px;font:inherit;font-size:12px;width:100%;color:#142b45}.ec-quickbar .ec-clear-filter{height:40px;white-space:nowrap;align-self:flex-end}.ec-filter-count{font-size:12px;font-weight:700;color:#52677e;white-space:nowrap;align-self:center;margin:15px 0 0}.ec-quickbar .ec-sort-help{font-size:11px;color:#52677e;align-self:center}.ec-quickbar:not(form) .ec-filter-count{margin-top:0}@media(max-width:730px){.ec-quickbar label,.ec-quickbar label:first-child{flex:1 1 100%;min-width:0}.ec-filter-count{margin:0}.ec-quickbar .ec-clear-filter{width:100%}}.ec-links{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.ec-panel{margin:0 0 21px}.ec-school-switch{margin-bottom:20px;display:flex;align-items:end;gap:15px}.ec-school-switch label{min-width:260px}
