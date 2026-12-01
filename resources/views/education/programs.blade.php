@@ -16,14 +16,14 @@
 
 @if(in_array($section, ['all','grades'], true))
 <div class="card ed-section" id="ed-grades">
-<h2>Graden en trajecten</h2>
+<h2>Graden</h2>
 <p class="ed-help">Hier zie je de basisstructuur per domein. Bijvoorbeeld: Muziek, 2e graad heeft in het gewone traject vier leerjaren voor jongeren en drie voor volwassenen. Dit zijn <strong>instelbare richtwaarden</strong>: de officiële duur kan ook van de studierichting of het gekozen traject afhangen. Controleer het actuele aanbod van de academie.</p>
-<div class="ed-legend"><strong>Betekenis van de kolommen</strong><p><strong>Graad / traject</strong> is de naam. <strong>Code</strong>: 1 t/m 4 voor graden, C voor kortlopend en S voor specialisatie. <strong>Leerjaren jongeren / volwassenen</strong> geven de duur voor de betrokken doelgroep; een streepje betekent dat geen afzonderlijke duur is opgegeven, niet dat die doelgroep verboden is. <strong>Combinatie met 4e graad?</strong> is een administratieve indicatie, geen automatische toelating. Kortlopende opleidingen en specialisaties staan juridisch buiten de vier graden.</p></div>
+<div class="ed-legend"><strong>Betekenis van de kolommen</strong><p><strong>Graad of opleiding</strong> is de naam. <strong>Code</strong>: 1 t/m 4 voor graden, C voor kortlopend en S voor specialisatie. <strong>Leerjaren jongeren / volwassenen</strong> geven de duur voor de betrokken doelgroep; een streepje betekent dat geen afzonderlijke duur is opgegeven, niet dat die doelgroep verboden is. <strong>Combinatie met 4e graad?</strong> is een administratieve indicatie, geen automatische toelating. Kortlopende opleidingen en specialisaties staan juridisch buiten de vier graden.</p></div>
 @forelse($domains as $domain)
 <div class="ed-domain">
-<div class="ed-domain-title"><h3>{{ $domain->name }} <small>({{ $domain->code }})</small></h3><span>{{ ($domainGrades[$domain->id] ?? collect())->count() }} graden/trajecten</span></div>
+<div class="ed-domain-title"><h3>{{ $domain->name }} <small>({{ $domain->code }})</small></h3><span>{{ ($domainGrades[$domain->id] ?? collect())->count() }} onderdelen</span></div>
 <div class="ed-scroll"><table class="ed-table">
-<thead><tr><th>Graad / traject</th><th>Code</th><th>Leerjaren jongeren</th><th>Leerjaren volwassenen</th><th>Combinatie met 4e graad?</th><th>Status</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
+<thead><tr><th>Graad of opleiding</th><th>Code</th><th>Leerjaren jongeren</th><th>Leerjaren volwassenen</th><th>Combinatie met 4e graad?</th><th>Status</th>@if($canManage)<th>Acties</th>@endif</tr></thead>
 <tbody>
 @forelse(($domainGrades[$domain->id] ?? collect()) as $grade)
 @if($canManage)
@@ -47,7 +47,7 @@
 @empty<tr><td colspan="7" class="ed-muted">Nog geen graden ingesteld.</td></tr>@endforelse
 </tbody></table></div>
 @if($canManage)
-<details class="ed-add-grade"><summary>+ Graad of traject toevoegen aan {{ $domain->name }}</summary>
+<details class="ed-add-grade"><summary>+ Toevoegen aan {{ $domain->name }}</summary>
 <form method="POST" class="ed-form" action="{{ route($platform ? 'platform.education.grades.save' : 'school.education.grades.save', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <input type="hidden" name="education_domain_id" value="{{ $domain->id }}">
 <label>Graadcode<select name="grade_code"><option value="1">1 — 1e graad</option><option value="2">2 — 2e graad</option><option value="3">3 — 3e graad</option><option value="4">4 — 4e graad</option><option value="S">S — Specialisatie</option><option value="C">C — Kortlopend</option></select></label>
