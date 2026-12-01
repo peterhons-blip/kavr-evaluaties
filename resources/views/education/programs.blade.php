@@ -181,10 +181,10 @@
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.years.store' : 'school.education.years.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Opleiding<select name="education_program_id" id="ep-year-program" required><option value="">Kies opleiding</option>@foreach($programs as $program)<option value="{{ $program->id }}">{{ $program->name }}</option>@endforeach</select></label>
 <label>Optie<select name="education_option_id" id="ep-year-option"><option value="">Geen optie</option>@foreach($programs as $program)@foreach($program->options as $option)<option value="{{ $option->id }}" data-program="{{ $program->id }}">{{ $option->name }}</option>@endforeach @endforeach</select></label>
-<label>Leerjaarcode<input name="code" required placeholder="Bijv. 3.2"></label>
+<label>Leerjaarcodes<input name="code" required maxlength="200" placeholder="Bijv. 4.1, 4.2, 4.3"><small>Meerdere leerjaren tegelijk? Scheid ze met een komma. Eén code mag ook.</small></label>
 
 
-<button class="btn">Leerjaar toevoegen</button></form>@endif
+<button class="btn">Leerjaar(en) toevoegen</button></form>@endif
 @foreach($programs as $program)@foreach($program->gradeYears as $year)
 <div class="ed-item"><strong>{{ $program->name }} / {{ $year->option?->name ?: 'Algemeen' }} / {{ $year->code }}</strong>
 @if($canManage)<form class="ed-form" method="POST" action="{{ route($platform ? 'platform.education.years.update' : 'school.education.years.update', ($platform ? ['school_id'=>$school->id] : []) + ['gradeYear'=>$year->id]) }}">@csrf @method('PUT')
