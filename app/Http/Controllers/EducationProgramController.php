@@ -38,17 +38,34 @@ class EducationProgramController extends Controller
 
     private function done(Request $r, School $school, string $message): RedirectResponse
     {
-        return redirect()->route($this->platform($r) ? 'platform.education.programs' : 'school.education.programs',
-            $this->platform($r) ? ['school_id' => $school->id] : [])->with('success', $message);
+        // Blijf na opslaan bij het onderdeel waaraan de gebruiker werkte.
+        $route = (string) $r->route()?->getName();
+        $section = match (true) {
+            str_contains($route, '.grades.') => 'grades',
+            str_contains($route, '.options.') => 'options',
+            str_contains($route, '.years.') => 'years',
+            str_contains($route, '.offerings.') => 'offerings',
+            default => 'programs',
+        };
+        $params = ($this->platform($r) ? ['school_id' => $school->id] : [])
+            + ['section' => $section];
+
+        return redirect()->to(route(
+            $this->platform($r) ? 'platform.education.programs' : 'school.education.programs',
+            $params
+        ).'#ed-'.$section)->with('success', $message);
     }
 
     public function index(Request $request): View
     {
         $school = $this->school($request);
         $platform = $this->platform($request);
+        $section = $request->validate([
+            'section' => ['nullable', Rule::in(['all', 'grades', 'programs', 'options', 'years', 'offerings'])],
+        ])['section'] ?? 'all';
         return view('education.programs', [
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
-            'school' => $school, 'platform' => $platform,
+            'school' => $school, 'platform' => $platform, 'section' => $section,
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => EducationDomain::where('school_id', $school->id)->orderBy('name')->get(),
             'domainGrades' => EducationDomainGrade::where('school_id', $school->id)->with('domain')->orderBy('grade_code')->get()->groupBy('education_domain_id'),
