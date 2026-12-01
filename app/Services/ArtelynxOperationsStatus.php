@@ -6,7 +6,7 @@ class ArtelynxOperationsStatus
 {
     public function read(string $name): ?array
     {
-        if (!preg_match('/\A(?:server-health|backup-status|backup-run-\d{8}T\d{9}Z)\.json\z/D',$name)) return null;
+        if (!preg_match('/\A(?:server-health|scheduled-tasks|backup-status|backup-run-\d{8}T\d{9}Z)\.json\z/D',$name)) return null;
         $dir=config('artelynx_operations.status_directory');
         if (!$dir) return null;
         $path=rtrim($dir,'/\\').DIRECTORY_SEPARATOR.$name;
@@ -18,6 +18,21 @@ class ArtelynxOperationsStatus
         if ($age < -60) return null;
         $data['age']=max(0,$age);
         return $data;
+    }
+
+    public function scheduledTasks(): ?array
+    {
+        $data=$this->read('scheduled-tasks.json');
+        if (!$data || !is_array($data['tasks']??null)) return null;
+        $names=['Artelynx - Systeemprestaties','Artelynx - Databankback-up','Artelynx - Bestandsback-up'];
+        $tasks=[];
+        foreach ($names as $name) {
+            $row=collect($data['tasks'])->first(fn($item)=>is_array($item) && ($item['name']??null)===$name);
+            if (!$row) continue;
+            $state=in_array($row['state']??null,['Ready','Running','Disabled','Queued','Unknown','NotConfigured'],true) ? $row['state'] : 'Unknown';
+            $tasks[]=['name'=>$name,'state'=>$state,'last'=>is_string($row['last']??null)?$row['last']:null,'next'=>is_string($row['next']??null)?$row['next']:null,'result'=>is_int($row['result']??null)?$row['result']:null,'missed'=>is_int($row['missed']??null)?$row['missed']:null];
+        }
+        return ['age'=>$data['age'],'tasks'=>$tasks];
     }
 
     public function health(): ?array
