@@ -54,28 +54,32 @@ class EducationCatalogController extends Controller
             'domain_id' => ['nullable','integer'],
             'status' => ['nullable', Rule::in(['all','active','inactive'])],
             'sort' => ['nullable', Rule::in(['domain','name','status','option'])],
-            'option_id' => ['nullable','integer'],
+            'option_name' => ['nullable','string','max:150'],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
         ]);
         $search = trim($filters['q'] ?? '');
         $selectedDomain = $filters['domain_id'] ?? null;
-        $selectedOption = $filters['option_id'] ?? null;
+        $selectedOption = $filters['option_name'] ?? null;
         $statusFilter = $filters['status'] ?? 'all';
         $sort = $filters['sort'] ?? 'domain';
         $direction = $filters['direction'] ?? 'asc';
         if ($selectedDomain !== null) {
             EducationDomain::where('school_id', $school->id)->findOrFail($selectedDomain);
         }
-        if ($selectedOption !== null) {
-            EducationOption::where('school_id', $school->id)->findOrFail($selectedOption);
+        if ($selectedOption !== null && ! EducationOption::where('school_id', $school->id)->where('name', $selectedOption)->exists()) {
+            abort(422, 'Ongeldige optie.');
         }
         $options = EducationOption::where('school_id', $school->id)
             ->with('program.domain')->orderBy('name')->get();
+        $optionChoices = $options->unique(fn ($option) => $option->program?->education_domain_id.'|'.mb_strtolower($option->name))->values();
         $domains = EducationDomain::where('school_id', $school->id)
             ->withCount('subjects')->orderBy('name')->get();
         $subjectsQuery = EducationSubject::where('school_id', $school->id)
             ->with(['domain','option.program'])
-            ->when($selectedOption !== null, fn ($q) => $q->where('education_option_id', $selectedOption))
+            ->when($selectedOption !== null, fn ($q) => $q->where(function ($nested) use ($selectedOption) {
+                $nested->where('option_name', $selectedOption)
+                    ->orWhereHas('option', fn ($option) => $option->where('name', $selectedOption));
+            }))
             ->when($selectedDomain !== null, fn ($q) => $q->where('education_domain_id', $selectedDomain))
             ->when($statusFilter !== 'all', fn ($q) => $q->where('is_active', $statusFilter === 'active'))
             ->when($search !== '', function ($q) use ($search) {
@@ -83,6 +87,7 @@ class EducationCatalogController extends Controller
                 $q->where(fn ($nested) => $nested->where('name', 'like', $term)
                     ->orWhere('code', 'like', $term)
                     ->orWhere('discipline', 'like', $term)
+                    ->orWhere('option_name', 'like', $term)
                     ->orWhereHas('option', fn ($option) => $option->where('name', 'like', $term))
                     ->orWhereHas('domain', fn ($domain) => $domain->where('name', 'like', $term)));
             });
@@ -91,8 +96,7 @@ class EducationCatalogController extends Controller
                 ->whereColumn('education_domains.id', 'education_subjects.education_domain_id'), $direction)
                 ->orderBy('name');
         } elseif ($sort === 'option') {
-            $subjectsQuery->orderBy(EducationOption::select('name')
-                ->whereColumn('education_options.id', 'education_subjects.education_option_id'), $direction)->orderBy('name');
+            $subjectsQuery->orderBy('option_name', $direction)->orderBy('name');
         } elseif ($sort === 'status') {
             $subjectsQuery->orderBy('is_active', $direction)->orderBy('name');
         } else {
@@ -107,7 +111,7 @@ class EducationCatalogController extends Controller
             'school' => $school, 'platform' => $platform,
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
-            'domains' => $domains, 'options' => $options, 'subjects' => $subjects, 'canManage' => $canManage,
+            'domains' => $domains, 'options' => $options, 'optionChoices' => $optionChoices, 'subjects' => $subjects, 'canManage' => $canManage,
             'catalogFilters' => compact('search','selectedDomain','selectedOption','statusFilter','sort','direction'),
         ]);
     }
@@ -152,12 +156,28 @@ class EducationCatalogController extends Controller
         return $option->id;
     }
 
+    /** A vak-optie is a school/domain-wide label, not a particular program. */
+    private function validOptionName(School $school, int $domainId, ?string $name): ?string
+    {
+        $name = trim($name ?? '');
+        if ($name === '') return null;
+        $option = EducationOption::where('school_id', $school->id)
+            ->where('name', $name)
+            ->whereHas('program', fn ($q) => $q->where('school_id', $school->id)->where('education_domain_id', $domainId))
+            ->first();
+        if (! $option) {
+            throw ValidationException::withMessages(['option_name' => 'De gekozen optie hoort niet bij dit domein of deze academie.']);
+        }
+        return $option->name;
+    }
+
     public function storeSubject(Request $request): RedirectResponse
     {
         [$school] = $this->context($request, true);
         $data = $request->validate([
             'education_domain_id' => ['required', 'integer'],
             'education_option_id' => ['nullable','integer'],
+            'option_name' => ['nullable','string','max:150'],
             'name' => ['required', 'string', 'max:200'],
             'code' => ['nullable', 'string', 'max:60'],
             'discipline' => ['nullable', 'string', 'max:120'],
@@ -165,7 +185,13 @@ class EducationCatalogController extends Controller
         ]);
         $domain = EducationDomain::where('school_id', $school->id)
             ->whereKey($data['education_domain_id'])->firstOrFail();
-        $data['education_option_id'] = $this->validOption($school, (int) $domain->id, isset($data['education_option_id']) ? (int) $data['education_option_id'] : null);
+        if (! empty($data['education_option_id'])) {
+            $optionId = $this->validOption($school, (int) $domain->id, (int) $data['education_option_id']);
+            $data['option_name'] = EducationOption::findOrFail($optionId)->name;
+        } else {
+            $data['option_name'] = $this->validOptionName($school, (int) $domain->id, $data['option_name'] ?? null);
+            $data['education_option_id'] = null;
+        }
         if (! $domain->is_active) {
             throw ValidationException::withMessages(['education_domain_id' => 'Kies een actief domein.']);
         }
@@ -173,7 +199,7 @@ class EducationCatalogController extends Controller
             ->where('education_domain_id', $domain->id)
             ->where('name', $data['name'])
             ->where('discipline', $data['discipline'] ?? null)
-            ->where('education_option_id', $data['education_option_id'])->exists();
+            ->where('option_name', $data['option_name'])->exists();
         if ($exists) {
             throw ValidationException::withMessages(['name' => 'Dit vak bestaat al in dit domein.']);
         }
@@ -192,6 +218,7 @@ class EducationCatalogController extends Controller
         $data = $request->validate([
             'education_domain_id' => ['required', 'integer'],
             'education_option_id' => ['nullable','integer'],
+            'option_name' => ['nullable','string','max:150'],
             'name' => ['required', 'string', 'max:200'],
             'code' => ['nullable', 'string', 'max:60'],
             'discipline' => ['nullable', 'string', 'max:120'],
@@ -200,12 +227,18 @@ class EducationCatalogController extends Controller
         ]);
         EducationDomain::where('school_id', $school->id)
             ->whereKey($data['education_domain_id'])->firstOrFail();
-        $data['education_option_id'] = $this->validOption($school, (int) $data['education_domain_id'], isset($data['education_option_id']) ? (int) $data['education_option_id'] : null);
+        if (! empty($data['education_option_id'])) {
+            $optionId = $this->validOption($school, (int) $data['education_domain_id'], (int) $data['education_option_id']);
+            $data['option_name'] = EducationOption::findOrFail($optionId)->name;
+        } else {
+            $data['option_name'] = $this->validOptionName($school, (int) $data['education_domain_id'], $data['option_name'] ?? null);
+            $data['education_option_id'] = null;
+        }
         $exists = EducationSubject::where('school_id', $school->id)
             ->where('education_domain_id', $data['education_domain_id'])
             ->where('name', $data['name'])
             ->where('discipline', $data['discipline'] ?? null)
-            ->where('education_option_id', $data['education_option_id'])
+            ->where('option_name', $data['option_name'])
             ->whereKeyNot($subject->id)->exists();
         if ($exists) {
             throw ValidationException::withMessages(['name' => 'Dit vak bestaat al in dit domein.']);
