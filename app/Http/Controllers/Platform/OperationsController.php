@@ -69,6 +69,27 @@ class OperationsController extends Controller
         return redirect()->route('platform.operations.performance', ['period'=>'baseline']);
     }
 
+    public function security(Request $request)
+    {
+        $checks = [
+            ['Productieomgeving', app()->environment('production'), 'APP_ENV=production'],
+            ['Debugmodus uit', !config('app.debug'), 'APP_DEBUG=false'],
+            ['HTTPS-verzoek', $request->isSecure(), 'Controleer TLS en eventuele vertrouwde reverse proxy.'],
+            ['HTTPS-applicatie-URL', parse_url((string)config('app.url'), PHP_URL_SCHEME)==='https', 'APP_URL=https://www.artelynx.be'],
+            ['Secure sessiecookie', config('session.secure')===true, 'SESSION_SECURE_COOKIE=true op HTTPS-productie.'],
+            ['HttpOnly sessiecookie', config('session.http_only')===true, 'SESSION_HTTP_ONLY=true'],
+            ['SameSite sessiecookie', in_array(config('session.same_site'), ['lax','strict'], true), 'SESSION_SAME_SITE=lax of strict'],
+            ['Versleutelde sessieopslag', config('session.encrypt')===true, 'SESSION_ENCRYPT=true; bestaande sessies worden ongeldig.'],
+            ['Applicatiesleutel aanwezig', filled(config('app.key')), 'Controleert alleen aanwezigheid, nooit de sleutel zelf.'],
+            ['Configuratiecache', app()->configurationIsCached(), 'php artisan config:cache'],
+            ['Routecache', app()->routesAreCached(), 'php artisan route:cache'],
+            ['Beveiligde sessieroutes', in_array('auth.session', $request->route()->gatherMiddleware(), true), 'Wachtwoordhashcontrole op deze beheerroute.'],
+            ['Securityheader-middleware', in_array(\App\Http\Middleware\ArtelynxSecurityHeaders::class, $request->route()->gatherMiddleware(), true) || in_array('web',$request->route()->gatherMiddleware(),true) && in_array(\App\Http\Middleware\ArtelynxSecurityHeaders::class, app('router')->getMiddlewareGroups()['web'] ?? [], true), 'Registratie gecontroleerd; controleer ook de externe HTTP-respons.'],
+        ];
+        return response()->view('platform.operations.security', compact('checks'))
+            ->header('Cache-Control','private, no-store');
+    }
+
     public function backups(ArtelynxOperationsStatus $ops)
     {
         $backup=$ops->backup();
