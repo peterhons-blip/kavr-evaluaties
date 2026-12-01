@@ -45,6 +45,9 @@
         body {
             margin: 0;
             min-height: 100vh;
+            display: grid;
+            grid-template-columns: 250px minmax(0, 1fr);
+            align-items: stretch;
             overflow-x: hidden;
             background: var(--background);
             color: var(--text);
@@ -58,12 +61,13 @@
         ======================================== */
 
         .sidebar {
-            position: absolute;
-            top: 0;
-            left: 0;
+            position: static;
+            grid-column: 1;
+            grid-row: 1;
             min-height: 100vh;
             height: auto;
-            width: 250px;
+            width: 100%;
+            min-width: 0;
             display: flex;
             flex-direction: column;
             background: var(--navy);
@@ -193,13 +197,14 @@
 
         .main-wrapper {
             display: flex;
+            grid-column: 2;
+            grid-row: 1;
             flex-direction: column;
             min-height: 100vh;
             min-width: 0;
-            max-width: calc(100vw - 250px);
-            width: calc(100vw - 250px);
-            margin-left: 250px;
-            overflow-x: hidden;
+            width: 100%;
+            max-width: 100%;
+            margin-left: 0;
         }
 
         /* ========================================
@@ -383,9 +388,11 @@
         ======================================== */
 
         @media (max-width: 1000px) {
-
+            body {
+                grid-template-columns: 78px minmax(0, 1fr);
+            }
             .sidebar {
-                width: 78px;
+                width: 100%;
             }
 
             .sidebar-brand {
@@ -415,9 +422,9 @@
             }
 
             .main-wrapper {
-                max-width: calc(100vw - 78px);
-                width: calc(100vw - 78px);
-                margin-left: 78px;
+                max-width: 100%;
+                width: 100%;
+                margin-left: 0;
             }
 
             .topbar {
@@ -434,7 +441,9 @@
         ======================================== */
 
         @media (max-width: 650px) {
-
+            body {
+                display: block;
+            }
             .sidebar {
                 position: static;
                 min-height: 0;
