@@ -190,14 +190,15 @@
                     'programs'=>['Studierichtingen','♧'],
                     'options'=>['Opties','⌘'],
                     'years'=>['Leerjaren','▤'],
-                    'offerings'=>['Vakken koppelen','⊞'],
-                ] as $key=>$nav)
+                        ] as $key=>$nav)
                     <a class="nav-link {{ request()->routeIs('school.education.programs') && request('section','all')===$key ? 'active' : '' }}"
                        href="{{ route('school.education.programs', ['section'=>$key]) }}"
                        @if(request()->routeIs('school.education.programs') && request('section','all')===$key) aria-current="page" @endif>
                        <span class="nav-icon">{{ $nav[1] }}</span> {{ $nav[0] }}
                     </a>
                 @endforeach
+                <a class="nav-link {{ request()->routeIs('school.education.programs') && request('section')==='offerings' ? 'active' : '' }}"
+                   href="{{ route('school.education.programs', ['section'=>'programs']) }}#vakken"><span class="nav-icon">⊞</span> Vakken koppelen</a>
                 <a class="nav-link {{ request()->routeIs('school.education.imports*') ? 'active' : '' }}"
                    href="{{ route('school.education.imports', ['mode'=>'subjects']) }}"><span class="nav-icon">⇩</span> Leerling-vakken importeren</a>
             @endif
