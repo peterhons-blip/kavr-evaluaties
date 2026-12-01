@@ -60,6 +60,7 @@ class LearningGoalController extends Controller
             'q' => ['nullable','string','max:120'],
             'status' => ['nullable',Rule::in(['all','active','inactive'])],
         ]);
+        $filters['status'] = $filters['status'] ?? 'active';
         $competencies = CoreCompetency::where('school_id',$school->id)->withCount('goals')->orderBy('sort_order')->orderBy('code')->get();
         $domains = EducationDomain::where('school_id',$school->id)->orderBy('name')->get();
         $subjects = EducationSubject::where('school_id',$school->id)->with('domain')->orderBy('name')->get();
@@ -69,7 +70,7 @@ class LearningGoalController extends Controller
             ->when(($filters['grade'] ?? null) === 'general', fn ($q) => $q->whereNull('grade_code'))
             ->when(!empty($filters['grade']) && $filters['grade'] !== 'general', fn ($q) => $q->where('grade_code',$filters['grade']))
             ->when(!empty($filters['type']),fn ($q)=>$q->where(fn ($scope)=>$scope->where('evaluation_type',$filters['type'])->orWhereNull('evaluation_type')))
-            ->when(($filters['status'] ?? 'all') !== 'all',fn ($q)=>$q->where('is_active',$filters['status']==='active'))
+            ->when($filters['status'] !== 'all',fn ($q)=>$q->where('is_active',$filters['status']==='active'))
             ->when(!empty($filters['q']),fn ($q)=>$q->where('description','like','%'.addcslashes($filters['q'],'%_\\').'%'))
             ->orderByRaw("CASE grade_code WHEN '1' THEN 1 WHEN '2' THEN 2 WHEN '3' THEN 3 WHEN '4' THEN 4 WHEN 'S' THEN 5 WHEN 'C' THEN 6 ELSE 7 END")
             ->orderBy('core_competency_id')->orderBy('sort_order')->orderBy('id')->paginate(35)->withQueryString();
@@ -79,7 +80,7 @@ class LearningGoalController extends Controller
             'competencies'=>$competencies,'domains'=>$domains,'subjects'=>$subjects,
             'goals'=>$goals,'filters'=>$filters,
             'gradeLabels'=>['1'=>'1e graad','2'=>'2e graad','3'=>'3e graad','4'=>'4e graad','S'=>'Specialisatie','C'=>'Kortlopende opleiding','general'=>'Algemeen (alle graden)'],
-            'gradeCounts'=>LearningGoal::where('school_id',$school->id)->selectRaw('grade_code, COUNT(*) AS total')->groupBy('grade_code')->get()->mapWithKeys(fn ($row) => [$row->grade_code ?? 'general' => (int)$row->total]),
+            'gradeCounts'=>LearningGoal::where('school_id',$school->id)->when($filters['status'] !== 'all', fn ($q) => $q->where('is_active', $filters['status'] === 'active'))->selectRaw('grade_code, COUNT(*) AS total')->groupBy('grade_code')->get()->mapWithKeys(fn ($row) => [$row->grade_code ?? 'general' => (int)$row->total]),
         ]);
     }
 
