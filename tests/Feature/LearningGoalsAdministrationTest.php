@@ -40,12 +40,12 @@ class LearningGoalsAdministrationTest extends TestCase
         $admin=$this->administrator($school);
         $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
 
-        $this->assertSame(6,CoreCompetency::where('school_id',$school->id)->count());
-        $this->assertSame(6,CoreCompetency::where('school_id',$other->id)->count());
+        $this->assertSame(0,CoreCompetency::where('school_id',$school->id)->count());
+        $this->assertSame(0,CoreCompetency::where('school_id',$other->id)->count());
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
             ->get(route('school.education.goals'))
             ->assertOk()->assertSee('Kerncompetenties en leerdoelen')
-            ->assertSee('Individuele gedrevenheid tonen')->assertSee('Leerdoelen importeren uit CSV');
+            ->assertDontSee('Individuele gedrevenheid tonen')->assertDontSee('Leerdoelen importeren uit CSV');
         $this->actingAs($platform)
             ->get(route('platform.education.goals',['school_id'=>$school->id]))
             ->assertOk()->assertSee('Kerncompetenties en leerdoelen');
@@ -57,8 +57,8 @@ class LearningGoalsAdministrationTest extends TestCase
         $other=$this->academy('GOAL-D');
         $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
         $foreign=EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
-        $competency=CoreCompetency::where('school_id',$school->id)->where('code','3.0')->firstOrFail();
-        $foreignComp=CoreCompetency::where('school_id',$other->id)->where('code','3.0')->firstOrFail();
+        $competency=CoreCompetency::create(['school_id'=>$school->id,'code'=>'3.0','name'=>'Vakdeskundigheid inzetten','sort_order'=>3,'is_active'=>true]);
+        $foreignComp=CoreCompetency::create(['school_id'=>$other->id,'code'=>'3.0','name'=>'Eigen competentie','sort_order'=>3,'is_active'=>true]);
         $admin=$this->administrator($school);
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
             ->post(route('school.education.goals.store'),[
@@ -101,6 +101,9 @@ class LearningGoalsAdministrationTest extends TestCase
         $admin=$this->administrator($school);
         EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
         EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        foreach (['1.0'=>'Individuele gedrevenheid tonen','3.0'=>'Vakdeskundigheid inzetten'] as $code=>$name) {
+            CoreCompetency::create(['school_id'=>$school->id,'code'=>$code,'name'=>$name,'sort_order'=>(int)$code,'is_active'=>true]);
+        }
         $csv="competency_code;competency_name;goal;domain;grade_code;evaluation_type;source\n"
             ."1.0;Individuele gedrevenheid tonen;Je toont betrokkenheid.;Muziek;2;ICJ;ICJ Muziek graad 2\n"
             ."3.0;Vakdeskundigheid inzetten;Je oefent regelmatig.;Muziek;2;ICJ;ICJ Muziek graad 2\n";
