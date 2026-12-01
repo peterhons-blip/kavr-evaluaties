@@ -6,6 +6,8 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentSchoolYear;
 use App\Models\StudentProgramEnrollment;
+use App\Models\StudentSubjectEnrollment;
+use App\Models\EducationSubject;
 use App\Models\EducationGradeYear;
 use App\Models\SchoolLocation;
 use App\Support\AccessAudit;
@@ -198,12 +200,16 @@ class StudentController extends Controller
         $school = $this->school($request, 'students.manage');
         abort_unless((int) $student->school_id === (int) $school->id, 404);
         $student->load(['schoolYears' => fn ($q) => $q->orderByDesc('school_year')
-            ->with(['programs.gradeYear.program.domain', 'programs.gradeYear.option'])]);
+            ->with(['programs.gradeYear.program.domain', 'programs.gradeYear.option',
+                'subjects.subject.domain', 'subjects.assignments.teacher', 'subjects.assignments.location'])]);
+        $subjects = EducationSubject::where('school_id', $school->id)
+            ->where('is_active', true)->with('domain')->orderBy('name')->get();
         $gradeYears = EducationGradeYear::where('school_id', $school->id)
             ->with(['program.domain', 'option'])->orderBy('code')->get();
         return view('students.form', $this->base($request, $school) + [
             'student' => $student,
             'gradeYears' => $gradeYears,
+            'subjects' => $subjects,
         ]);
     }
 
@@ -215,6 +221,49 @@ class StudentController extends Controller
         AccessAudit::record('school.student.updated', $school, null, ['student_id' => $student->id]);
         return redirect()->route($this->routeName($request, 'index'), $this->params($request, $school))
             ->with('success', 'Leerling bijgewerkt.');
+    }
+
+    /** Schoolgebonden handmatige vakinschrijving naast de DKO3-import. */
+    public function storeSubjectEnrollment(Request $request, Student $student): RedirectResponse
+    {
+        $school = $this->school($request, 'students.manage');
+        abort_unless((int) $student->school_id === (int) $school->id, 404);
+        $data = $request->validate([
+            'student_school_year_id' => ['required','integer'],
+            'education_subject_id' => ['required','integer'],
+        ]);
+        $schoolYear = StudentSchoolYear::where('school_id', $school->id)
+            ->where('student_id', $student->id)->findOrFail($data['student_school_year_id']);
+        $subject = EducationSubject::where('school_id', $school->id)
+            ->where('is_active', true)->findOrFail($data['education_subject_id']);
+        $enrollment = StudentSubjectEnrollment::firstOrCreate([
+            'student_school_year_id' => $schoolYear->id,
+            'education_subject_id' => $subject->id,
+        ], ['school_id' => $school->id, 'is_active' => true]);
+        if (! $enrollment->is_active) $enrollment->update(['is_active' => true]);
+        AccessAudit::record('student.subject_enrollment.saved', $school, null, [
+            'student_id' => $student->id, 'enrollment_id' => $enrollment->id,
+        ]);
+        return redirect()->route($this->routeName($request, 'edit'),
+            $this->params($request, $school, ['student' => $student->id]))
+            ->with('success', 'Vakinschrijving opgeslagen.');
+    }
+
+    /** Afsluiten zonder verlies van DKO3- of leerlinghistoriek. */
+    public function updateSubjectEnrollment(Request $request, StudentSubjectEnrollment $enrollment): RedirectResponse
+    {
+        $school = $this->school($request, 'students.manage');
+        abort_unless((int) $enrollment->school_id === (int) $school->id, 404);
+        $year = StudentSchoolYear::where('school_id', $school->id)
+            ->findOrFail($enrollment->student_school_year_id);
+        $data = $request->validate(['is_active' => ['required','boolean']]);
+        $enrollment->update(['is_active' => (bool) $data['is_active']]);
+        AccessAudit::record('student.subject_enrollment.updated', $school, null, [
+            'student_id' => $year->student_id, 'enrollment_id' => $enrollment->id,
+        ]);
+        return redirect()->route($this->routeName($request, 'edit'),
+            $this->params($request, $school, ['student' => $year->student_id]))
+            ->with('success', 'Vakinschrijving bijgewerkt.');
     }
 
     /**
