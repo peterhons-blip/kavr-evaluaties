@@ -13,14 +13,18 @@ class OperationsController extends Controller
 {
     public function performance(Request $request, ArtelynxPerformanceLogReader $reader, ArtelynxDatabaseIndexAudit $audit, ArtelynxOperationsStatus $ops)
     {
-        $period = $request->validate(['period'=>['nullable','in:15,60,1440,all']])['period'] ?? '60';
+        $period = $request->validate(['period'=>['nullable','in:15,60,1440,all,baseline']])['period'] ?? '60';
+        $baseline = $request->session()->get('artelynx.performance.baseline');
+        if ($period === 'baseline' && !$baseline) $period = '60';
         $rows = [];
         foreach ([now(),now()->subDay()] as $day) {
             $rows = array_merge($rows,$reader->read(storage_path('logs/artelynx-performance-'.$day->format('Y-m-d').'.log')));
         }
         usort($rows,fn($a,$b)=>strcmp($b['at'],$a['at']));
         $rows=array_slice($rows,0,2000);
-        if ($period!=='all') {
+        if ($period === 'baseline') {
+            $rows=array_values(array_filter($rows,fn($row)=>$row['at'] > $baseline));
+        } elseif ($period!=='all') {
             $cutoff=now()->subMinutes((int)$period)->format('Y-m-d H:i:s');
             $rows=array_values(array_filter($rows,fn($row)=>$row['at'] >= $cutoff));
         }
@@ -55,8 +59,14 @@ class OperationsController extends Controller
         $disk=@disk_free_space(storage_path());
         $host=config('database.connections.'.config('database.default').'.host');
         $local=in_array($host,['127.0.0.1','localhost','::1'],true);
-        return response()->view('platform.operations.performance',compact('rows','summary','hourly','repeated','errors','recent','period','version','latency','size','inventory','indexes','tableSizes','databaseError','driver','health','disk','local'))
+        return response()->view('platform.operations.performance',compact('rows','summary','hourly','repeated','errors','recent','period','baseline','version','latency','size','inventory','indexes','tableSizes','databaseError','driver','health','disk','local'))
             ->header('Cache-Control','private, no-store');
+    }
+
+    public function startBaseline(Request $request)
+    {
+        $request->session()->put('artelynx.performance.baseline', now()->format('Y-m-d H:i:s'));
+        return redirect()->route('platform.operations.performance', ['period'=>'baseline']);
     }
 
     public function backups(ArtelynxOperationsStatus $ops)
