@@ -98,6 +98,7 @@ class LearningGoalController extends Controller
                 $data['code'] = \Illuminate\Support\Str::random(20);
             } while (CoreCompetency::where('school_id', $school->id)->where('code', $data['code'])->exists());
         }
+        $data['sort_order'] ??= 0;
         $competency=CoreCompetency::create($data+['school_id'=>$school->id,'is_active'=>true]);
         AccessAudit::record('education.competency.created',$school,null,['competency_id'=>$competency->id]);
         return $this->back($request,$school)->with('success','Kerncompetentie toegevoegd.');
@@ -114,6 +115,7 @@ class LearningGoalController extends Controller
             'is_active'=>['required','boolean'],
             'sort_order'=>['nullable','integer','min:0','max:999'],
         ]);
+        $data['sort_order'] ??= $competency->sort_order;
         $competency->update($data);
         AccessAudit::record('education.competency.updated',$school,null,['competency_id'=>$competency->id]);
         return $this->back($request,$school)->with('success','Kerncompetentie bijgewerkt.');
@@ -123,7 +125,7 @@ class LearningGoalController extends Controller
     {
         $data=$request->validate([
             'core_competency_id'=>['required','integer'],
-            'description'=>['required','string','max:3000'],
+            'description'=>['required','string',$goal ? 'max:3000' : 'max:300000'],
             'education_domain_id'=>['nullable','integer'],
             'grade_code'=>['nullable',Rule::in(['1','2','3','4','C','S'])],
             'education_subject_id'=>['nullable','integer'],
@@ -147,6 +149,7 @@ class LearningGoalController extends Controller
         $data['evaluation_type'] = $data['evaluation_type'] ?? null;
         $data['education_subject_id'] = $data['education_subject_id'] ?? null;
         $data['education_domain_id'] = $data['education_domain_id'] ?? null;
+        $data['sort_order'] ??= $goal?->sort_order ?? 0;
         return $data;
     }
 
@@ -154,9 +157,37 @@ class LearningGoalController extends Controller
     {
         $school=$this->school($request,true);
         $data=$this->goalData($request,$school);
-        $goal=LearningGoal::create($data+['school_id'=>$school->id,'is_active'=>true]);
-        AccessAudit::record('education.goal.created',$school,null,['goal_id'=>$goal->id]);
-        return $this->back($request,$school)->with('success','Leerdoel toegevoegd.');
+        $lines = preg_split('/\R/u', $data['description']);
+        $lines = array_values(array_filter(array_map('trim', $lines ?: []), fn ($line) => $line !== ''));
+        if (!$lines || count($lines)>100) {
+            throw ValidationException::withMessages(['description'=>'Geef 1 tot 100 leerdoelen in, één per regel.']);
+        }
+        foreach ($lines as $index => $line) {
+            if (mb_strlen($line)>3000) {
+                throw ValidationException::withMessages(['description'=>'Leerdoel '.($index+1).' is te lang (maximaal 3.000 tekens).']);
+            }
+        }
+        unset($data['description'], $data['is_active']);
+        $added=0;
+        DB::transaction(function () use ($data,$lines,$school,&$added) {
+            foreach ($lines as $line) {
+                $exists=LearningGoal::where('school_id',$school->id)
+                    ->where('core_competency_id',$data['core_competency_id'])
+                    ->where('description',$line)
+                    ->where('education_domain_id',$data['education_domain_id'])
+                    ->where('grade_code',$data['grade_code'])
+                    ->where('education_subject_id',$data['education_subject_id'])
+                    ->where('evaluation_type',$data['evaluation_type'])->exists();
+                if ($exists) continue;
+                $goal=LearningGoal::create($data+['school_id'=>$school->id,'description'=>$line,'is_active'=>true]);
+                AccessAudit::record('education.goal.created',$school,null,['goal_id'=>$goal->id]);
+                $added++;
+            }
+        });
+        $skipped=count($lines)-$added;
+        $message=$added===1 ? '1 leerdoel toegevoegd.' : $added.' leerdoelen toegevoegd.';
+        if ($skipped) $message.=' '.$skipped.' bestaande of dubbele leerdoelen overgeslagen.';
+        return $this->back($request,$school)->with('success',$message);
     }
 
     public function updateGoal(Request $request, LearningGoal $goal): RedirectResponse
