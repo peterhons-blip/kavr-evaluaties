@@ -1,0 +1,122 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\CoreCompetency;
+use App\Models\EducationDomain;
+use App\Models\LearningGoal;
+use App\Models\School;
+use App\Models\User;
+use App\Support\SchoolRoleCatalog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+class LearningGoalsAdministrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function academy(string $code): School
+    {
+        $school=School::create([
+            'name'=>'Academie '.$code,'code'=>$code,
+            'slug'=>strtolower($code),'country_code'=>'BE','is_active'=>true,
+        ]);
+        SchoolRoleCatalog::ensureFor($school);
+        return $school;
+    }
+
+    private function administrator(School $school): User
+    {
+        $user=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
+        $user->schools()->attach($school->id,['role'=>'school_admin','is_active'=>true]);
+        return $user;
+    }
+
+    public function test_both_admins_can_open_same_scoped_goal_library(): void
+    {
+        $school=$this->academy('GOAL-A');
+        $other=$this->academy('GOAL-B');
+        $admin=$this->administrator($school);
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+
+        $this->assertSame(6,CoreCompetency::where('school_id',$school->id)->count());
+        $this->assertSame(6,CoreCompetency::where('school_id',$other->id)->count());
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->get(route('school.education.goals'))
+            ->assertOk()->assertSee('Kerncompetenties en leerdoelen')
+            ->assertSee('Individuele gedrevenheid tonen')->assertSee('Leerdoelen importeren uit CSV');
+        $this->actingAs($platform)
+            ->get(route('platform.education.goals',['school_id'=>$school->id]))
+            ->assertOk()->assertSee('Kerncompetenties en leerdoelen');
+    }
+
+    public function test_goals_support_common_or_restricted_applicability_and_stay_scoped(): void
+    {
+        $school=$this->academy('GOAL-C');
+        $other=$this->academy('GOAL-D');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $foreign=EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        $competency=CoreCompetency::where('school_id',$school->id)->where('code','3.0')->firstOrFail();
+        $foreignComp=CoreCompetency::where('school_id',$other->id)->where('code','3.0')->firstOrFail();
+        $admin=$this->administrator($school);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
+            ->post(route('school.education.goals.store'),[
+                'core_competency_id'=>$competency->id,
+                'description'=>'Je oefent met aandacht.',
+            ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('learning_goals',[
+            'school_id'=>$school->id,'description'=>'Je oefent met aandacht.',
+            'education_domain_id'=>null,'grade_code'=>null,'evaluation_type'=>null,
+        ]);
+        $this->post(route('school.education.goals.store'),[
+            'core_competency_id'=>$competency->id,
+            'description'=>'Je ontwikkelt je instrumenttechniek.',
+            'education_domain_id'=>$domain->id,'grade_code'=>'3','evaluation_type'=>'icj',
+        ])->assertSessionHasNoErrors();
+        $this->get(route('school.education.goals',['domain'=>$domain->id]))
+            ->assertOk()->assertSee('Je ontwikkelt je instrumenttechniek.');
+        $this->post(route('school.education.goals.store'),[
+            'core_competency_id'=>$competency->id,
+            'description'=>'Mag niet','education_domain_id'=>$foreign->id,
+        ])->assertNotFound();
+        $this->post(route('school.education.goals.store'),[
+            'core_competency_id'=>$foreignComp->id,'description'=>'Mag niet',
+        ])->assertNotFound();
+        $goal=LearningGoal::where('school_id',$school->id)->where('description','Je ontwikkelt je instrumenttechniek.')->firstOrFail();
+        $this->put(route('school.education.goals.update',['goal'=>$goal->id]),[
+            'core_competency_id'=>$competency->id,'description'=>'Aangepast leerdoel',
+            'is_active'=>'0',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('learning_goals',[
+            'id'=>$goal->id,'description'=>'Aangepast leerdoel','is_active'=>false,
+        ]);
+        $this->assertSame(0,LearningGoal::where('school_id',$other->id)->count());
+    }
+
+    public function test_csv_import_is_replayable_and_rejects_foreign_domains_atomically(): void
+    {
+        $school=$this->academy('GOAL-CSV');
+        $other=$this->academy('GOAL-CSV2');
+        $admin=$this->administrator($school);
+        EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        $csv="competency_code;competency_name;goal;domain;grade_code;evaluation_type;source\n"
+            ."1.0;Individuele gedrevenheid tonen;Je toont betrokkenheid.;Muziek;2;ICJ;ICJ Muziek graad 2\n"
+            ."3.0;Vakdeskundigheid inzetten;Je oefent regelmatig.;Muziek;2;ICJ;ICJ Muziek graad 2\n";
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        for($i=0;$i<2;$i++){
+            $this->post(route('school.education.goals.import'),[
+                'file'=>UploadedFile::fake()->createWithContent('leerdoelen.csv',$csv),
+            ])->assertSessionHasNoErrors();
+        }
+        $this->assertSame(2,LearningGoal::where('school_id',$school->id)->count());
+        $invalid="competency_code;goal;domain;grade_code;evaluation_type\n"
+            ."1.0;Nog een doel;Muziek;2;ICJ\n"
+            ."3.0;Fout domein;Woord;2;ICJ\n";
+        $this->post(route('school.education.goals.import'),[
+            'file'=>UploadedFile::fake()->createWithContent('leerdoelen.csv',$invalid),
+        ])->assertSessionHasErrors('file');
+        $this->assertSame(2,LearningGoal::where('school_id',$school->id)->count());
+    }
+}
