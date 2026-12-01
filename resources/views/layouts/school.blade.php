@@ -191,7 +191,7 @@
                     </a>
                 @endforeach
                 @foreach([
-                    'grades'=>['Graden en trajecten','▦'],
+                    'grades'=>['Graden','▦'],
                     'programs'=>['Studierichtingen','♧'],
                     'options'=>['Opties','⌘'],
                     'years'=>['Leerjaren','▤'],
