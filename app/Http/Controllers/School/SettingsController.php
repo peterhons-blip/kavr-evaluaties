@@ -38,13 +38,16 @@ class SettingsController extends Controller
             'accent_color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'language' => ['required', Rule::in(['nl', 'fr', 'en', 'de'])],
             'timezone' => ['required', Rule::in(['Europe/Brussels', 'Europe/Amsterdam', 'Europe/Paris', 'Europe/Berlin', 'UTC'])],
-            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'image', 'dimensions:max_width=4096,max_height=4096', 'max:2048'],
             'remove_logo' => ['nullable', 'boolean'],
         ]);
         $oldLogo = $school->settings?->logo_path;
         $newLogo = null;
         if ($request->hasFile('logo')) {
             $newLogo = $request->file('logo')->store('school-logos/'.$school->id, 'public');
+            if (!is_string($newLogo) || $newLogo === '') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['logo'=>'Het logo kon niet worden opgeslagen.']);
+            }
         }
         $settings = \Illuminate\Support\Arr::only($data, [
             'slogan', 'subtitle', 'login_description', 'primary_color',
