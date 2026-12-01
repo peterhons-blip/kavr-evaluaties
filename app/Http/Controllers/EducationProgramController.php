@@ -47,6 +47,10 @@ class EducationProgramController extends Controller
             str_contains($route, '.offerings.') => 'offerings',
             default => 'programs',
         };
+        // Vakken worden nu rechtstreeks bij hun studierichting beheerd.
+        if ($section === 'offerings') {
+            $section = 'programs';
+        }
         $params = ($this->platform($r) ? ['school_id' => $school->id] : [])
             + ['section' => $section];
 
@@ -65,6 +69,9 @@ class EducationProgramController extends Controller
         $section = $request->validate([
             'section' => ['nullable', Rule::in(['all', 'grades', 'programs', 'options', 'years', 'offerings'])],
         ])['section'] ?? 'all';
+        if ($section === 'offerings') {
+            $section = 'programs';
+        }
         return view('education.programs', [
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
             'school' => $school, 'platform' => $platform, 'section' => $section,
