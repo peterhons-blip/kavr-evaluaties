@@ -646,6 +646,11 @@
         </a>
         @endforeach
 
+        <a href="{{ route('platform.education.goals', ['school_id'=>request('school_id')]) }}"
+           class="nav-item {{ request()->routeIs('platform.education.goals*') || request()->routeIs('platform.education.competencies.*') ? 'active' : '' }}">
+            <span class="nav-icon">◎</span><span class="nav-text">Kerncompetenties en leerdoelen</span>
+        </a>
+
         <div class="menu-label">BEHEER</div>
 
         <a href="{{ route('platform.permissions.index') }}"
