@@ -40,9 +40,12 @@ class LearningGoalController extends Controller
 
     private function back(Request $request, School $school): RedirectResponse
     {
+        $grade = $request->input('return_grade');
+        $params = $this->isPlatform($request) ? ['school_id'=>$school->id] : [];
+        if (in_array($grade, ['1','2','3','4','C','S','general'], true)) $params['grade'] = $grade;
         return redirect()->route(
             $this->isPlatform($request) ? 'platform.education.goals' : 'school.education.goals',
-            $this->isPlatform($request) ? ['school_id'=>$school->id] : []
+            $params
         );
     }
 
@@ -52,7 +55,7 @@ class LearningGoalController extends Controller
         $filters = $request->validate([
             'competency' => ['nullable','integer'],
             'domain' => ['nullable','integer'],
-            'grade' => ['nullable', Rule::in(['1','2','3','4','C','S'])],
+            'grade' => ['nullable', Rule::in(['1','2','3','4','C','S','general'])],
             'type' => ['nullable', Rule::in(['icj','kcj'])],
             'q' => ['nullable','string','max:120'],
             'status' => ['nullable',Rule::in(['all','active','inactive'])],
@@ -63,16 +66,20 @@ class LearningGoalController extends Controller
         $goals = LearningGoal::where('school_id',$school->id)->with(['competency','domain','subject'])
             ->when(!empty($filters['competency']),fn ($q)=>$q->where('core_competency_id',$filters['competency']))
             ->when(!empty($filters['domain']),fn ($q)=>$q->where(fn ($scope)=>$scope->where('education_domain_id',$filters['domain'])->orWhereNull('education_domain_id')))
-            ->when(!empty($filters['grade']),fn ($q)=>$q->where(fn ($scope)=>$scope->where('grade_code',$filters['grade'])->orWhereNull('grade_code')))
+            ->when(($filters['grade'] ?? null) === 'general', fn ($q) => $q->whereNull('grade_code'))
+            ->when(!empty($filters['grade']) && $filters['grade'] !== 'general', fn ($q) => $q->where('grade_code',$filters['grade']))
             ->when(!empty($filters['type']),fn ($q)=>$q->where(fn ($scope)=>$scope->where('evaluation_type',$filters['type'])->orWhereNull('evaluation_type')))
             ->when(($filters['status'] ?? 'all') !== 'all',fn ($q)=>$q->where('is_active',$filters['status']==='active'))
             ->when(!empty($filters['q']),fn ($q)=>$q->where('description','like','%'.addcslashes($filters['q'],'%_\\').'%'))
+            ->orderByRaw("CASE grade_code WHEN '1' THEN 1 WHEN '2' THEN 2 WHEN '3' THEN 3 WHEN '4' THEN 4 WHEN 'S' THEN 5 WHEN 'C' THEN 6 ELSE 7 END")
             ->orderBy('core_competency_id')->orderBy('sort_order')->orderBy('id')->paginate(35)->withQueryString();
         return view('education.goals', [
             'layout'=>$this->isPlatform($request) ? 'layouts.platform' : 'layouts.school',
             'platform'=>$this->isPlatform($request),'school'=>$school,
             'competencies'=>$competencies,'domains'=>$domains,'subjects'=>$subjects,
             'goals'=>$goals,'filters'=>$filters,
+            'gradeLabels'=>['1'=>'1e graad','2'=>'2e graad','3'=>'3e graad','4'=>'4e graad','S'=>'Specialisatie','C'=>'Kortlopende opleiding','general'=>'Algemeen (alle graden)'],
+            'gradeCounts'=>LearningGoal::where('school_id',$school->id)->selectRaw('grade_code, COUNT(*) AS total')->groupBy('grade_code')->get()->mapWithKeys(fn ($row) => [$row->grade_code ?? 'general' => (int)$row->total]),
         ]);
     }
 
