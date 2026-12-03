@@ -9,6 +9,7 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\EducationCatalogController;
 use App\Http\Controllers\LearningGoalController;
 use App\Http\Controllers\Dko3EducationImportController;
+use App\Http\Controllers\Dko3SubjectWizardController;
 use App\Http\Controllers\EducationProgramController;
 use App\Http\Controllers\Platform\PermissionMatrixController;
 use App\Http\Controllers\Platform\SchoolController;
@@ -112,6 +113,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::put('/school/onderwijsaanbod/leerjaren/{gradeYear}', [EducationProgramController::class, 'updateGradeYear'])->name('school.education.years.update');
 
         Route::get('/school/onderwijsaanbod/import', [Dko3EducationImportController::class, 'form'])->name('school.education.imports');
+        Route::get('/school/onderwijsaanbod/vakkenwizard', [Dko3SubjectWizardController::class, 'index'])->name('school.education.wizard.index');
+        Route::post('/school/onderwijsaanbod/vakkenwizard', [Dko3SubjectWizardController::class, 'start'])->middleware('throttle:10,1')->name('school.education.wizard.start');
+        Route::get('/school/onderwijsaanbod/vakkenwizard/{draft}', [Dko3SubjectWizardController::class, 'show'])->whereNumber('draft')->name('school.education.wizard.show');
+        Route::post('/school/onderwijsaanbod/vakkenwizard/{draft}/save', [Dko3SubjectWizardController::class, 'save'])->whereNumber('draft')->name('school.education.wizard.save');
+        Route::post('/school/onderwijsaanbod/vakkenwizard/{draft}/restart', [Dko3SubjectWizardController::class, 'restart'])->whereNumber('draft')->name('school.education.wizard.restart');
+        Route::post('/school/onderwijsaanbod/vakkenwizard/{draft}/commit', [Dko3SubjectWizardController::class, 'commit'])->whereNumber('draft')->name('school.education.wizard.commit');
+        Route::post('/school/onderwijsaanbod/vakkenwizard/{draft}/cancel', [Dko3SubjectWizardController::class, 'cancel'])->whereNumber('draft')->name('school.education.wizard.cancel');
         Route::post('/school/onderwijsaanbod/import/voorbeeld', [Dko3EducationImportController::class, 'preview'])->name('school.education.imports.preview');
         Route::post('/school/onderwijsaanbod/import/bevestig', [Dko3EducationImportController::class, 'commit'])->name('school.education.imports.commit');
         Route::post('/school/onderwijsaanbod/import/herstel', [Dko3EducationImportController::class, 'restoreDeleted'])->middleware('throttle:10,1')->name('school.education.imports.restore');
@@ -239,6 +247,13 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::put('/onderwijsaanbod/leerjaren/{gradeYear}', [EducationProgramController::class, 'updateGradeYear'])->name('education.years.update');
 
         Route::get('/onderwijsaanbod/import', [Dko3EducationImportController::class, 'form'])->name('education.imports');
+        Route::get('/onderwijsaanbod/vakkenwizard', [Dko3SubjectWizardController::class, 'index'])->name('education.wizard.index');
+        Route::post('/onderwijsaanbod/vakkenwizard', [Dko3SubjectWizardController::class, 'start'])->middleware('throttle:10,1')->name('education.wizard.start');
+        Route::get('/onderwijsaanbod/vakkenwizard/{draft}', [Dko3SubjectWizardController::class, 'show'])->whereNumber('draft')->name('education.wizard.show');
+        Route::post('/onderwijsaanbod/vakkenwizard/{draft}/save', [Dko3SubjectWizardController::class, 'save'])->whereNumber('draft')->name('education.wizard.save');
+        Route::post('/onderwijsaanbod/vakkenwizard/{draft}/restart', [Dko3SubjectWizardController::class, 'restart'])->whereNumber('draft')->name('education.wizard.restart');
+        Route::post('/onderwijsaanbod/vakkenwizard/{draft}/commit', [Dko3SubjectWizardController::class, 'commit'])->whereNumber('draft')->name('education.wizard.commit');
+        Route::post('/onderwijsaanbod/vakkenwizard/{draft}/cancel', [Dko3SubjectWizardController::class, 'cancel'])->whereNumber('draft')->name('education.wizard.cancel');
         Route::post('/onderwijsaanbod/import/voorbeeld', [Dko3EducationImportController::class, 'preview'])->name('education.imports.preview');
         Route::post('/onderwijsaanbod/import/bevestig', [Dko3EducationImportController::class, 'commit'])->name('education.imports.commit');
         Route::post('/onderwijsaanbod/import/herstel', [Dko3EducationImportController::class, 'restoreDeleted'])->middleware('throttle:10,1')->name('education.imports.restore');
