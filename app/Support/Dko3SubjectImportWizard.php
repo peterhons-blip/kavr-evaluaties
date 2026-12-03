@@ -1,0 +1,333 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\{School, SchoolLocation, EducationDomain, EducationSubject, EducationDomainGrade, EducationProgram, EducationOption, EducationGradeYear, EducationSubjectOffering, Student, StudentSchoolYear, StudentDomainEnrollment, StudentProgramEnrollment, StudentSubjectEnrollment, StudentSubjectAssignment};
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class Dko3SubjectImportWizard
+{
+    public const STEPS = [1=>'Vestigingsplaatsen',2=>'Vakken en domeinen',3=>'Graden en leerjaren',4=>'Leerkrachten',5=>'Leerlingen',6=>'Eindcontrole'];
+
+    public static function norm(string $text): string
+    {
+        return preg_replace('/\s+/u',' ',mb_strtolower(trim($text)));
+    }
+
+    private function key(string $text): string { return hash('sha256',$text); }
+    private function fail(string $message): never { throw ValidationException::withMessages(['wizard'=>$message]); }
+
+    /** Active, tenant-scoped catalogues. Hidden and inactive staff cannot be assigned. */
+    public function catalog(School $school): array
+    {
+        $scope=fn ($class)=>$class::where('school_id',$school->id);
+        $domains=$scope(EducationDomain::class)->where('is_active',true)->orderBy('name')->get()->keyBy('id');
+        $locations=$scope(SchoolLocation::class)->where('is_active',true)->orderBy('name')->get()->keyBy('id');
+        $subjects=$scope(EducationSubject::class)->where('is_active',true)->whereIn('education_domain_id',$domains->keys())->orderBy('name')->get()->keyBy('id');
+        $grades=$scope(EducationDomainGrade::class)->where('is_active',true)->get()->keyBy(fn ($g)=>$g->education_domain_id.'|'.strtoupper($g->grade_code));
+        $programs=$scope(EducationProgram::class)->where('is_active',true)->whereIn('education_domain_id',$domains->keys())->orderBy('name')->get()->keyBy('id');
+        $options=$scope(EducationOption::class)->where('is_active',true)->whereIn('education_program_id',$programs->keys())->orderBy('name')->get()->keyBy('id');
+        $years=$scope(EducationGradeYear::class)->where('is_active',true)->whereIn('education_program_id',$programs->keys())->get()->filter(fn ($y)=>!$y->education_option_id || $options->has($y->education_option_id))->keyBy('id');
+        $offerings=$scope(EducationSubjectOffering::class)->where('is_active',true)->get();
+        $teachers=$school->users()->where('users.is_active',true)->wherePivot('is_active',true)->wherePivotNull('dko3_hidden_at')->orderBy('last_name')->orderBy('first_name')->get()->keyBy('id');
+        // Include removed/inactive names in ambiguity detection, but never link to them.
+        $allStudents=Student::withTrashed()->where('school_id',$school->id)->orderBy('last_name')->orderBy('first_name')->get();
+        $students=$allStudents->filter(fn ($s)=>$s->is_active && !$s->trashed())->keyBy('id');
+        $aliases=DB::table('dko3_subject_import_aliases')->where('school_id',$school->id)->get()->keyBy(fn ($a)=>$a->kind.'|'.$a->source_hash);
+        return compact('domains','locations','subjects','grades','programs','options','years','offerings','teachers','allStudents','students','aliases');
+    }
+
+    private function yearLabel($year,array $cat): string
+    {
+        $program=$cat['programs']->get($year->education_program_id);
+        $option=$cat['options']->get($year->education_option_id);
+        return $program->name.($option?' · '.$option->name:'').' · '.$year->code;
+    }
+
+    private function gradeAllowed($config, $program, int $study): bool
+    {
+        if (!$config) return false;
+        $max=match($program?->audience) {
+            'adult'=>(int)$config->years_adult,
+            'youth'=>(int)$config->years_youth,
+            default=>max((int)$config->years_youth,(int)$config->years_adult),
+        };
+        return $study <= $max;
+    }
+
+    /** Group source values; ambiguous people are deliberately handled per row. */
+    public function groups(int $stage,array $payload,array $cat,string $year): array
+    {
+        $field=match($stage){1=>'location',2=>'subject',3=>'grade',4=>'teacher',5=>'student'};
+        $stored=$payload['maps'][$stage]??[];
+        $byName=match($stage){
+            1=>$cat['locations']->groupBy(fn ($v)=>self::norm($v->name)),
+            2=>$cat['subjects']->groupBy(fn ($v)=>self::norm($v->name)),
+            4=>$cat['teachers']->groupBy(fn ($v)=>self::norm($v->last_name.', '.$v->first_name)),
+            5=>$cat['allStudents']->groupBy(fn ($v)=>self::norm($v->last_name.', '.$v->first_name)),
+            default=>collect(),
+        };
+        $groups=[];
+        foreach ($payload['rows'] as $row) {
+            $name=$row[$field];
+            $norm=self::norm($name);
+            $matches=$byName->get($norm,collect());
+            if ($stage===2 && $matches->isEmpty()) {
+                $matches=$cat['subjects']->filter(fn ($s)=>$s->discipline && self::norm($s->name.' ('.$s->discipline.')')===$norm);
+            }
+            $subjectId=null;
+            if ($stage===3) {
+                $subjectId=$payload['maps'][2][$this->key(self::norm($row['subject']))]??null;
+                $norm=$subjectId.'|'.strtoupper($row['grade']);
+            } elseif (in_array($stage,[4,5],true) && $matches->count()>1) {
+                $norm.='|row:'.$row['line'];
+            }
+            $key=$this->key($norm);
+            if (isset($groups[$key])) { $groups[$key]['lines'][]=$row['line']; continue; }
+            $g=['key'=>$key,'name'=>$name,'lines'=>[$row['line']],'row'=>$row,'target'=>null,'choices'=>[],
+                'blocked'=>null,'newYears'=>[],'automatic'=>false,'ambiguous'=>$matches->count()>1];
+            if ($stage===3) {
+                $subject=$cat['subjects']->get($subjectId);
+                $grade=strtoupper($row['grade']);
+                $g['name']=$row['subject'].' · '.$grade;
+                if (!$subject || !preg_match('/^([1-4CS])\.([1-9])$/D',$grade,$m)) {
+                    $g['blocked']='Vak of graadcode is ongeldig; controleer de vorige stap.';
+                } else {
+                    $config=$cat['grades']->get($subject->education_domain_id.'|'.$m[1]);
+                    $study=(int)$m[2];
+                    $g['domain']=$cat['domains']->get($subject->education_domain_id)->name;
+                    if (!$this->gradeAllowed($config,null,$study)) {
+                        $g['blocked']='Graad '.$grade.' valt buiten de actieve graadinstellingen van '.$g['domain'].'. Voeg de graad toe of corrigeer de trajectlengte in Graden en leerjaren.';
+                    } else {
+                        $g['choices']['only']='Alleen graadcode koppelen (studierichting onbekend)';
+                        $validYears=$cat['years']->filter(function ($y) use ($cat,$subject,$grade,$config,$study) {
+                            $p=$cat['programs']->get($y->education_program_id);
+                            return $p->education_domain_id==$subject->education_domain_id && strtoupper($y->code)===$grade
+                                && $this->gradeAllowed($config,$p,$study)
+                                && (!$subject->education_option_id || $y->education_option_id==$subject->education_option_id);
+                        });
+                        foreach ($validYears as $y) $g['choices']['year:'.$y->id]=$this->yearLabel($y,$cat);
+                        // Only an explicit existing subject offering is reliable for an automatic trajectory.
+                        $offered=$cat['offerings']->filter(fn ($o)=>$o->school_year===$year && $o->education_subject_id==$subject->id && $validYears->has($o->education_grade_year_id))->pluck('education_grade_year_id')->unique();
+                        if ($offered->count()===1) $g['target']='year:'.$offered->first();
+                        foreach ($cat['programs'] as $p) {
+                            if ($p->education_domain_id!=$subject->education_domain_id || !$this->gradeAllowed($config,$p,$study)) continue;
+                            $possible=$cat['options']->filter(fn ($o)=>$o->education_program_id==$p->id)->all();
+                            if (!$subject->education_option_id) $possible[0]=null;
+                            foreach ($possible as $o) {
+                                if ($subject->education_option_id && (!$o || $o->id!=$subject->education_option_id)) continue;
+                                $oid=$o?->id;
+                                $exists=$cat['years']->contains(fn ($y)=>$y->education_program_id==$p->id && (int)$y->education_option_id===(int)$oid && strtoupper($y->code)===$grade);
+                                if (!$exists) $g['newYears']['new:'.$p->id.':'.($oid??0)]='Leerjaar aanmaken: '.$p->name.($o?' · '.$o->name:'').' · '.$grade;
+                            }
+                        }
+                    }
+                }
+            } else {
+                $models=$cat[match($stage){1=>'locations',2=>'subjects',4=>'teachers',5=>'students'}];
+                if ($matches->count()===1 && $models->has($matches->first()->id)) $g['target']=(string)$matches->first()->id;
+                if (in_array($stage,[1,2],true) && $matches->isEmpty()) {
+                    $alias=$cat['aliases']->get($field.'|'.$this->key($norm));
+                    if ($alias && $models->has($alias->target_id)) $g['target']=(string)$alias->target_id;
+                }
+                if (in_array($stage,[4,5],true) && $matches->count()>1) {
+                    $g['candidateIds']=$matches->filter(fn ($m)=>$models->has($m->id))->pluck('id')->map(fn ($id)=>(string)$id)->all();
+                }
+            }
+            if ($g['target']!==null) $g['automatic']=true;
+            if (isset($stored[$key])) {
+                $choice=(string)$stored[$key];
+                if ($this->validTarget($stage,$g,$choice,$cat)) {
+                    $g['target']=$choice; $g['automatic']=false;
+                } else {
+                    $g['target']=null; $g['automatic']=false;
+                }
+            }
+            $groups[$key]=$g;
+        }
+        uasort($groups,fn ($a,$b)=>strnatcasecmp($a['name'],$b['name']) ?: $a['lines'][0]<=>$b['lines'][0]);
+        return $groups;
+    }
+
+    private function validTarget(int $stage,array $g,string $choice,array $cat): bool
+    {
+        if ($g['blocked']) return false;
+        if ($stage===3) return isset($g['choices'][$choice]);
+        if (!ctype_digit($choice) || (int)$choice<1) return false;
+        $models=$cat[match($stage){1=>'locations',2=>'subjects',4=>'teachers',5=>'students'}];
+        if (!$models->has((int)$choice)) return false;
+        return !isset($g['candidateIds']) || in_array($choice,$g['candidateIds'],true);
+    }
+
+    public function label(int $stage,array $g,array $cat): string
+    {
+        $id=$g['target'];
+        if ($id===null) return 'Nog te koppelen';
+        if ($stage===3) return $g['choices'][$id]??'Onbekend';
+        $model=$cat[match($stage){1=>'locations',2=>'subjects',4=>'teachers',5=>'students'}]->get((int)$id);
+        if (!$model) return 'Onbekend';
+        if ($stage===2) return $cat['domains']->get($model->education_domain_id)->name.' · '.$model->name.($model->discipline?' · '.$model->discipline:'').' · '.strtoupper($model->evaluation_type);
+        if ($stage===5) return $model->last_name.', '.$model->first_name.' · '.$model->dko3_stamnummer;
+        if ($stage===4) return $model->last_name.', '.$model->first_name;
+        return $model->name;
+    }
+
+    /** Save one confirmed batch. Caller owns transaction, draft row and school lock. */
+    public function saveStage(School $school,int $stage,array $payload,string $year,array $answers,bool $canCreateLocations): array
+    {
+        $cat=$this->catalog($school);
+        $groups=$this->groups($stage,$payload,$cat,$year);
+        $map=$payload['maps'][$stage]??[];
+        $allowed=array_slice(array_filter($groups,fn ($g)=>$g['target']===null && !$g['blocked']),0,25,true);
+        foreach ($answers as $key=>$answer) {
+            if (!isset($allowed[$key]) || !is_array($answer)) $this->fail('De controlelijst is gewijzigd. Vernieuw de pagina.');
+            $g=$allowed[$key];
+            $choice=(string)($answer['choice']??'');
+            if ($choice==='') continue;
+            $created=false;
+            if ($stage===1 && $choice==='create') {
+                if (!$canCreateLocations) abort(403);
+                $name=trim((string)($answer['name']??$g['name']));
+                if ($name==='' || mb_strlen($name)>150) $this->fail('Geef een geldige vestigingsnaam op.');
+                $all=SchoolLocation::where('school_id',$school->id)->get()->filter(fn ($v)=>self::norm($v->name)===self::norm($name));
+                if ($all->count()>1 || ($all->count()===1 && !$all->first()->is_active)) $this->fail('Vestiging bestaat dubbel of is inactief: '.$name.'. Controleer het vestigingsbeheer.');
+                $model=$all->first();
+                if (!$model) {
+                    $model=SchoolLocation::create(['school_id'=>$school->id,'name'=>$name,'is_active'=>true,'is_main_location'=>false]);
+                    AccessAudit::record('dko3.wizard.location.created',$school,null,['location_id'=>$model->id]);
+                    $created=true;
+                }
+                $choice=(string)$model->id;
+            } elseif ($stage===2 && $choice==='create') {
+                $name=trim((string)($answer['name']??$g['name']));
+                $domain=$cat['domains']->get((int)($answer['domain']??0));
+                $type=$answer['type']??'';
+                $discipline=trim((string)($answer['discipline']??''));
+                if (!$domain || $name==='' || mb_strlen($name)>200 || mb_strlen($discipline)>120 || !in_array($type,['icj','kcj'],true)) $this->fail('Kies voor ieder nieuw vak een actief domein, een naam en ICJ of KCJ.');
+                $all=EducationSubject::where('school_id',$school->id)->where('education_domain_id',$domain->id)->get()
+                    ->filter(fn ($s)=>self::norm($s->name)===self::norm($name));
+                if ($all->isNotEmpty()) $this->fail('Vaknaam bestaat al binnen dit domein: '.$name.'. Koppel aan het bestaande vak of controleer de catalogus.');
+                $model=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>$name,'discipline'=>$discipline?:null,'evaluation_type'=>$type,'is_active'=>true]);
+                AccessAudit::record('dko3.wizard.subject.created',$school,null,['subject_id'=>$model->id]);
+                $choice=(string)$model->id;$created=true;
+            } elseif ($stage===3 && str_starts_with($choice,'new:')) {
+                if (!isset($g['newYears'][$choice])) $this->fail('Ongeldige studierichting of optie voor '.$g['name'].'.');
+                [, $pid,$oid]=explode(':',$choice);
+                $grade=strtoupper($g['row']['grade']);
+                [$gradePart,$study]=explode('.',$grade);
+                $identity=['school_id'=>$school->id,'education_program_id'=>(int)$pid,'education_option_id'=>(int)$oid?:null,'code'=>$grade];
+                $model=EducationGradeYear::firstOrCreate($identity,['grade'=>$gradePart,'study_year'=>(int)$study,'is_active'=>true]);
+                if (!$model->is_active) $this->fail('Dit leerjaar is inactief. Controleer Graden en leerjaren.');
+                if ($model->wasRecentlyCreated) AccessAudit::record('dko3.wizard.grade_year.created',$school,null,['grade_year_id'=>$model->id]);
+                $choice='year:'.$model->id;$created=true;
+            } elseif (!$this->validTarget($stage,$g,$choice,$cat)) {
+                $this->fail('Ongeldige of niet beschikbare koppeling voor '.$g['name'].'.');
+            }
+            $map[$key]=$choice;
+            // Do not remember identity aliases for people across separate imports.
+            if (in_array($stage,[1,2],true)) {
+                DB::table('dko3_subject_import_aliases')->updateOrInsert(
+                    ['school_id'=>$school->id,'kind'=>$stage===1?'location':'subject','source_hash'=>$this->key(self::norm($g['name']))],
+                    ['target_id'=>(int)$choice,'created_at'=>now(),'updated_at'=>now()]);
+            }
+        }
+        foreach ($groups as $key=>$g) if ($g['target']!==null && !isset($map[$key])) $map[$key]=(string)$g['target'];
+        $payload['maps'][$stage]=$map;
+        $fresh=$this->groups($stage,$payload,$this->catalog($school),$year);
+        $complete=true;
+        foreach ($fresh as $key=>$g) {
+            if ($g['target']===null) { $complete=false; continue; }
+            $payload['maps'][$stage][$key]=(string)$g['target'];
+        }
+        return [$payload,$complete];
+    }
+
+    /** Revalidate every confirmed choice; never silently replace a stale target. */
+    public function resolved(School $school,array $payload,string $year): array
+    {
+        $cat=$this->catalog($school);
+        $byLine=[];
+        for ($stage=1;$stage<=5;$stage++) {
+            $groups=$this->groups($stage,$payload,$cat,$year);
+            foreach ($groups as $key=>$g) {
+                $stored=$payload['maps'][$stage][$key]??null;
+                if ($stored===null || !$this->validTarget($stage,$g,(string)$stored,$cat)) $this->fail('Een koppeling in stap '.self::STEPS[$stage].' is niet meer geldig. Open die stap opnieuw.');
+                foreach ($g['lines'] as $line) $byLine[$line][$stage]=(string)$stored;
+            }
+        }
+        $rows=[];
+        foreach ($payload['rows'] as $row) {
+            $ids=$byLine[$row['line']];
+            $subject=$cat['subjects']->get((int)$ids[2]);
+            $rows[]=['student_id'=>(int)$ids[5],'subject_id'=>(int)$ids[2],'domain_id'=>(int)$subject->education_domain_id,
+                'location_id'=>(int)$ids[1],'teacher_id'=>(int)$ids[4],'grade_code'=>strtoupper($row['grade']),
+                'grade_year_id'=>str_starts_with($ids[3],'year:')?(int)substr($ids[3],5):null];
+        }
+        return $rows;
+    }
+
+    /** Count real additions using the current database; never infer deletions from a partial file. */
+    public function plan(School $school,string $year,array $rows): array
+    {
+        $sy=StudentSchoolYear::where('school_id',$school->id)->where('school_year',$year)->get()->keyBy('student_id');
+        $ids=$sy->pluck('id');
+        $domains=StudentDomainEnrollment::where('school_id',$school->id)->whereIn('student_school_year_id',$ids)->get()->keyBy(fn ($e)=>$e->student_school_year_id.'|'.$e->education_domain_id);
+        $programs=StudentProgramEnrollment::where('school_id',$school->id)->whereIn('student_school_year_id',$ids)->get()->keyBy(fn ($e)=>$e->student_school_year_id.'|'.$e->education_grade_year_id);
+        $subjects=StudentSubjectEnrollment::where('school_id',$school->id)->whereIn('student_school_year_id',$ids)->get()->keyBy(fn ($e)=>$e->student_school_year_id.'|'.$e->education_subject_id);
+        $assignments=StudentSubjectAssignment::where('school_id',$school->id)->whereIn('student_subject_enrollment_id',$subjects->pluck('id'))->get()->keyBy(fn ($e)=>$e->student_subject_enrollment_id.'|'.$e->teacher_user_id.'|'.$e->school_location_id.'|'.$e->grade_code);
+        $counts=['school_years'=>0,'domains'=>0,'programs'=>0,'subjects'=>0,'assignments'=>0,'existing_assignments'=>0,'without_program'=>0,'existing_not_in_file'=>0,'inactive_domains'=>0,'inactive_programs'=>0];
+        $seen=[];$matched=[];$issues=[];
+        foreach ($rows as $r) {
+            $student=$r['student_id'];$yearRecord=$sy->get($student);$sid=$yearRecord?->id;
+            if ($yearRecord && $yearRecord->status!=='enrolled') $issues['year:'.$student]='Een geselecteerd leerlingdossier heeft een afgesloten schooljaar. Heropen het via leerlingenbeheer indien nodig.';
+            $key=$student.'|'.$r['subject_id'];
+            $subject=$sid?$subjects->get($sid.'|'.$r['subject_id']):null;
+            if ($subject && !$subject->is_active) $issues['subject:'.$key]='Een bestaande vakinschrijving is inactief. Controleer deze eerst via leerlingenbeheer.';
+            foreach ([
+                'school_years'=>[$student,$yearRecord],
+                'domains'=>[$student.'|'.$r['domain_id'],$sid?$domains->get($sid.'|'.$r['domain_id']):null],
+                'subjects'=>[$key,$subject],
+            ] as $kind=>[$identity,$record]) {
+                if (!isset($seen[$kind][$identity])) {
+                    $seen[$kind][$identity]=true;
+                    if (!$record) $counts[$kind]++;
+                    elseif ($kind==='domains' && !$record->is_active) $counts['inactive_domains']++;
+                }
+            }
+            if ($r['grade_year_id']) {
+                $identity=$student.'|'.$r['grade_year_id'];
+                if (!isset($seen['programs'][$identity])) {
+                    $seen['programs'][$identity]=true;
+                    $record=$sid?$programs->get($sid.'|'.$r['grade_year_id']):null;
+                    if (!$record) $counts['programs']++;
+                    elseif (!$record->is_active) $counts['inactive_programs']++;
+                }
+            } else $counts['without_program']++;
+            $tail=$r['teacher_id'].'|'.$r['location_id'].'|'.$r['grade_code'];
+            $identity=$key.'|'.$tail;
+            if (isset($seen['assignments'][$identity])) continue;
+            $seen['assignments'][$identity]=true;
+            $existing=$subject?$assignments->get($subject->id.'|'.$tail):null;
+            if ($existing) { $counts['existing_assignments']++;$matched[$existing->id]=true; }
+            else $counts['assignments']++;
+        }
+        $counts['existing_not_in_file']=$assignments->filter(fn ($a)=>!isset($matched[$a->id]))->count();
+        $issues=array_values(array_unique($issues));
+        return ['counts'=>$counts,'issues'=>$issues,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues],JSON_THROW_ON_ERROR))];
+    }
+
+    public function commit(School $school,string $year,array $rows): void
+    {
+        foreach ($rows as $r) {
+            $sy=StudentSchoolYear::firstOrCreate(['student_id'=>$r['student_id'],'school_year'=>$year],['school_id'=>$school->id,'status'=>'enrolled']);
+            if ((int)$sy->school_id!==(int)$school->id || $sy->status!=='enrolled') $this->fail('Schooljaarinschrijving is gewijzigd. Controleer de import opnieuw.');
+            StudentDomainEnrollment::updateOrCreate(['student_school_year_id'=>$sy->id,'education_domain_id'=>$r['domain_id']],['school_id'=>$school->id,'is_active'=>true]);
+            if ($r['grade_year_id']) StudentProgramEnrollment::updateOrCreate(['student_school_year_id'=>$sy->id,'education_grade_year_id'=>$r['grade_year_id']],['school_id'=>$school->id,'is_active'=>true]);
+            $enrollment=StudentSubjectEnrollment::firstOrCreate(['student_school_year_id'=>$sy->id,'education_subject_id'=>$r['subject_id']],
+                ['school_id'=>$school->id,'grade'=>$r['grade_code'],'study_year'=>$r['grade_code'],'is_active'=>true]);
+            if ((int)$enrollment->school_id!==(int)$school->id || !$enrollment->is_active) $this->fail('Vakinschrijving is gewijzigd of inactief.');
+            StudentSubjectAssignment::firstOrCreate(['student_subject_enrollment_id'=>$enrollment->id,'teacher_user_id'=>$r['teacher_id'],'school_location_id'=>$r['location_id'],'grade_code'=>$r['grade_code']],['school_id'=>$school->id]);
+        }
+    }
+}
