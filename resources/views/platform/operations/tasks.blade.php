@@ -1,37 +1,52 @@
 @extends('layouts.platform')
 @section('page-title','Geplande taken')
 @section('content')
-<h1>Geplande taken</h1>
-<p>Windows Taakplanner · Alleen Artelynx-taken · Laatste bekende status</p>
+@php
+    $fresh=$snapshot && $snapshot['age']<=900;
+    $formatDate=fn ($value)=>$value ? \Illuminate\Support\Carbon::parse($value)->timezone(config('app.timezone'))->format('d/m/Y H:i:s') : '—';
+@endphp
+<div class="page-header"><h1>Geplande taken</h1><p>Windows Taakplanner · Artelynx-monitoring en databankback-up</p></div>
 <style>
-.tasks-card{background:white;border:1px solid #dce5eb;border-radius:12px;padding:18px;margin:16px 0}.tasks-scroll{overflow:auto}.tasks-table{width:100%;border-collapse:collapse;font-size:13px}.tasks-table td,.tasks-table th{text-align:left;padding:12px;border-bottom:1px solid #e8edf1;white-space:nowrap}.tasks-ok{color:#17765a}.tasks-warn{color:#a56c17}.tasks-fail{color:#b43b3b}
+.tasks-card{background:white;border:1px solid #dce5eb;border-radius:12px;padding:17px;margin:14px 0}.tasks-card h2{font-size:17px;margin:0 0 10px}.tasks-scroll{overflow:auto}.tasks-table{width:100%;border-collapse:collapse;font-size:12px}.tasks-table td,.tasks-table th{text-align:left;padding:9px 10px;border-bottom:1px solid #e8edf1;white-space:nowrap;vertical-align:middle}.tasks-table th{color:#607588;font-size:11px}.tasks-ok{color:#17765a!important}.tasks-warn{color:#a56c17!important}.tasks-fail{color:#b43b3b!important}.tasks-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.tasks-card p{color:#607588;font-size:12px;line-height:1.55}.tasks-tag{display:inline-block;padding:3px 7px;background:#f1f5f7;border-radius:6px;font-weight:700}.tasks-sub{font-size:11px;color:#607588;display:block;margin-top:3px}.tasks-card details summary{font-size:12px;color:#30586a;cursor:pointer;margin-top:12px}
 </style>
 <div class="tasks-card">
-<h2>Taakoverzicht</h2>
+<div class="tasks-head"><h2>Taakoverzicht</h2><a href="{{ route('platform.operations.tasks') }}" class="btn btn-secondary">Vernieuwen</a></div>
 @if(!$snapshot)
 <p class="tasks-warn">Nog geen taakstatus ontvangen van Windows Taakplanner.</p>
 @else
-<p class="{{ $snapshot['age']>900 ? 'tasks-warn' : 'tasks-ok' }}">Laatste status: {{ $snapshot['age'] }} seconden geleden. @if($snapshot['age']>900) Verouderde meting. @endif</p>
-<div class="tasks-scroll"><table class="tasks-table"><thead><tr><th>Taak</th><th>Geplande frequentie</th><th>Status</th><th>Laatste uitvoering</th><th>Volgende uitvoering</th><th>Resultaatcode</th><th>Gemiste uitvoeringen</th></tr></thead><tbody>
+<p class="{{ $fresh?'tasks-ok':'tasks-warn' }}">Laatste meting: {{ $snapshot['age']<60 ? $snapshot['age'].' sec' : floor($snapshot['age']/60).' min' }} geleden. {{ $fresh?'':'Verouderde status; controleer monitoring.' }}</p>
+<div class="tasks-scroll"><table class="tasks-table"><thead><tr><th>Taak</th><th>Werkelijke frequentie</th><th>Status</th><th>Laatste uitvoering</th><th>Volgende uitvoering</th><th>Resultaat</th><th>Gemist</th></tr></thead><tbody>
 @foreach($snapshot['tasks'] as $task)
 @php
-    $monitor = $task['name']==='Artelynx - Systeemprestaties';
-    $active = $monitor && $snapshot['age']<=900 && in_array($task['state'],['Ready','Running'],true) && in_array($task['result'],[0,0x00041301],true);
-    $taskLabel = $active ? 'Actief' : (['Ready'=>'Gereed','Running'=>'Bezig','Disabled'=>'Uitgeschakeld','Queued'=>'In wachtrij','Unknown'=>'Onbekend','NotConfigured'=>'Niet ingesteld'][$task['state']]);
-    if ($monitor && $snapshot['age']>900 && in_array($task['state'],['Ready','Running'],true)) $taskLabel = 'Verouderd';
+    $monitor=$task['name']==='Artelynx - Systeemprestaties';
+    $expectedMinutes=$monitor?5:max(1,(int)config('artelynx_operations.backup_interval_hours',24))*60;
+    $expectedLabel=$expectedMinutes===1440?'Dagelijks':\App\Services\ArtelynxOperationsStatus::frequencyLabel($expectedMinutes,'continuous');
+    $scheduleOk=$fresh && in_array($task['schedule_kind'],['continuous','daily'],true) && $task['interval_minutes']===$expectedMinutes;
+    $active=$monitor && $fresh && in_array($task['state'],['Ready','Running'],true) && in_array($task['result'],[0,0x00041301],true);
+    $taskLabel=$active?'Actief':(['Ready'=>'Gereed','Running'=>'Bezig','Disabled'=>'Uitgeschakeld','Queued'=>'In wachtrij','Unknown'=>'Onbekend','NotConfigured'=>'Niet ingesteld'][$task['state']]);
+    if (!$fresh) $taskLabel='Verouderd';
+    $stateOk=$fresh && ($active || (!$monitor && in_array($task['state'],['Ready','Running'],true)));
+    $resultLabel=match($task['result']) { null=>'Onbekend',0=>'Geslaagd',0x00041301=>'In uitvoering',default=>'Controleer' };
 @endphp
-<tr><td>{{ $task['name'] }}</td><td>{{ $task['name']==='Artelynx - Systeemprestaties' ? 'Elke 5 minuten (beoogd)' : ((int)config('artelynx_operations.backup_interval_hours',24)===1 ? 'Elk uur (beoogd)' : ((int)config('artelynx_operations.backup_interval_hours',24)===24 ? 'Dagelijks (beoogd)' : 'Elke '.config('artelynx_operations.backup_interval_hours').' uur (beoogd)')) }}</td><td class="{{ $active || (!$monitor && $task['state']==='Ready') ? 'tasks-ok' : 'tasks-warn' }}">{{ $taskLabel }}</td><td>{{ $task['last'] ? \Illuminate\Support\Carbon::parse($task['last'])->timezone(config('app.timezone'))->format('d/m/Y H:i:s') : '—' }}</td><td>{{ $task['next'] ? \Illuminate\Support\Carbon::parse($task['next'])->timezone(config('app.timezone'))->format('d/m/Y H:i:s') : '—' }}</td><td>{{ $task['result']===null ? '—' : sprintf('0x%08X',$task['result'] & 0xFFFFFFFF) }}</td><td>{{ $task['missed'] ?? '—' }}</td></tr>
+<tr>
+<td><strong>{{ $monitor?'Systeemprestaties':'Databankback-up' }}</strong><small class="tasks-sub">{{ $task['name'] }}</small></td>
+<td><strong class="{{ $scheduleOk?'tasks-ok':'tasks-warn' }}">{{ $fresh?$task['frequency_label']:'Onbekend' }}</strong><small class="tasks-sub">Beoogd: {{ $expectedLabel }}</small></td>
+<td><span class="tasks-tag {{ $stateOk?'tasks-ok':'tasks-warn' }}">{{ $taskLabel }}</span></td>
+<td>{{ $formatDate($task['last']) }}</td>
+<td>{{ $fresh?$formatDate($task['next']):'—' }}</td>
+<td><span class="{{ $fresh && in_array($task['result'],[0,0x00041301],true)?'tasks-ok':'tasks-warn' }}">{{ $resultLabel }}</span><small class="tasks-sub">{{ $task['result']===null?'—':sprintf('0x%08X',$task['result'] & 0xFFFFFFFF) }}</small></td>
+<td>{{ $task['missed']??'—' }}</td>
+</tr>
 @endforeach
 </tbody></table></div>
-<p>Resultaatcode 0x00000000 betekent dat de taakplanner een succesvolle uitvoering meldde. Bij een lopende taak kan de code de vorige uitvoering betreffen. Systeemprestaties toont Actief bij een actuele momentopname van de eigen meettaak; 0x00041301 betekent dat de taak tijdens de meting liep. Back-upstatus wordt afzonderlijk gecontroleerd.</p>
+<details><summary>Toelichting bij de taakstatus</summary><p>De frequentie is afkomstig uit de laatst gemeten Windows-trigger. Een onbekend of afwijkend schema vraagt controle. De monitoringtaak registreert haar eigen status tijdens uitvoering. Resultaatcode 0x00041301 betekent dat de taak liep, niet dat de vorige uitvoering is geslaagd. Een geslaagde taakplanneruitvoering is geen onafhankelijk bewijs van een bruikbare back-up.</p></details>
 @endif
-<a href="{{ route('platform.operations.tasks') }}" class="btn">Vernieuwen</a>
 </div>
-<div class="tasks-card"><h2>Uitvoeringshistoriek databankback-up</h2>
-<div class="tasks-scroll"><table class="tasks-table"><thead><tr><th>Tijdstip</th><th>Lokaal</th><th>Extern</th><th>Grootte</th><th>Duur</th></tr></thead><tbody>
+<div class="tasks-card"><div class="tasks-head"><h2>Recente databankback-ups</h2><a class="btn btn-secondary" href="{{ route('platform.operations.backups') }}">Alle back-ups</a></div>
+<div class="tasks-scroll"><table class="tasks-table"><thead><tr><th>Tijdstip</th><th>Lokaal</th><th>Azure</th><th>Grootte</th><th>Duur</th></tr></thead><tbody>
 @forelse($history as $row)
-<tr><td>{{ \Illuminate\Support\Carbon::parse($row['timestamp'])->timezone(config('app.timezone'))->format('d/m/Y H:i:s') }}</td><td class="{{ $row['local']==='ok' ? 'tasks-ok' : 'tasks-fail' }}">{{ $row['local']==='ok' ? 'Geslaagd' : 'Mislukt' }}</td><td class="{{ $row['external']==='ok' ? 'tasks-ok' : ($row['external']==='failed' ? 'tasks-fail' : 'tasks-warn') }}">{{ ['ok'=>'Geslaagd','failed'=>'Mislukt','not_configured'=>'Niet ingesteld'][$row['external']] }}</td><td>{{ number_format($row['bytes']/1024,1) }} KiB</td><td>{{ isset($row['duration_seconds']) ? number_format($row['duration_seconds'],2).' s' : '—' }}</td></tr>
+<tr><td>{{ $formatDate($row['timestamp']) }}</td><td class="{{ $row['local']==='ok'?'tasks-ok':'tasks-fail' }}">{{ $row['local']==='ok'?'Geslaagd':'Mislukt' }}</td><td class="{{ $row['external']==='ok'?'tasks-ok':($row['external']==='failed'?'tasks-fail':'tasks-warn') }}">{{ ['ok'=>'Geslaagd','failed'=>'Mislukt','not_configured'=>'Niet ingesteld'][$row['external']] }}</td><td>{{ number_format($row['bytes']/1024,1) }} KiB</td><td>{{ isset($row['duration_seconds'])?number_format($row['duration_seconds'],2).' s':'—' }}</td></tr>
 @empty<tr><td colspan="5">Nog geen back-upuitvoeringen geregistreerd.</td></tr>@endforelse
-</tbody></table></div><p>Duur wordt geregistreerd bij nieuwe databankback-ups. Oudere runs tonen geen duur. Volledige Windows-taakplannerhistoriek is niet beschikbaar.</p>
+</tbody></table></div><p>Laatste 10 uitvoeringen. De volledige beschikbare historiek staat bij Back-ups.</p>
 </div>
 @endsection
