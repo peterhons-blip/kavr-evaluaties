@@ -30,9 +30,25 @@ class ArtelynxOperationsStatus
             $row=collect($data['tasks'])->first(fn($item)=>is_array($item) && ($item['name']??null)===$name);
             if (!$row) continue;
             $state=in_array($row['state']??null,['Ready','Running','Disabled','Queued','Unknown','NotConfigured'],true) ? $row['state'] : 'Unknown';
-            $tasks[]=['name'=>$name,'state'=>$state,'last'=>is_string($row['last']??null)?$row['last']:null,'next'=>is_string($row['next']??null)?$row['next']:null,'result'=>is_int($row['result']??null)?$row['result']:null,'missed'=>is_int($row['missed']??null)?$row['missed']:null];
+            $interval=is_int($row['interval_minutes']??null) && $row['interval_minutes']>=1 && $row['interval_minutes']<=10080 ? $row['interval_minutes'] : null;
+            $kind=in_array($row['schedule_kind']??null,['continuous','daily','repeating','once'],true) ? $row['schedule_kind'] : 'unknown';
+            $tasks[]=['interval_minutes'=>$interval,'schedule_kind'=>$kind,'frequency_label'=>self::frequencyLabel($interval,$kind),'name'=>$name,'state'=>$state,'last'=>is_string($row['last']??null)?$row['last']:null,'next'=>is_string($row['next']??null)?$row['next']:null,'result'=>is_int($row['result']??null)?$row['result']:null,'missed'=>is_int($row['missed']??null)?$row['missed']:null];
         }
         return ['age'=>$data['age'],'tasks'=>$tasks];
+    }
+
+    public static function frequencyLabel(?int $minutes, string $kind): string
+    {
+        if ($kind==='once') return 'Eenmalig';
+        if ($kind==='unknown' || !$minutes) return 'Onbekend';
+        if ($kind==='daily') return 'Dagelijks';
+        $label=match (true) {
+            $minutes===60 => 'Elk uur',
+            $minutes===1 => 'Elke minuut',
+            $minutes%60===0 => 'Elke '.intdiv($minutes,60).' uur',
+            default => 'Elke '.$minutes.' minuten',
+        };
+        return $label.($kind==='repeating' ? ' (begrensd)' : '');
     }
 
     public function health(): ?array
