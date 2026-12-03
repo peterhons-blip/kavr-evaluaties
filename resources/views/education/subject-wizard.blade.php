@@ -26,7 +26,7 @@
     <section class="card wiz-card"><h2>Hoe werkt de wizard?</h2><div class="wiz-flow">@foreach($steps as $number=>$title)<span>{{ $number }}. {{ $title }}</span>@endforeach</div><p>Bevestigde nieuwe vestigingen, vakken en leerjaren worden per stap aangemaakt. Leerlinginschrijvingen en leerkrachttoewijzingen worden pas bij de eindbevestiging opgeslagen. Annuleren laat reeds aangemaakte stamgegevens behouden.</p><p>De export bevat geen stamnummers, klasnummers of studierichtingen. Dubbelzinnige personen en trajecten worden daarom niet blind gekoppeld.</p></section>
 @else
     <section class="card wiz-card">
-        <div class="wiz-head"><div><h2>Import {{ $draft->school_year }}</h2><p>{{ number_format($rowCount,0,',','.') }} unieke exportregels · stap {{ $step }} van {{ count($steps) }}</p></div><a class="btn btn-secondary" href="{{ route($routePrefix.'index',$params) }}">Opslaan en later verder</a></div>
+        <div class="wiz-head"><div><h2>Import {{ $draft->school_year }}</h2><p>{{ number_format($rowCount,0,',','.') }} exportregels · stap {{ $step }} van {{ count($steps) }}</p></div><a class="btn btn-secondary" href="{{ route($routePrefix.'index',$params) }}">Opslaan en later verder</a></div>
         <nav class="wiz-flow" aria-label="Importstappen">
             @foreach($steps as $number=>$title)
                 @if($number<=$draft->stage)<a class="{{ $step===$number?'wiz-current':($number<$draft->stage?'wiz-done':'') }}" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>$number]) }}">{{ $number<$draft->stage?'✓':$number }}. {{ $title }}</a>
