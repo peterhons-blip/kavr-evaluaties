@@ -61,7 +61,7 @@ foreach ($name in $names) {
                     if ($minutes -ge 1 -and $minutes -le 10080 -and $minutes -eq [math]::Floor($minutes)) {
                         $intervalMinutes = [int]$minutes
                         $scheduleKind = 'repeating'
-                        if ($kind -eq 'MSFT_TaskDailyTrigger' -and [int]$trigger.DaysInterval -eq 1 -and $duration -and [Xml.XmlConvert]::ToTimeSpan([string]$duration).TotalDays -eq 1 -and 1440 % $intervalMinutes -eq 0) {
+                        if ($kind -eq 'MSFT_TaskDailyTrigger' -and !$trigger.EndBoundary -and [int]$trigger.DaysInterval -eq 1 -and $duration -and [Xml.XmlConvert]::ToTimeSpan([string]$duration).TotalDays -eq 1 -and 1440 % $intervalMinutes -eq 0) {
                             $scheduleKind = 'continuous'
                         } elseif ($kind -eq 'MSFT_TaskTimeTrigger' -and !$duration -and !$trigger.EndBoundary) {
                             $scheduleKind = 'continuous'
@@ -69,7 +69,7 @@ foreach ($name in $names) {
                     }
                 } elseif ($kind -eq 'MSFT_TaskDailyTrigger' -and [int]$trigger.DaysInterval -eq 1) {
                     $intervalMinutes = 1440
-                    $scheduleKind = 'daily'
+                    $scheduleKind = if ($trigger.EndBoundary) { 'repeating' } else { 'daily' }
                 } elseif ($kind -eq 'MSFT_TaskTimeTrigger') {
                     $scheduleKind = 'once'
                 }
