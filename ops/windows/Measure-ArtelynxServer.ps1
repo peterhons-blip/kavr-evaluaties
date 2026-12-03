@@ -45,7 +45,38 @@ foreach ($name in $names) {
     $last = $null; $next = $null; $result = $null
     if ($info.LastRunTime.Year -gt 2000) { $last=$info.LastRunTime.ToUniversalTime().ToString('o'); $result=[long]$info.LastTaskResult }
     if ($info.NextRunTime.Year -gt 2000) { $next=$info.NextRunTime.ToUniversalTime().ToString('o') }
-    $rows += @{name=$name;state=[string]$task.State;last=$last;next=$next;result=$result;missed=[int]$info.NumberOfMissedRuns}
+    # Report only a recognized single time/daily trigger, not task arguments.
+    $intervalMinutes = $null
+    $scheduleKind = 'unknown'
+    $triggers = @($task.Triggers | Where-Object { $_.Enabled -ne $false })
+    if ($triggers.Count -eq 1) {
+        $trigger = $triggers[0]
+        $kind = $trigger.CimClass.CimClassName
+        if ($kind -in @('MSFT_TaskTimeTrigger','MSFT_TaskDailyTrigger')) {
+            try {
+                $repeat = $trigger.Repetition.Interval
+                $duration = $trigger.Repetition.Duration
+                if ($repeat) {
+                    $minutes = [Xml.XmlConvert]::ToTimeSpan([string]$repeat).TotalMinutes
+                    if ($minutes -ge 1 -and $minutes -le 10080 -and $minutes -eq [math]::Floor($minutes)) {
+                        $intervalMinutes = [int]$minutes
+                        $scheduleKind = 'repeating'
+                        if ($kind -eq 'MSFT_TaskDailyTrigger' -and [int]$trigger.DaysInterval -eq 1 -and $duration -and [Xml.XmlConvert]::ToTimeSpan([string]$duration).TotalDays -eq 1 -and 1440 % $intervalMinutes -eq 0) {
+                            $scheduleKind = 'continuous'
+                        } elseif ($kind -eq 'MSFT_TaskTimeTrigger' -and !$duration -and !$trigger.EndBoundary) {
+                            $scheduleKind = 'continuous'
+                        }
+                    }
+                } elseif ($kind -eq 'MSFT_TaskDailyTrigger' -and [int]$trigger.DaysInterval -eq 1) {
+                    $intervalMinutes = 1440
+                    $scheduleKind = 'daily'
+                } elseif ($kind -eq 'MSFT_TaskTimeTrigger') {
+                    $scheduleKind = 'once'
+                }
+            } catch { $intervalMinutes = $null; $scheduleKind = 'unknown' }
+        }
+    }
+    $rows += @{name=$name;state=[string]$task.State;last=$last;next=$next;result=$result;missed=[int]$info.NumberOfMissedRuns;interval_minutes=$intervalMinutes;schedule_kind=$scheduleKind}
 }
 $target = Join-Path $StatusDirectory 'scheduled-tasks.json'
 $temp = Join-Path $StatusDirectory ('tasks-'+[guid]::NewGuid().ToString('N')+'.tmp')
