@@ -102,17 +102,17 @@ class Dko3SchoolEducationAdminTest extends TestCase
 
         $this->actingAs($admin)->withSession(['active_school_id'=>$school->id])
             ->get(route('school.education.imports',['mode'=>'subjects']))
-            ->assertOk()->assertSee('id="di-subject-import"',false)
-            ->assertSee('name="file"',false)
-            ->assertSee('name="type" value="subjects"',false)
-            ->assertDontSee('Stap 1 — Leerlingen en domeininschrijvingen')
-            ->assertDontSee('@endif')
-            ->assertSee('DKO3-bestand Alle vakken importeren');
+            ->assertRedirect(route('school.education.wizard.index'));
+        $this->get(route('school.education.wizard.index'))->assertOk()
+            ->assertSee('Nieuwe import starten')->assertSee('name="file"',false)
+            ->assertSee('Vestigingsplaatsen')->assertSee('Eindcontrole')
+            ->assertDontSee('Stap 1 — Leerlingen en domeininschrijvingen');
 
         $this->actingAs($platform)
             ->get(route('platform.education.imports',['school_id'=>$school->id,'mode'=>'subjects']))
-            ->assertOk()->assertSee('id="di-subject-import"',false)
-            ->assertSee('name="file"',false);
+            ->assertRedirect(route('platform.education.wizard.index',['school_id'=>$school->id]));
+        $this->get(route('platform.education.wizard.index',['school_id'=>$school->id]))
+            ->assertOk()->assertSee('Nieuwe import starten')->assertSee('name="file"',false);
     }
 
     public function test_domain_grade_changes_never_cross_academies(): void
