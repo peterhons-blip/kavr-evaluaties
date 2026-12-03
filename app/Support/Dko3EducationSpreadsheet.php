@@ -6,7 +6,7 @@ use Illuminate\Validation\ValidationException;
 
 final class Dko3EducationSpreadsheet
 {
-    public static function read(string $path, string $extension, string $type): array
+    public static function read(string $path, string $extension, string $type, bool $preserveSubjectDuplicates = false): array
     {
         $aliases = $type === 'domains'
             ? ['stamnummer' => 'number', 'domein' => 'domain']
@@ -74,7 +74,7 @@ final class Dko3EducationSpreadsheet
                 $key = implode('|', array_map(static fn ($v) => mb_strtolower(trim($v)),
                     [$item['student'], $item['subject'], $item['grade'], $item['location'], $item['teacher']]));
             }
-            if (isset($seen[$key])) {
+            if (isset($seen[$key]) && !($type === 'subjects' && $preserveSubjectDuplicates)) {
                 // Identieke exportregels zijn geen afzonderlijke inschrijvingen.
                 continue;
             }
