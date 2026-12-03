@@ -97,6 +97,10 @@ final class Dko3SubjectImportWizard
                     $config=$cat['grades']->get($subject->education_domain_id.'|'.$m[1]);
                     $study=(int)$m[2];
                     $g['domain']=$cat['domains']->get($subject->education_domain_id)->name;
+                    $g['domainId']=(int)$subject->education_domain_id;
+                    $g['gradePart']=$m[1];
+                    $g['neededYear']=$study;
+                    $g['gradeConfigMissing']=!$config;
                     if (!$this->gradeAllowed($config,null,$study)) {
                         $g['blocked']='Graad '.$grade.' valt buiten de actieve graadinstellingen van '.$g['domain'].'. Voeg de graad toe of corrigeer de trajectlengte in Graden en leerjaren.';
                     } else {
