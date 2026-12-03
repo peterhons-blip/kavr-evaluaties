@@ -98,6 +98,11 @@ class Dko3SubjectWizardController extends Controller
             try {
                 $rows=$wizard->resolved($school,$payload,$draft->school_year);
                 $data['plan']=$wizard->plan($school,$draft->school_year,$rows);
+                $data['catalog']=$wizard->catalog($school);
+                $page=max(1,min((int)$r->query('review_page',1),(int)ceil(count($rows)/50)));
+                $data['reviewRows']=new \Illuminate\Pagination\LengthAwarePaginator(array_slice($rows,($page-1)*50,50),count($rows),50,$page,[
+                    'path'=>$r->url(),'pageName'=>'review_page','query'=>$this->params($r,$school,['step'=>6]),
+                ]);
             } catch (ValidationException $e) { $data['reviewError']=$e->getMessage(); }
         }
         return response()->view('education.subject-wizard',$this->base($r,$school)+$data)->header('Cache-Control','private, no-store');
@@ -129,6 +134,26 @@ class Dko3SubjectWizardController extends Controller
         });
         return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$id,'step'=>$complete?$step+1:$step]))
             ->with('success',$complete?'Stap bevestigd en opgeslagen.':'Koppelingen opgeslagen. Los de resterende regels op.');
+    }
+
+    public function resetChoice(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
+    {
+        $school=$this->school($r);
+        $input=$r->validate(['step'=>['required','integer','min:1','max:5'],'revision'=>['required','integer','min:0'],'reset_key'=>['required','string','size:64']]);
+        DB::transaction(function () use ($r,$school,$draft,$input,$wizard) {
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $record=$this->draft($r,$school,$draft,true);
+            $step=(int)$input['step'];
+            abort_unless($record->revision===(int)$input['revision'] && $step<=$record->stage,409);
+            $payload=$record->payload;
+            $groups=$wizard->groups($step,$payload,$wizard->catalog($school),$record->school_year);
+            abort_unless(isset($groups[$input['reset_key']]),404);
+            // Empty stored choice explicitly suppresses automatic name matching.
+            $payload['maps'][$step][$input['reset_key']]='';
+            for ($i=$step+1;$i<=5;$i++) unset($payload['maps'][$i]);
+            $record->stage=$step;$record->payload=$payload;$record->revision++;$record->save();
+        });
+        return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$draft]))->with('success','Kies de aangepaste koppeling. Volgende stappen worden opnieuw gecontroleerd.');
     }
 
     public function restart(Request $r,int $draft)
