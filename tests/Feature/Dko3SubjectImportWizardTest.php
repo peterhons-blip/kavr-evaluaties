@@ -59,14 +59,14 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->assertStringNotContainsString('Test, Anna',$draft->getRawOriginal('payload'));
         $this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Vestigingsplaatsen controleren');
         $locKey=array_key_first($this->wizardGroups($draft,$school,1));
-        $this->submit($draft,1,[$locKey=>['choice'=>'create','name'=>'Vestiging A']]);
+        $this->submit($draft,1,[$locKey=>['choice'=>'create','name'=>'Vestiging bevestigd']]);
         $this->assertSame(2,$draft->fresh()->stage);
-        $location=SchoolLocation::where('school_id',$school->id)->where('name','Vestiging A')->firstOrFail();
+        $location=SchoolLocation::where('school_id',$school->id)->where('name','Vestiging bevestigd')->firstOrFail();
         $this->assertDatabaseCount('student_subject_assignments',0);
         $this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Vakken en domeinen controleren');
         $subjectKey=array_key_first($this->wizardGroups($draft,$school,2));
-        $this->submit($draft,2,[$subjectKey=>['choice'=>'create','name'=>'Piano','domain'=>$domain->id,'type'=>'icj']]);
-        $subject=EducationSubject::where('school_id',$school->id)->where('name','Piano')->firstOrFail();
+        $this->submit($draft,2,[$subjectKey=>['choice'=>'create','name'=>'Piano klassiek','domain'=>$domain->id,'type'=>'icj']]);
+        $subject=EducationSubject::where('school_id',$school->id)->where('name','Piano klassiek')->firstOrFail();
         $this->assertSame('icj',$subject->evaluation_type);
         $this->assertSame(3,$draft->fresh()->stage);
         $this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Graden en leerjaren controleren');
@@ -87,6 +87,10 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->assertSame(1,$plan['counts']['assignments']);
         $this->assertSame(1,$plan['counts']['domains']);
         $this->assertSame(1,$plan['counts']['programs']);
+        $this->post(route('school.education.wizard.commit',['draft'=>$draft->id]),[
+            'revision'=>$draft->fresh()->revision,'plan_hash'=>str_repeat('0',64),'confirm'=>'1',
+        ])->assertSessionHasErrors('wizard');
+        $this->assertDatabaseCount('student_subject_assignments',0);
         $this->post(route('school.education.wizard.commit',['draft'=>$draft->id]),[
             'revision'=>$draft->fresh()->revision,'plan_hash'=>$plan['hash'],'confirm'=>'1',
         ])->assertSessionHasNoErrors()->assertRedirect(route('school.education.wizard.index'));
@@ -147,7 +151,7 @@ class Dko3SubjectImportWizardTest extends TestCase
         Student::create(['school_id'=>$other->id,'dko3_stamnummer'=>'13','first_name'=>'Anna','last_name'=>'Test','is_active'=>true]);
         $this->actingAs($platform)->get(route('platform.education.wizard.index',['school_id'=>$school->id]))->assertOk();
         $this->post(route('platform.education.wizard.start',['school_id'=>$school->id]),[
-            'file'=>$this->file("Test, Anna;Piano;2.1;Vestiging A;Docent, Robin\nTest, Anna;Piano;2.2;Vestiging A;Docent, Robin"),'school_year'=>'2026-2027',
+            'file'=>$this->file("Test, Anna;Piano;2.1;Vestiging A;Docent, Robin\nTest, Anna;Piano;2.1;Vestiging A;Docent, Robin"),'school_year'=>'2026-2027',
         ])->assertRedirect();
         $draft=Dko3SubjectImportDraft::firstOrFail();
         $groups=$this->wizardGroups($draft,$school,5);
