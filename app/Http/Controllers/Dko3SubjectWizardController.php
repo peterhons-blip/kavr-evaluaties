@@ -68,7 +68,7 @@ class Dko3SubjectWizardController extends Controller
         if ($end!==$start+1) throw ValidationException::withMessages(['school_year'=>'Kies een geldig schooljaar.']);
         $ext=mb_strtolower($data['file']->getClientOriginalExtension());
         if (!in_array($ext,['xlsx','csv'],true)) throw ValidationException::withMessages(['file'=>'Gebruik XLSX of CSV.']);
-        $parsed=Dko3EducationSpreadsheet::read($data['file']->getRealPath(),$ext,'subjects');
+        $parsed=Dko3EducationSpreadsheet::read($data['file']->getRealPath(),$ext,'subjects',true);
         if ($parsed['total_errors']) return back()->withErrors(['file'=>'De export bevat '.$parsed['total_errors'].' ongeldige rijen.'])->with('import_errors',$parsed['errors']);
         if (count($parsed['rows'])>20000) throw ValidationException::withMessages(['file'=>'Maximaal 20.000 toewijzingen per import.']);
         foreach ($parsed['rows'] as $row) {
