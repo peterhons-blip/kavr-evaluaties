@@ -19,6 +19,7 @@
 </style>
 <div class="bk-section bk-status {{ $healthy?'good':(!$freshBackup || ($backup && !$lastOk)?'bad':'') }}">
     <div class="bk-head"><h2 class="{{ $healthy?'bk-ok':(!$freshBackup || ($backup && !$lastOk)?'bk-error':'bk-warn') }}">{{ $healthy?'Back-ups in orde':(!$freshBackup?'Back-up ontbreekt of is verouderd':(!$lastOk?'Laatste uitvoering niet volledig geslaagd':'Taakschema controleren')) }}</h2><a class="btn btn-secondary" href="{{ route('platform.operations.backups') }}">Vernieuwen</a></div>
+    @if(!$backup)<p class="bk-warn">Nog geen status ontvangen van de databankback-up.</p>@endif
     @if(!$freshBackup)<p class="bk-error">Geen volledig geslaagde back-up in de afgelopen {{ $maxAge }} uur.</p>@endif
     @if($backup && !$lastOk)<p class="bk-error">De laatste uitvoering was niet volledig succesvol. Controleer de databanktaak en Azure-upload.</p>@endif
     @if(!$scheduleOk)<p class="bk-warn">{{ !$freshTask?'Geen actuele taakstatus beschikbaar.':($backupTask['schedule_kind']==='unknown'?'Herhalingsinterval nog niet bekend. Vernieuw de Windows-monitoring.':'Werkelijk taakschema of taakstatus komt niet overeen met het beoogde schema.') }}</p>@endif
