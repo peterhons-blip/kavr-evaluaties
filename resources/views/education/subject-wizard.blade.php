@@ -161,6 +161,7 @@
             </details>
             @endif
             <div class="wiz-footer">
+                @if($step===3 && $pendingCount>0)<button class="btn btn-secondary" type="submit" name="grade_only_all" value="1" onclick="return confirm('Alle overige geldige graadcodes koppelen zonder studierichting? Alleen bevestigde trajecten worden opgeslagen.')">Resterende geldige graadcodes zonder traject bevestigen</button>@endif
                 @if($step>1)<a class="btn btn-secondary" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>$step-1]) }}">Vorige stap</a>@endif
                 <button class="btn" type="submit" @disabled(!$pending && count($blocked)>0)>{{ $pendingCount>25?'Koppelingen opslaan en volgende reeks':'Opslaan en volgende stap' }}</button>
             </div>
