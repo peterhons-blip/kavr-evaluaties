@@ -95,7 +95,7 @@ class OperationsController extends Controller
     public function tasks(ArtelynxOperationsStatus $ops)
     {
         $snapshot=$ops->scheduledTasks();
-        $history=array_slice($ops->history(),0,50);
+        $history=array_slice($ops->history(),0,10);
         return response()->view('platform.operations.tasks',compact('snapshot','history'))->header('Cache-Control','private, no-store');
     }
 
@@ -104,13 +104,18 @@ class OperationsController extends Controller
         $backup=$ops->backup();
         $history=$ops->history();
         $successes=array_values(array_filter($history,fn($row)=>$row['local']==='ok' && $row['external']==='ok'));
-        $successful=count($successes);
+        $recent=array_values(array_filter($history,fn($row)=>$row['age']<=86400));
+        $successful=count(array_filter($recent,fn($row)=>$row['local']==='ok' && $row['external']==='ok'));
         $lastSuccess=$successes[0]??null;
         if ($backup && $backup['local']==='ok' && $backup['external']==='ok' && (!$lastSuccess || $backup['age']<$lastSuccess['age'])) $lastSuccess=$backup;
-        $failed=count(array_filter($history,fn($row)=>$row['local']==='failed' || $row['external']==='failed'));
+        $failed=count(array_filter($recent,fn($row)=>$row['local']==='failed' || $row['external']==='failed'));
+        $incomplete=count($recent)-$successful-$failed;
+        $totalHistory=count($history);
+        $historyPage=min(max(1,(int)request()->query('page',1)),max(1,(int)ceil($totalHistory/50)));
+        $history=new \Illuminate\Pagination\LengthAwarePaginator(array_slice($history,($historyPage-1)*50,50),$totalHistory,50,$historyPage,['path'=>request()->url()]);
         $taskSnapshot=$ops->scheduledTasks();
         $backupTask=collect($taskSnapshot['tasks']??[])->firstWhere('name','Artelynx - Databankback-up');
-        return response()->view('platform.operations.backups',compact('backup','history','successful','failed','lastSuccess','taskSnapshot','backupTask'))
+        return response()->view('platform.operations.backups',compact('backup','history','successful','failed','incomplete','lastSuccess','taskSnapshot','backupTask'))
             ->header('Cache-Control','private, no-store');
     }
 }
