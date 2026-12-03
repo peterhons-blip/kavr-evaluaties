@@ -113,7 +113,7 @@ class Dko3SubjectWizardController extends Controller
         $school=$this->school($r);
         $input=$r->validate(['step'=>['required','integer','min:1','max:5'],'revision'=>['required','integer','min:0'],
             'answers'=>['nullable','array','max:25'],'answers.*'=>['array:choice,name,domain,type,discipline'],
-            'answers.*.choice'=>['nullable','string','max:80'],'answers.*.name'=>['nullable','string','max:200'],
+            'grade_only_all'=>['nullable','boolean'],'answers.*.choice'=>['nullable','string','max:80'],'answers.*.name'=>['nullable','string','max:200'],
             'answers.*.domain'=>['nullable','integer'],'answers.*.type'=>['nullable','in:icj,kcj'],'answers.*.discipline'=>['nullable','string','max:120']]);
         $step=(int)$input['step'];
         $canCreate=$this->platform($r)||SchoolAccess::allows($r->user(),$school,'school.settings');
@@ -122,7 +122,7 @@ class Dko3SubjectWizardController extends Controller
             $record=$this->draft($r,$school,$draft,true);
             abort_unless($record->revision===(int)$input['revision'] && $step<=$record->stage,409);
             $old=$record->payload;
-            [$payload,$complete]=$wizard->saveStage($school,$step,$old,$record->school_year,$input['answers']??[],$canCreate);
+            [$payload,$complete]=$wizard->saveStage($school,$step,$old,$record->school_year,$input['answers']??[],$canCreate,(bool)($input['grade_only_all']??false));
             if (($payload['maps'][$step]??[])!==($old['maps'][$step]??[])) {
                 for ($i=$step+1;$i<=5;$i++) unset($payload['maps'][$i]);
                 $record->stage=$step;
@@ -157,7 +157,7 @@ class Dko3SubjectWizardController extends Controller
                 AccessAudit::record('dko3.wizard.domain.created',$school,null,['domain_id'=>$domain->id]);
             } else {
                 $domainId=(int)($input['domain_id']??0);
-                $grade=$input['grade_code']??'';
+                $grade=(string)($input['grade_code']??'');
                 $cat=$wizard->catalog($school);
                 $groups=$wizard->groups(3,$record->payload,$cat,$record->school_year);
                 $needs=collect($groups)->filter(fn ($g)=>($g['domainId']??null)===$domainId && ($g['gradePart']??null)===$grade);
