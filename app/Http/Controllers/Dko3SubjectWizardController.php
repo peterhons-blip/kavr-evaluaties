@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\{School,Dko3SubjectImportDraft};
+use App\Support\{AccessAudit,Dko3EducationSpreadsheet,Dko3SubjectImportWizard,SchoolAccess};
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class Dko3SubjectWizardController extends Controller
+{
+    private function platform(Request $r): bool { return $r->routeIs('platform.education.*'); }
+
+    private function school(Request $r): School
+    {
+        if ($this->platform($r)) {
+            abort_unless($r->user()?->is_active && $r->user()->isPlatformAdmin(),403);
+            $school=School::findOrFail($r->input('school_id'));
+        } else {
+            $school=School::findOrFail($r->session()->get('active_school_id'));
+            abort_unless(SchoolAccess::allows($r->user(),$school,'students.manage') &&
+                (SchoolAccess::allows($r->user(),$school,'groups.manage') || SchoolAccess::allows($r->user(),$school,'school.settings')),403);
+        }
+        abort_unless($school->is_active,403);
+        return $school;
+    }
+
+    private function name(Request $r,string $action): string
+    {
+        return ($this->platform($r)?'platform':'school').'.education.wizard.'.$action;
+    }
+
+    private function params(Request $r,School $school,array $extra=[]): array
+    {
+        return ($this->platform($r)?['school_id'=>$school->id]:[])+$extra;
+    }
+
+    private function base(Request $r,School $school): array
+    {
+        return ['school'=>$school,'platform'=>$this->platform($r),'layout'=>$this->platform($r)?'layouts.platform':'layouts.school',
+            'routePrefix'=>($this->platform($r)?'platform':'school').'.education.wizard.',
+            'params'=>$this->params($r,$school),'steps'=>Dko3SubjectImportWizard::STEPS,
+            'canCreateLocations'=>$this->platform($r)||SchoolAccess::allows($r->user(),$school,'school.settings')];
+    }
+
+    private function draft(Request $r,School $school,int $id,bool $lock=false): Dko3SubjectImportDraft
+    {
+        $q=Dko3SubjectImportDraft::where('school_id',$school->id)->where('user_id',$r->user()->id)
+            ->where('status','draft')->where('updated_at','>=',now()->subDays(7));
+        if ($lock) $q->lockForUpdate();
+        return $q->findOrFail($id);
+    }
+
+    public function index(Request $r)
+    {
+        $school=$this->school($r);
+        $drafts=Dko3SubjectImportDraft::where('school_id',$school->id)->where('user_id',$r->user()->id)
+            ->where('status','draft')->where('updated_at','>=',now()->subDays(7))->orderByDesc('updated_at')->get(['id','school_year','stage','updated_at']);
+        return view('education.subject-wizard',$this->base($r,$school)+['drafts'=>$drafts,'draft'=>null]);
+    }
+
+    public function start(Request $r)
+    {
+        $school=$this->school($r);
+        $data=$r->validate(['school_year'=>['required','regex:/^20[0-9]{2}-20[0-9]{2}$/D'],'file'=>['required','file','max:5120','mimes:xlsx,csv,txt']]);
+        [$start,$end]=array_map('intval',explode('-',$data['school_year']));
+        if ($end!==$start+1) throw ValidationException::withMessages(['school_year'=>'Kies een geldig schooljaar.']);
+        $ext=mb_strtolower($data['file']->getClientOriginalExtension());
+        if (!in_array($ext,['xlsx','csv'],true)) throw ValidationException::withMessages(['file'=>'Gebruik XLSX of CSV.']);
+        $parsed=Dko3EducationSpreadsheet::read($data['file']->getRealPath(),$ext,'subjects');
+        if ($parsed['total_errors']) return back()->withErrors(['file'=>'De export bevat '.$parsed['total_errors'].' ongeldige rijen.'])->with('import_errors',$parsed['errors']);
+        if (count($parsed['rows'])>20000) throw ValidationException::withMessages(['file'=>'Maximaal 20.000 toewijzingen per import.']);
+        foreach ($parsed['rows'] as $row) {
+            if (!preg_match('/^[1-4CS]\.[1-9]$/iD',$row['grade'])) throw ValidationException::withMessages(['file'=>'Ongeldige graadcode op rij '.$row['line'].'.']);
+        }
+        Dko3SubjectImportDraft::where('school_id',$school->id)->where('user_id',$r->user()->id)->where('status','draft')
+            ->where('updated_at','<',now()->subDays(7))->update(['status'=>'expired','payload'=>null]);
+        $draft=Dko3SubjectImportDraft::create(['school_id'=>$school->id,'user_id'=>$r->user()->id,'school_year'=>$data['school_year'],
+            'stage'=>1,'payload'=>['rows'=>$parsed['rows'],'maps'=>[]],'status'=>'draft']);
+        return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$draft->id]));
+    }
+
+    public function show(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
+    {
+        $school=$this->school($r);$draft=$this->draft($r,$school,$draft);
+        $step=max(1,min($draft->stage,(int)$r->query('step',$draft->stage)));
+        $payload=$draft->payload;
+        $data=['draft'=>$draft,'step'=>$step,'rowCount'=>count($payload['rows']),'groups'=>[],'pending'=>[],'blocked'=>[],'plan'=>null,'reviewError'=>null];
+        if ($step<6) {
+            $cat=$wizard->catalog($school);
+            $groups=$wizard->groups($step,$payload,$cat,$draft->school_year);
+            $pending=array_filter($groups,fn ($g)=>$g['target']===null && !$g['blocked']);
+            $blocked=array_filter($groups,fn ($g)=>$g['blocked']!==null);
+            $data=array_replace($data,['groups'=>$groups,'pending'=>array_slice($pending,0,25,true),'pendingCount'=>count($pending),
+                'blocked'=>$blocked,'catalog'=>$cat,'wizard'=>$wizard]);
+        } else {
+            try {
+                $rows=$wizard->resolved($school,$payload,$draft->school_year);
+                $data['plan']=$wizard->plan($school,$draft->school_year,$rows);
+            } catch (ValidationException $e) { $data['reviewError']=$e->getMessage(); }
+        }
+        return response()->view('education.subject-wizard',$this->base($r,$school)+$data)->header('Cache-Control','private, no-store');
+    }
+
+    public function save(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
+    {
+        $school=$this->school($r);
+        $input=$r->validate(['step'=>['required','integer','min:1','max:5'],'revision'=>['required','integer','min:0'],
+            'answers'=>['nullable','array','max:25'],'answers.*'=>['array:choice,name,domain,type,discipline'],
+            'answers.*.choice'=>['nullable','string','max:80'],'answers.*.name'=>['nullable','string','max:200'],
+            'answers.*.domain'=>['nullable','integer'],'answers.*.type'=>['nullable','in:icj,kcj'],'answers.*.discipline'=>['nullable','string','max:120']]);
+        $step=(int)$input['step'];
+        $canCreate=$this->platform($r)||SchoolAccess::allows($r->user(),$school,'school.settings');
+        [$id,$complete]=DB::transaction(function () use ($r,$school,$draft,$wizard,$input,$step,$canCreate) {
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $record=$this->draft($r,$school,$draft,true);
+            abort_unless($record->revision===(int)$input['revision'] && $step<=$record->stage,409);
+            $old=$record->payload;
+            [$payload,$complete]=$wizard->saveStage($school,$step,$old,$record->school_year,$input['answers']??[],$canCreate);
+            if (($payload['maps'][$step]??[])!==($old['maps'][$step]??[])) {
+                for ($i=$step+1;$i<=5;$i++) unset($payload['maps'][$i]);
+                $record->stage=$step;
+            }
+            $record->stage=$complete?max($record->stage,$step+1):$step;
+            $record->payload=$payload;$record->revision++;$record->save();
+            AccessAudit::record('dko3.wizard.step.saved',$school,null,['draft_id'=>$record->id,'step'=>$step,'complete'=>$complete]);
+            return [$record->id,$complete];
+        });
+        return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$id,'step'=>$complete?$step+1:$step]))
+            ->with('success',$complete?'Stap bevestigd en opgeslagen.':'Koppelingen opgeslagen. Los de resterende regels op.');
+    }
+
+    public function restart(Request $r,int $draft)
+    {
+        $school=$this->school($r);
+        $input=$r->validate(['step'=>['required','integer','min:1','max:5'],'revision'=>['required','integer','min:0']]);
+        DB::transaction(function () use ($r,$school,$draft,$input) {
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $record=$this->draft($r,$school,$draft,true);
+            abort_unless($record->revision===(int)$input['revision'] && (int)$input['step']<=$record->stage,409);
+            $payload=$record->payload;
+            for ($i=(int)$input['step'];$i<=5;$i++) unset($payload['maps'][$i]);
+            $record->stage=(int)$input['step'];$record->payload=$payload;$record->revision++;$record->save();
+        });
+        return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$draft]));
+    }
+
+    public function commit(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
+    {
+        $school=$this->school($r);
+        $data=$r->validate(['revision'=>['required','integer','min:0'],'plan_hash'=>['required','string','size:64'],'confirm'=>['required','accepted']]);
+        $count=DB::transaction(function () use ($r,$school,$draft,$wizard,$data) {
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $record=$this->draft($r,$school,$draft,true);
+            abort_unless($record->stage===6 && $record->revision===(int)$data['revision'],409);
+            $rows=$wizard->resolved($school,$record->payload,$record->school_year);
+            $plan=$wizard->plan($school,$record->school_year,$rows);
+            if ($plan['issues'] || !hash_equals($plan['hash'],$data['plan_hash'])) throw ValidationException::withMessages(['wizard'=>'De databank is gewijzigd of bevat geblokkeerde inschrijvingen. Controleer het eindoverzicht opnieuw.']);
+            $wizard->commit($school,$record->school_year,$rows);
+            $record->status='committed';$record->payload=null;$record->revision++;$record->save();
+            AccessAudit::record('dko3.subject_wizard.committed',$school,null,['draft_id'=>$record->id,'school_year'=>$record->school_year,'rows'=>count($rows),'new_assignments'=>$plan['counts']['assignments']]);
+            return count($rows);
+        });
+        return redirect()->route($this->name($r,'index'),$this->params($r,$school))->with('success',$count.' vakregels verwerkt. Bestaande, niet vermelde toewijzingen zijn behouden.');
+    }
+
+    public function cancel(Request $r,int $draft)
+    {
+        $school=$this->school($r);
+        $data=$r->validate(['revision'=>['required','integer','min:0'],'confirm_cancel'=>['required','accepted']]);
+        DB::transaction(function () use ($r,$school,$draft,$data) {
+            $record=$this->draft($r,$school,$draft,true);
+            abort_unless($record->revision===(int)$data['revision'],409);
+            $record->status='cancelled';$record->payload=null;$record->revision++;$record->save();
+            AccessAudit::record('dko3.subject_wizard.cancelled',$school,null,['draft_id'=>$record->id]);
+        });
+        return redirect()->route($this->name($r,'index'),$this->params($r,$school))->with('success','Import geannuleerd. Eerder aangemaakte stamgegevens blijven behouden.');
+    }
+}
