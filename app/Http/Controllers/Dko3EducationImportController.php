@@ -56,9 +56,12 @@ class Dko3EducationImportController extends Controller
         return ($this->platform($request) ? ['school_id'=>$school->id] : []) + $extra;
     }
 
-    public function form(Request $request): View
+    public function form(Request $request): View|RedirectResponse
     {
         $school = $this->school($request);
+        if ($request->query('mode')==='subjects') {
+            return redirect()->route($this->route($request,'wizard.index'),$this->params($request,$school));
+        }
         return view('education.import', $this->base($request, $school));
     }
 
