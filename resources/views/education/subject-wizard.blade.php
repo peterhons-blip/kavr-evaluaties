@@ -46,8 +46,8 @@
             <div><small>Geblokkeerd</small><strong class="{{ count($blocked)?'wiz-red':'' }}">{{ count($blocked) }}</strong></div>
         </div>
         @if($step===1)<p>Gebruik bestaande vestigingen. Ontbrekende vestigingen kunnen met hun naam worden aangemaakt; adresgegevens vul je indien nodig later aan in Vestigingsplaatsen.</p>@endif
-        @if($step===2)<p>Maak alleen ontbrekende vakken aan en kies zelf het juiste domein en ICJ/KCJ. Een ontbrekend domein voeg je eerst toe via Domeinen en vakken.</p>@endif
-        @if($step===3)<p>Controle per vak en graadcode. Selecteer een bestaand of nieuw leerjaar wanneer dit voor alle betrokken regels klopt. Is de studierichting onbekend, kies expliciet alleen de graadcode; de leerling krijgt dan geen verzonnen traject. Een ongeldige graadinstelling moet je eerst aanpassen in Graden en leerjaren.</p>@endif
+        @if($step===2)<p>Maak alleen ontbrekende vakken aan en kies zelf het juiste domein en ICJ/KCJ. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>@endif
+        @if($step===3)<p>Controle per vak en graadcode. Selecteer een bestaand of nieuw leerjaar wanneer dit voor alle betrokken regels klopt. Is de studierichting onbekend, kies expliciet alleen de graadcode; de leerling krijgt dan geen verzonnen traject. Ontbrekende domeingraden kun je hieronder aanmaken. Bestaande, ongeldige trajectlengtes corrigeer je via Graden en leerjaren.</p>@endif
         @if(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk getoond. Ontbrekende of inactieve dossiers moeten eerst via de gewone beheerpagina worden gecontroleerd; er worden geen personen op basis van naam alleen aangemaakt.</p>@endif
         @if($step===1)
             <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.schools.locations.index':'school.locations.index',$platform?['school'=>$school->id]:[]) }}">Vestigingsplaatsen beheren ↗</a>
@@ -61,6 +61,32 @@
             <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.students.index':'school.students.index',$params) }}">Leerlingen beheren ↗</a>
         @endif
         <a class="wiz-link" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>$step]) }}">Opnieuw controleren</a>
+        @if($step===2)
+            <details class="wiz-master"><summary>Ontbrekend domein toevoegen</summary>
+                <form method="POST" class="wiz-fields" action="{{ route($routePrefix.'createMaster',$params+['draft'=>$draft->id]) }}">
+                    @csrf<input type="hidden" name="revision" value="{{ $draft->revision }}"><input type="hidden" name="kind" value="domain">
+                    <label>Naam<input name="name" required maxlength="150" placeholder="Naam domein"></label>
+                    <label>DKO3-code (optioneel)<input name="code" maxlength="50" placeholder="Bijv. Mu"></label>
+                    <button class="btn" type="submit">Domein aanmaken</button>
+                </form>
+            </details>
+        @endif
+        @if($step===3)
+            @php($missingGrades=collect($blocked)->filter(fn ($g)=>$g['gradeConfigMissing']??false)->groupBy(fn ($g)=>$g['domainId'].'|'.$g['gradePart']))
+            @foreach($missingGrades as $missing)
+                @php($first=$missing->first())
+                <details class="wiz-master"><summary>{{ $first['domain'] }} · graad {{ $first['gradePart'] }} aanmaken</summary>
+                    <p>Hoogste leerjaar in dit bestand: {{ $missing->max('neededYear') }}. Vul alleen bevestigde trajectlengtes in.</p>
+                    <form method="POST" class="wiz-fields" action="{{ route($routePrefix.'createMaster',$params+['draft'=>$draft->id]) }}">
+                        @csrf<input type="hidden" name="revision" value="{{ $draft->revision }}"><input type="hidden" name="kind" value="grade">
+                        <input type="hidden" name="domain_id" value="{{ $first['domainId'] }}"><input type="hidden" name="grade_code" value="{{ $first['gradePart'] }}">
+                        <label>Aantal jaren jongeren<input name="years_youth" type="number" min="1" max="9" placeholder="Niet van toepassing"></label>
+                        <label>Aantal jaren volwassenen<input name="years_adult" type="number" min="1" max="9" placeholder="Niet van toepassing"></label>
+                        <button class="btn" type="submit">Graad aanmaken</button>
+                    </form>
+                </details>
+            @endforeach
+        @endif
         @if($blocked)
         <div class="wiz-notice wiz-red"><strong>Los eerst de geblokkeerde waarden op.</strong>
             @foreach(array_slice($blocked,0,30) as $g)<p>{{ $g['name'] }}: {{ $g['blocked'] }}</p>@endforeach
@@ -128,8 +154,8 @@
             @endif
             @if($matched)
             <details class="wiz-matched"><summary>Herkende of bevestigde koppelingen ({{ count($matched) }})</summary>
-                <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>DKO3</th><th>Artelynx</th><th>Regels</th></tr></thead><tbody>
-                @foreach(array_slice($matched,0,100) as $g)<tr><td>{{ $g['name'] }}</td><td class="wiz-green">{{ $wizard->label($step,$g,$catalog) }}</td><td>{{ count($g['lines']) }}</td></tr>@endforeach
+                <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>DKO3</th><th>Artelynx</th><th>Regels</th><th>Actie</th></tr></thead><tbody>
+                @foreach(array_slice($matched,0,100) as $g)<tr><td>{{ $g['name'] }}</td><td class="wiz-green">{{ $wizard->label($step,$g,$catalog) }}</td><td>{{ count($g['lines']) }}</td><td><button class="wiz-link-button" type="submit" name="reset_key" value="{{ $g['key'] }}" formaction="{{ route($routePrefix.'resetChoice',$params+['draft'=>$draft->id]) }}" formnovalidate>Wijzigen</button></td></tr>@endforeach
                 </tbody></table></div>
                 @if(count($matched)>100)<p>Eerste 100 van {{ count($matched) }} gekoppelde waarden getoond.</p>@endif
             </details>
@@ -163,6 +189,26 @@
             @if($counts['inactive_domains'] || $counts['inactive_programs'])<p class="wiz-orange">{{ $counts['inactive_domains'] }} domeininschrijvingen en {{ $counts['inactive_programs'] }} trajectinschrijvingen worden opnieuw actief gezet.</p>@endif
             @if($counts['existing_not_in_file'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['existing_not_in_file'] }} bestaande lesgegevens voor dit schooljaar staan niet in dit bestand.</strong><p>Ze blijven behouden. Controleer gewijzigde leerkrachttoewijzingen afzonderlijk vóór evaluaties worden vrijgegeven.</p></div>@endif
             @if($plan['issues'])<div class="wiz-notice wiz-red">@foreach($plan['issues'] as $issue)<p>{{ $issue }}</p>@endforeach</div>@endif
+            <h3>Gecontroleerde toewijzingen ({{ $reviewRows->total() }})</h3>
+            <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Excelrij</th><th>Leerling</th><th>Vak / domein</th><th>Graad / traject</th><th>Leerkracht</th><th>Vestiging</th><th>Actie</th></tr></thead><tbody>
+                @foreach($reviewRows as $row)
+                    @php
+                        $student=$catalog['students']->get($row['student_id']);
+                        $teacher=$catalog['teachers']->get($row['teacher_id']);
+                        $subject=$catalog['subjects']->get($row['subject_id']);
+                        $gradeYear=$catalog['years']->get($row['grade_year_id']);
+                        $program=$gradeYear?$catalog['programs']->get($gradeYear->education_program_id):null;
+                        $option=$gradeYear?$catalog['options']->get($gradeYear->education_option_id):null;
+                        $state=$plan['rowStates'][$row['source_line']]??'existing';
+                    @endphp
+                    <tr><td>{{ $row['source_line'] }}</td><td>{{ $student->last_name }}, {{ $student->first_name }}<small>{{ $student->dko3_stamnummer }}</small></td>
+                    <td>{{ $subject->name }}<small>{{ $catalog['domains']->get($row['domain_id'])->name }} · {{ strtoupper($subject->evaluation_type) }}</small></td>
+                    <td>{{ $row['grade_code'] }}<small>{{ $program?$program->name.($option?' · '.$option->name:''):'Geen bevestigd traject' }}</small></td>
+                    <td>{{ $teacher->last_name }}, {{ $teacher->first_name }}</td><td>{{ $catalog['locations']->get($row['location_id'])->name }}</td>
+                    <td class="{{ $state==='new'?'wiz-green':'' }}">{{ ['new'=>'Toevoegen','existing'=>'Bestaand','duplicate'=>'Dubbel in bestand'][$state] }}</td></tr>
+                @endforeach
+            </tbody></table></div>
+            {{ $reviewRows->links('vendor.pagination.artelynx') }}
             <p>De definitieve import koppelt de leerlingen, domeinen, vakken, bevestigde trajecten, graadcodes, vestigingen en leerkrachten in één transactie. Eerdere jaren blijven behouden. Er worden geen lesgroepen afgeleid zonder groepsgegevens.</p>
             <form method="POST" action="{{ route($routePrefix.'commit',$params+['draft'=>$draft->id]) }}">
                 @csrf<input type="hidden" name="revision" value="{{ $draft->revision }}"><input type="hidden" name="plan_hash" value="{{ $plan['hash'] }}">
@@ -180,6 +226,7 @@
 @push('styles')
 <style>
 .wiz-card{margin:0 0 16px;min-width:0}.wiz-card h2{font-size:18px;margin:0 0 10px}.wiz-card h3{font-size:15px;margin:16px 0 8px}.wiz-card p{color:#607588;font-size:12px;line-height:1.6;margin:8px 0}.wiz-card small{display:block;color:#607588;font-size:11px}.wiz-head,.wiz-resume,.wiz-match-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.wiz-resume{padding:10px 0;border-bottom:1px solid #e6eef3}.wiz-flow{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}.wiz-flow span,.wiz-flow a{padding:8px 10px;border:1px solid #d5e5ea;border-radius:8px;color:#607588;background:#f6fafb;font-size:11px;text-decoration:none}.wiz-flow a.wiz-current{background:#e2f1ef;border-color:#76b5af;color:#176b70;font-weight:800}.wiz-flow a.wiz-done{color:#17765a}.wiz-progress{height:5px;border-radius:8px;background:#edf3f6;overflow:hidden}.wiz-progress div{height:100%;background:#187f83}.wiz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.wiz-stats>div{background:#f6fafb;border:1px solid #e3ecf0;border-radius:9px;padding:12px}.wiz-stats strong{display:block;font-size:22px;margin-top:5px}.wiz-green{color:#17765a!important}.wiz-orange{color:#a56c17!important}.wiz-red{color:#b43b3b!important}.wiz-notice{background:#f6fafb;border:1px solid #dce7ed;border-radius:9px;padding:12px;margin:12px 0;font-size:12px}.wiz-notice p{margin:5px 0;color:inherit}.wiz-match{border:1px solid #dce7ed;border-radius:10px;margin:12px 0;padding:13px}.wiz-match-head strong{font-size:13px;color:#17364a}.wiz-tag{background:#fff5e3;border-radius:6px;padding:4px 8px;font-size:11px}.wiz-fields,.wiz-create,.wiz-upload{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-top:10px}.wiz-create{flex-basis:100%}.wiz-create[hidden]{display:none}.wiz-card label{display:flex;flex:1;min-width:150px;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#475d73}.wiz-card .wiz-wide{flex-basis:100%}.wiz-card input:not([type=checkbox]),.wiz-card select{min-width:0;width:100%;box-sizing:border-box;padding:9px;border:1px solid #cddbe4;border-radius:8px;color:#17364a;background:#fff;font:inherit}.wiz-card .wiz-check{display:flex;flex-direction:row;align-items:center;gap:9px;margin:15px 0}.wiz-card .wiz-check input{width:16px;height:16px}.wiz-footer{display:flex;justify-content:flex-end;align-items:center;gap:9px;flex-wrap:wrap;margin-top:15px}.wiz-card .wiz-link{display:inline-block;font-size:12px;font-weight:700;color:#187f83;margin:5px 13px 10px 0}.wiz-matched summary,.wiz-cancel summary{cursor:pointer;font-size:13px;font-weight:700;color:#30586a}.wiz-matched{margin:15px 0}.wiz-scroll{overflow:auto;max-height:430px}.wiz-table{border-collapse:collapse;width:100%;font-size:12px;margin:8px 0}.wiz-table th,.wiz-table td{padding:7px 10px;border-bottom:1px solid #edf1f5;text-align:left}.wiz-table th{color:#607588;font-size:11px}.wiz-restart{margin-top:12px}.wiz-row-context{overflow-wrap:anywhere}.wiz-card button:disabled{opacity:.5;cursor:not-allowed}
+.wiz-master{padding:10px 12px;border:1px solid #dce7ed;border-radius:8px;margin:9px 0}.wiz-master summary{cursor:pointer;color:#187f83;font-weight:700;font-size:12px}.wiz-link-button{border:0;background:transparent;color:#187f83;font:inherit;cursor:pointer;text-decoration:underline;padding:4px}.wiz-table td{vertical-align:top}.wiz-table td small{margin-top:3px}
 </style>
 @endpush
 @push('scripts')
