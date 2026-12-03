@@ -46,6 +46,11 @@ final class Dko3SubjectImportWizard
         return $program->name.($option?' · '.$option->name:'').' · '.$year->code;
     }
 
+    private function programKindAllowed($program,string $grade): bool
+    {
+        return $program->kind===match($grade){'S'=>'specialization','C'=>'short',default=>'regular'};
+    }
+
     private function gradeAllowed($config, $program, int $study): bool
     {
         if (!$config) return false;
@@ -108,7 +113,7 @@ final class Dko3SubjectImportWizard
                         $g['choices']['only']='Alleen graadcode koppelen (studierichting onbekend)';
                         $validYears=$cat['years']->filter(function ($y) use ($cat,$subject,$grade,$config,$study) {
                             $p=$cat['programs']->get($y->education_program_id);
-                            return $p->education_domain_id==$subject->education_domain_id && strtoupper($y->code)===$grade
+                            return $p->education_domain_id==$subject->education_domain_id && $this->programKindAllowed($p,$grade[0]) && strtoupper($y->code)===$grade
                                 && $this->gradeAllowed($config,$p,$study)
                                 && (!$subject->education_option_id || $y->education_option_id==$subject->education_option_id);
                         });
@@ -117,7 +122,7 @@ final class Dko3SubjectImportWizard
                         $offered=$cat['offerings']->filter(fn ($o)=>$o->school_year===$year && $o->education_subject_id==$subject->id && $validYears->has($o->education_grade_year_id))->pluck('education_grade_year_id')->unique();
                         if ($offered->count()===1) $g['target']='year:'.$offered->first();
                         foreach ($cat['programs'] as $p) {
-                            if ($p->education_domain_id!=$subject->education_domain_id || !$this->gradeAllowed($config,$p,$study)) continue;
+                            if ($p->education_domain_id!=$subject->education_domain_id || !$this->programKindAllowed($p,$m[1]) || !$this->gradeAllowed($config,$p,$study)) continue;
                             $possible=$cat['options']->filter(fn ($o)=>$o->education_program_id==$p->id)->all();
                             if (!$subject->education_option_id) $possible[0]=null;
                             foreach ($possible as $o) {
