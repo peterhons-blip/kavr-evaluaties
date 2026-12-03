@@ -30,12 +30,13 @@ final class Dko3SubjectImportWizard
         $options=$scope(EducationOption::class)->where('is_active',true)->whereIn('education_program_id',$programs->keys())->orderBy('name')->get()->keyBy('id');
         $years=$scope(EducationGradeYear::class)->where('is_active',true)->whereIn('education_program_id',$programs->keys())->get()->filter(fn ($y)=>!$y->education_option_id || $options->has($y->education_option_id))->keyBy('id');
         $offerings=$scope(EducationSubjectOffering::class)->where('is_active',true)->get();
-        $teachers=$school->users()->where('users.is_active',true)->wherePivot('is_active',true)->wherePivotNull('dko3_hidden_at')->orderBy('last_name')->orderBy('first_name')->get()->keyBy('id');
+        $allTeachers=$school->users()->orderBy('last_name')->orderBy('first_name')->get();
+        $teachers=$allTeachers->filter(fn ($u)=>$u->is_active && $u->pivot->is_active && !$u->pivot->dko3_hidden_at)->keyBy('id');
         // Include removed/inactive names in ambiguity detection, but never link to them.
         $allStudents=Student::withTrashed()->where('school_id',$school->id)->orderBy('last_name')->orderBy('first_name')->get();
         $students=$allStudents->filter(fn ($s)=>$s->is_active && !$s->trashed())->keyBy('id');
         $aliases=DB::table('dko3_subject_import_aliases')->where('school_id',$school->id)->get()->keyBy(fn ($a)=>$a->kind.'|'.$a->source_hash);
-        return compact('domains','locations','subjects','grades','programs','options','years','offerings','teachers','allStudents','students','aliases');
+        return compact('domains','locations','subjects','grades','programs','options','years','offerings','teachers','allTeachers','allStudents','students','aliases');
     }
 
     private function yearLabel($year,array $cat): string
@@ -64,7 +65,7 @@ final class Dko3SubjectImportWizard
         $byName=match($stage){
             1=>$cat['locations']->groupBy(fn ($v)=>self::norm($v->name)),
             2=>$cat['subjects']->groupBy(fn ($v)=>self::norm($v->name)),
-            4=>$cat['teachers']->groupBy(fn ($v)=>self::norm($v->last_name.', '.$v->first_name)),
+            4=>$cat['allTeachers']->groupBy(fn ($v)=>self::norm($v->last_name.', '.$v->first_name)),
             5=>$cat['allStudents']->groupBy(fn ($v)=>self::norm($v->last_name.', '.$v->first_name)),
             default=>collect(),
         };
@@ -135,6 +136,9 @@ final class Dko3SubjectImportWizard
                     $alias=$cat['aliases']->get($field.'|'.$this->key($norm));
                     if ($alias && $models->has($alias->target_id)) $g['target']=(string)$alias->target_id;
                 }
+                if (in_array($stage,[4,5],true) && $matches->count()===1 && !$models->has($matches->first()->id)) {
+                    $g['blocked']='Exact dossier is inactief, verborgen of verwijderd. Controleer het gewone beheer.';
+                }
                 if (in_array($stage,[4,5],true) && $matches->count()>1) {
                     $g['candidateIds']=$matches->filter(fn ($m)=>$models->has($m->id))->pluck('id')->map(fn ($id)=>(string)$id)->all();
                 }
@@ -178,7 +182,7 @@ final class Dko3SubjectImportWizard
     }
 
     /** Save one confirmed batch. Caller owns transaction, draft row and school lock. */
-    public function saveStage(School $school,int $stage,array $payload,string $year,array $answers,bool $canCreateLocations): array
+    public function saveStage(School $school,int $stage,array $payload,string $year,array $answers,bool $canCreateLocations,bool $gradeOnlyAll=false): array
     {
         $cat=$this->catalog($school);
         $groups=$this->groups($stage,$payload,$cat,$year);
@@ -237,6 +241,14 @@ final class Dko3SubjectImportWizard
         foreach ($groups as $key=>$g) if ($g['target']!==null && !isset($map[$key])) $map[$key]=(string)$g['target'];
         $payload['maps'][$stage]=$map;
         $fresh=$this->groups($stage,$payload,$this->catalog($school),$year);
+        if ($stage===3 && $gradeOnlyAll) {
+            foreach ($fresh as $key=>$g) {
+                if ($g['target']===null && isset($g['choices']['only'])) {
+                    $payload['maps'][$stage][$key]='only';
+                    $fresh[$key]['target']='only';
+                }
+            }
+        }
         $complete=true;
         foreach ($fresh as $key=>$g) {
             if ($g['target']===null) { $complete=false; continue; }
@@ -321,15 +333,29 @@ final class Dko3SubjectImportWizard
 
     public function commit(School $school,string $year,array $rows): void
     {
+        $years=[];$domains=[];$programs=[];$subjects=[];$assignments=[];
         foreach ($rows as $r) {
-            $sy=StudentSchoolYear::firstOrCreate(['student_id'=>$r['student_id'],'school_year'=>$year],['school_id'=>$school->id,'status'=>'enrolled']);
+            $student=$r['student_id'];
+            $sy=$years[$student]??=StudentSchoolYear::firstOrCreate(['student_id'=>$student,'school_year'=>$year],['school_id'=>$school->id,'status'=>'enrolled']);
             if ((int)$sy->school_id!==(int)$school->id || $sy->status!=='enrolled') $this->fail('Schooljaarinschrijving is gewijzigd. Controleer de import opnieuw.');
-            StudentDomainEnrollment::updateOrCreate(['student_school_year_id'=>$sy->id,'education_domain_id'=>$r['domain_id']],['school_id'=>$school->id,'is_active'=>true]);
-            if ($r['grade_year_id']) StudentProgramEnrollment::updateOrCreate(['student_school_year_id'=>$sy->id,'education_grade_year_id'=>$r['grade_year_id']],['school_id'=>$school->id,'is_active'=>true]);
-            $enrollment=StudentSubjectEnrollment::firstOrCreate(['student_school_year_id'=>$sy->id,'education_subject_id'=>$r['subject_id']],
+            $dk=$student.'|'.$r['domain_id'];
+            if (!isset($domains[$dk])) {
+                StudentDomainEnrollment::updateOrCreate(['student_school_year_id'=>$sy->id,'education_domain_id'=>$r['domain_id']],['school_id'=>$school->id,'is_active'=>true]);
+                $domains[$dk]=true;
+            }
+            $pk=$student.'|'.$r['grade_year_id'];
+            if ($r['grade_year_id'] && !isset($programs[$pk])) {
+                StudentProgramEnrollment::updateOrCreate(['student_school_year_id'=>$sy->id,'education_grade_year_id'=>$r['grade_year_id']],['school_id'=>$school->id,'is_active'=>true]);
+                $programs[$pk]=true;
+            }
+            $sk=$student.'|'.$r['subject_id'];
+            $enrollment=$subjects[$sk]??=StudentSubjectEnrollment::firstOrCreate(['student_school_year_id'=>$sy->id,'education_subject_id'=>$r['subject_id']],
                 ['school_id'=>$school->id,'grade'=>$r['grade_code'],'study_year'=>$r['grade_code'],'is_active'=>true]);
             if ((int)$enrollment->school_id!==(int)$school->id || !$enrollment->is_active) $this->fail('Vakinschrijving is gewijzigd of inactief.');
+            $ak=$sk.'|'.$r['teacher_id'].'|'.$r['location_id'].'|'.$r['grade_code'];
+            if (isset($assignments[$ak])) continue;
             StudentSubjectAssignment::firstOrCreate(['student_subject_enrollment_id'=>$enrollment->id,'teacher_user_id'=>$r['teacher_id'],'school_location_id'=>$r['location_id'],'grade_code'=>$r['grade_code']],['school_id'=>$school->id]);
+            $assignments[$ak]=true;
         }
     }
 }
