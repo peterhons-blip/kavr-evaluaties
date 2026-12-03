@@ -1,0 +1,194 @@
+@extends($layout)
+@section('title','DKO3-vakkenimport')
+@section('page-title','DKO3-vakkenimport')
+@section('content')
+<div class="page-header"><h1>DKO3-vakkenimport</h1><p>{{ $school->name }} · Stapsgewijs controleren en koppelen</p></div>
+@if(session('success'))<div class="wiz-notice wiz-green">{{ session('success') }}</div>@endif
+@if($errors->any())<div class="wiz-notice wiz-red"><strong>Controle vereist</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach @foreach(session('import_errors',[]) as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+@if(!$draft)
+    @if($drafts->isNotEmpty())
+    <section class="card wiz-card"><h2>Verdergaan met een import</h2>
+        @foreach($drafts as $item)
+        <div class="wiz-resume"><div><strong>{{ $item->school_year }} · {{ $steps[$item->stage] }}</strong><small>Bijgewerkt {{ $item->updated_at->format('d/m/Y H:i') }}</small></div><a class="btn" href="{{ route($routePrefix.'show',$params+['draft'=>$item->id]) }}">Verdergaan</a></div>
+        @endforeach
+        <p>Concepten blijven zeven dagen hervatbaar na de laatste wijziging.</p>
+    </section>
+    @endif
+    <section class="card wiz-card">
+        <h2>Nieuwe import starten</h2><p>Gebruik DKO3 → Lijsten → Alle vakken. Verwachte kolommen: leerling, vak, graad, vestigingsplaats, leerkracht.</p>
+        <form class="wiz-upload" method="POST" action="{{ route($routePrefix.'start',$params) }}" enctype="multipart/form-data">
+            @csrf
+            <label>Schooljaar<input name="school_year" required pattern="20[0-9]{2}-20[0-9]{2}" value="{{ old('school_year','2026-2027') }}"></label>
+            <label>Excel- of CSV-bestand<input name="file" type="file" accept=".xlsx,.csv" required></label>
+            <button type="submit" class="btn">Bestand controleren</button>
+        </form>
+    </section>
+    <section class="card wiz-card"><h2>Hoe werkt de wizard?</h2><div class="wiz-flow">@foreach($steps as $number=>$title)<span>{{ $number }}. {{ $title }}</span>@endforeach</div><p>Bevestigde nieuwe vestigingen, vakken en leerjaren worden per stap aangemaakt. Leerlinginschrijvingen en leerkrachttoewijzingen worden pas bij de eindbevestiging opgeslagen. Annuleren laat reeds aangemaakte stamgegevens behouden.</p><p>De export bevat geen stamnummers, klasnummers of studierichtingen. Dubbelzinnige personen en trajecten worden daarom niet blind gekoppeld.</p></section>
+@else
+    <section class="card wiz-card">
+        <div class="wiz-head"><div><h2>Import {{ $draft->school_year }}</h2><p>{{ number_format($rowCount,0,',','.') }} unieke exportregels · stap {{ $step }} van {{ count($steps) }}</p></div><a class="btn btn-secondary" href="{{ route($routePrefix.'index',$params) }}">Opslaan en later verder</a></div>
+        <nav class="wiz-flow" aria-label="Importstappen">
+            @foreach($steps as $number=>$title)
+                @if($number<=$draft->stage)<a class="{{ $step===$number?'wiz-current':($number<$draft->stage?'wiz-done':'') }}" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>$number]) }}">{{ $number<$draft->stage?'✓':$number }}. {{ $title }}</a>
+                @else<span>{{ $number }}. {{ $title }}</span>@endif
+            @endforeach
+        </nav>
+        <div class="wiz-progress"><div style="width:{{ (($draft->stage-1)/5)*100 }}%"></div></div>
+    </section>
+    @if($step<6)
+    <section class="card wiz-card">
+        <h2>{{ $steps[$step] }} controleren</h2>
+        @php($matched = array_filter($groups,fn ($g)=>$g['target']!==null))
+        <div class="wiz-stats">
+            <div><small>Te controleren waarden</small><strong>{{ count($groups) }}</strong></div>
+            <div><small>Herkend of bevestigd</small><strong class="wiz-green">{{ count($matched) }}</strong></div>
+            <div><small>Handmatig koppelen</small><strong class="wiz-orange">{{ $pendingCount }}</strong></div>
+            <div><small>Geblokkeerd</small><strong class="{{ count($blocked)?'wiz-red':'' }}">{{ count($blocked) }}</strong></div>
+        </div>
+        @if($step===1)<p>Gebruik bestaande vestigingen. Ontbrekende vestigingen kunnen met hun naam worden aangemaakt; adresgegevens vul je indien nodig later aan in Vestigingsplaatsen.</p>@endif
+        @if($step===2)<p>Maak alleen ontbrekende vakken aan en kies zelf het juiste domein en ICJ/KCJ. Een ontbrekend domein voeg je eerst toe via Domeinen en vakken.</p>@endif
+        @if($step===3)<p>Controle per vak en graadcode. Selecteer een bestaand of nieuw leerjaar wanneer dit voor alle betrokken regels klopt. Is de studierichting onbekend, kies expliciet alleen de graadcode; de leerling krijgt dan geen verzonnen traject. Een ongeldige graadinstelling moet je eerst aanpassen in Graden en leerjaren.</p>@endif
+        @if(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk getoond. Ontbrekende of inactieve dossiers moeten eerst via de gewone beheerpagina worden gecontroleerd; er worden geen personen op basis van naam alleen aangemaakt.</p>@endif
+        @if($step===1)
+            <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.schools.locations.index':'school.locations.index',$platform?['school'=>$school->id]:[]) }}">Vestigingsplaatsen beheren ↗</a>
+        @elseif($step===2)
+            <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.education.index':'school.education.index',$params) }}">Domeinen en vakken beheren ↗</a>
+        @elseif($step===3)
+            <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.education.programs':'school.education.programs',$params+['section'=>'all']) }}">Graden en leerjaren beheren ↗</a>
+        @elseif($step===4)
+            <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.schools.users.index':'school.members.index',$platform?['school'=>$school->id]:[]) }}">Personeelsleden beheren ↗</a>
+        @else
+            <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.students.index':'school.students.index',$params) }}">Leerlingen beheren ↗</a>
+        @endif
+        <a class="wiz-link" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>$step]) }}">Opnieuw controleren</a>
+        @if($blocked)
+        <div class="wiz-notice wiz-red"><strong>Los eerst de geblokkeerde waarden op.</strong>
+            @foreach(array_slice($blocked,0,30) as $g)<p>{{ $g['name'] }}: {{ $g['blocked'] }}</p>@endforeach
+            @if(count($blocked)>30)<p>En {{ count($blocked)-30 }} andere geblokkeerde waarden.</p>@endif
+        </div>
+        @endif
+        <form method="POST" action="{{ route($routePrefix.'save',$params+['draft'=>$draft->id]) }}">
+            @csrf
+            <input type="hidden" name="step" value="{{ $step }}"><input type="hidden" name="revision" value="{{ $draft->revision }}">
+            @if($pending)
+            <h3>Te bevestigen koppelingen</h3><p>De eerste {{ count($pending) }} van {{ $pendingCount }} openstaande waarden. Sla deze op en ga verder met de volgende reeks.</p>
+            @if(in_array($step,[4,5],true))
+                @php($people = $catalog[$step===4?'teachers':'students'])
+                <datalist id="wiz-people">
+                    @foreach($people as $person)<option value="{{ $person->id }}">{{ $person->last_name }}, {{ $person->first_name }}{{ $step===5?' · stamnr '.$person->dko3_stamnummer:'' }}</option>@endforeach
+                </datalist>
+            @endif
+            @foreach($pending as $key=>$g)
+            <div class="wiz-match">
+                <div class="wiz-match-head"><div><strong>{{ $g['name'] }}</strong><small>{{ count($g['lines']) }} {{ count($g['lines'])===1?'regel':'regels' }}{{ isset($g['domain'])?' · '.$g['domain']:'' }}</small></div><span class="wiz-tag wiz-orange">{{ $g['ambiguous']?'Meerdere overeenkomsten':'Te bevestigen' }}</span></div>
+                @if(in_array($step,[4,5],true) && $g['ambiguous'])
+                    <p class="wiz-row-context">Rij {{ $g['row']['line'] }} · {{ $g['row']['subject'] }} · {{ $g['row']['grade'] }} · {{ $g['row']['location'] }} · {{ $step===5?$g['row']['teacher']:$g['row']['student'] }}</p>
+                @endif
+                <div class="wiz-fields">
+                    @if($step===1 || $step===2)
+                        <label class="wiz-wide">Koppelen aan
+                            <select name="answers[{{ $key }}][choice]" class="wiz-choice">
+                                <option value="">Maak een keuze…</option>
+                                @foreach($catalog[$step===1?'locations':'subjects'] as $model)
+                                <option value="{{ $model->id }}" @selected(old('answers.'.$key.'.choice')==(string)$model->id)>{{ $step===2?$catalog['domains']->get($model->education_domain_id)->name.' · ':'' }}{{ $model->name }}{{ $step===2 && $model->discipline?' · '.$model->discipline:'' }}{{ $step===2?' · '.strtoupper($model->evaluation_type):'' }}</option>
+                                @endforeach
+                                @if($step===2 || $canCreateLocations)<option value="create" @selected(old('answers.'.$key.'.choice')==='create')>Nieuw {{ $step===1?'vestigingsplaats':'vak' }} aanmaken</option>@endif
+                            </select>
+                        </label>
+                        <div class="wiz-create">
+                            <label>Naam<input name="answers[{{ $key }}][name]" maxlength="{{ $step===1?150:200 }}" value="{{ old('answers.'.$key.'.name',$g['name']) }}"></label>
+                            @if($step===2)
+                            <label>Domein<select name="answers[{{ $key }}][domain]"><option value="">Kies domein</option>@foreach($catalog['domains'] as $domain)<option value="{{ $domain->id }}" @selected(old('answers.'.$key.'.domain')==$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
+                            <label>Evaluatievorm<select name="answers[{{ $key }}][type]"><option value="">Kies ICJ/KCJ</option><option value="icj" @selected(old('answers.'.$key.'.type')==='icj')>ICJ</option><option value="kcj" @selected(old('answers.'.$key.'.type')==='kcj')>KCJ</option></select></label>
+                            <label>Discipline (optioneel)<input name="answers[{{ $key }}][discipline]" maxlength="120" value="{{ old('answers.'.$key.'.discipline') }}"></label>
+                            @endif
+                        </div>
+                    @elseif($step===3)
+                        <label class="wiz-wide">Leerjaar of traject
+                            <select name="answers[{{ $key }}][choice]"><option value="">Maak een keuze…</option>
+                                @foreach($g['choices'] as $value=>$label)<option value="{{ $value }}" @selected(old('answers.'.$key.'.choice')===$value)>{{ $label }}</option>@endforeach
+                                @if($g['newYears'])<optgroup label="Nieuw leerjaar in bestaande studierichting">@foreach($g['newYears'] as $value=>$label)<option value="{{ $value }}" @selected(old('answers.'.$key.'.choice')===$value)>{{ $label }}</option>@endforeach</optgroup>@endif
+                            </select>
+                        </label>
+                    @elseif(isset($g['candidateIds']))
+                        <label class="wiz-wide">Kies de juiste persoon<select name="answers[{{ $key }}][choice]"><option value="">Maak een keuze…</option>@foreach($g['candidateIds'] as $id)
+                            @php($person = $people->get((int)$id))
+                            <option value="{{ $id }}" @selected(old('answers.'.$key.'.choice')===$id)>{{ $person->last_name }}, {{ $person->first_name }}{{ $step===5?' · stamnr '.$person->dko3_stamnummer:' · '.$person->email }}</option>
+                        @endforeach</select></label>
+                        @if(!$g['candidateIds'])<p class="wiz-red">Geen actief dossier beschikbaar. Controleer het beheer en vernieuw deze stap.</p>@endif
+                    @else
+                        <label class="wiz-wide">Zoek bestaande {{ $step===4?'leerkracht':'leerling' }} op naam of ID
+                            <input name="answers[{{ $key }}][choice]" list="wiz-people" autocomplete="off" placeholder="Kies een dossier uit de lijst" value="{{ old('answers.'.$key.'.choice') }}">
+                            <small>Kies het ID uit de suggesties. Controleer naam en eventueel stamnummer.</small>
+                        </label>
+                    @endif
+                </div>
+            </div>
+            @endforeach
+            @endif
+            @if($matched)
+            <details class="wiz-matched"><summary>Herkende of bevestigde koppelingen ({{ count($matched) }})</summary>
+                <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>DKO3</th><th>Artelynx</th><th>Regels</th></tr></thead><tbody>
+                @foreach(array_slice($matched,0,100) as $g)<tr><td>{{ $g['name'] }}</td><td class="wiz-green">{{ $wizard->label($step,$g,$catalog) }}</td><td>{{ count($g['lines']) }}</td></tr>@endforeach
+                </tbody></table></div>
+                @if(count($matched)>100)<p>Eerste 100 van {{ count($matched) }} gekoppelde waarden getoond.</p>@endif
+            </details>
+            @endif
+            <div class="wiz-footer">
+                @if($step>1)<a class="btn btn-secondary" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>$step-1]) }}">Vorige stap</a>@endif
+                <button class="btn" type="submit" @disabled(!$pending && count($blocked)>0)>{{ $pendingCount>25?'Koppelingen opslaan en volgende reeks':'Opslaan en volgende stap' }}</button>
+            </div>
+        </form>
+        @if($step<$draft->stage)
+        <form class="wiz-restart" method="POST" action="{{ route($routePrefix.'restart',$params+['draft'=>$draft->id]) }}" onsubmit="return confirm('Alle bevestigingen vanaf deze stap worden opnieuw gecontroleerd. Reeds aangemaakte stamgegevens blijven bestaan. Doorgaan?')">
+            @csrf<input type="hidden" name="step" value="{{ $step }}"><input type="hidden" name="revision" value="{{ $draft->revision }}"><button class="btn btn-secondary" type="submit">Vanaf deze stap opnieuw controleren</button>
+        </form>
+        @endif
+    </section>
+    @else
+    <section class="card wiz-card">
+        <h2>Eindcontrole</h2>
+        @if($reviewError)<div class="wiz-notice wiz-red">{{ $reviewError }} Gebruik de vorige stappen om de koppelingen te herstellen.</div>
+        @elseif($plan)
+            @php($counts=$plan['counts'])
+            <div class="wiz-stats">
+                <div><small>Nieuwe vakinschrijvingen</small><strong>{{ $counts['subjects'] }}</strong></div>
+                <div><small>Nieuwe les-/leerkrachttoewijzingen</small><strong>{{ $counts['assignments'] }}</strong></div>
+                <div><small>Bestaande toewijzingen</small><strong class="wiz-green">{{ $counts['existing_assignments'] }}</strong></div>
+                <div><small>Nieuwe domeininschrijvingen</small><strong>{{ $counts['domains'] }}</strong></div>
+                <div><small>Nieuwe schooljaarinschrijvingen</small><strong>{{ $counts['school_years'] }}</strong></div>
+                <div><small>Nieuwe trajectinschrijvingen</small><strong>{{ $counts['programs'] }}</strong></div>
+            </div>
+            @if($counts['without_program'])<p class="wiz-orange">{{ $counts['without_program'] }} exportregels krijgen alleen een graadcode; de studierichting is niet bevestigd.</p>@endif
+            @if($counts['inactive_domains'] || $counts['inactive_programs'])<p class="wiz-orange">{{ $counts['inactive_domains'] }} domeininschrijvingen en {{ $counts['inactive_programs'] }} trajectinschrijvingen worden opnieuw actief gezet.</p>@endif
+            @if($counts['existing_not_in_file'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['existing_not_in_file'] }} bestaande lesgegevens voor dit schooljaar staan niet in dit bestand.</strong><p>Ze blijven behouden. Controleer gewijzigde leerkrachttoewijzingen afzonderlijk vóór evaluaties worden vrijgegeven.</p></div>@endif
+            @if($plan['issues'])<div class="wiz-notice wiz-red">@foreach($plan['issues'] as $issue)<p>{{ $issue }}</p>@endforeach</div>@endif
+            <p>De definitieve import koppelt de leerlingen, domeinen, vakken, bevestigde trajecten, graadcodes, vestigingen en leerkrachten in één transactie. Eerdere jaren blijven behouden. Er worden geen lesgroepen afgeleid zonder groepsgegevens.</p>
+            <form method="POST" action="{{ route($routePrefix.'commit',$params+['draft'=>$draft->id]) }}">
+                @csrf<input type="hidden" name="revision" value="{{ $draft->revision }}"><input type="hidden" name="plan_hash" value="{{ $plan['hash'] }}">
+                <label class="wiz-check"><input type="checkbox" name="confirm" value="1" required @disabled(count($plan['issues'])>0)> Ik heb de koppelingen en wijzigingen gecontroleerd.</label>
+                <div class="wiz-footer"><a class="btn btn-secondary" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>5]) }}">Vorige stap</a><button type="submit" class="btn" @disabled(count($plan['issues'])>0)>Definitief importeren</button></div>
+            </form>
+        @endif
+    </section>
+    @endif
+    <details class="card wiz-card wiz-cancel"><summary>Import annuleren</summary><p>Reeds aangemaakte stamgegevens en bevestigde vak-/vestigingsaliases blijven bestaan. Er worden geen leerlingtoewijzingen opgeslagen zolang de eindimport niet is bevestigd.</p>
+        <form method="POST" action="{{ route($routePrefix.'cancel',$params+['draft'=>$draft->id]) }}">@csrf<input type="hidden" name="revision" value="{{ $draft->revision }}"><label class="wiz-check"><input type="checkbox" name="confirm_cancel" value="1" required> Ik wil dit importconcept verwijderen.</label><button type="submit" class="btn btn-secondary">Annuleren</button></form>
+    </details>
+@endif
+@endsection
+@push('styles')
+<style>
+.wiz-card{margin:0 0 16px;min-width:0}.wiz-card h2{font-size:18px;margin:0 0 10px}.wiz-card h3{font-size:15px;margin:16px 0 8px}.wiz-card p{color:#607588;font-size:12px;line-height:1.6;margin:8px 0}.wiz-card small{display:block;color:#607588;font-size:11px}.wiz-head,.wiz-resume,.wiz-match-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.wiz-resume{padding:10px 0;border-bottom:1px solid #e6eef3}.wiz-flow{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}.wiz-flow span,.wiz-flow a{padding:8px 10px;border:1px solid #d5e5ea;border-radius:8px;color:#607588;background:#f6fafb;font-size:11px;text-decoration:none}.wiz-flow a.wiz-current{background:#e2f1ef;border-color:#76b5af;color:#176b70;font-weight:800}.wiz-flow a.wiz-done{color:#17765a}.wiz-progress{height:5px;border-radius:8px;background:#edf3f6;overflow:hidden}.wiz-progress div{height:100%;background:#187f83}.wiz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.wiz-stats>div{background:#f6fafb;border:1px solid #e3ecf0;border-radius:9px;padding:12px}.wiz-stats strong{display:block;font-size:22px;margin-top:5px}.wiz-green{color:#17765a!important}.wiz-orange{color:#a56c17!important}.wiz-red{color:#b43b3b!important}.wiz-notice{background:#f6fafb;border:1px solid #dce7ed;border-radius:9px;padding:12px;margin:12px 0;font-size:12px}.wiz-notice p{margin:5px 0;color:inherit}.wiz-match{border:1px solid #dce7ed;border-radius:10px;margin:12px 0;padding:13px}.wiz-match-head strong{font-size:13px;color:#17364a}.wiz-tag{background:#fff5e3;border-radius:6px;padding:4px 8px;font-size:11px}.wiz-fields,.wiz-create,.wiz-upload{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-top:10px}.wiz-create{flex-basis:100%}.wiz-create[hidden]{display:none}.wiz-card label{display:flex;flex:1;min-width:150px;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#475d73}.wiz-card .wiz-wide{flex-basis:100%}.wiz-card input:not([type=checkbox]),.wiz-card select{min-width:0;width:100%;box-sizing:border-box;padding:9px;border:1px solid #cddbe4;border-radius:8px;color:#17364a;background:#fff;font:inherit}.wiz-card .wiz-check{display:flex;flex-direction:row;align-items:center;gap:9px;margin:15px 0}.wiz-card .wiz-check input{width:16px;height:16px}.wiz-footer{display:flex;justify-content:flex-end;align-items:center;gap:9px;flex-wrap:wrap;margin-top:15px}.wiz-card .wiz-link{display:inline-block;font-size:12px;font-weight:700;color:#187f83;margin:5px 13px 10px 0}.wiz-matched summary,.wiz-cancel summary{cursor:pointer;font-size:13px;font-weight:700;color:#30586a}.wiz-matched{margin:15px 0}.wiz-scroll{overflow:auto;max-height:430px}.wiz-table{border-collapse:collapse;width:100%;font-size:12px;margin:8px 0}.wiz-table th,.wiz-table td{padding:7px 10px;border-bottom:1px solid #edf1f5;text-align:left}.wiz-table th{color:#607588;font-size:11px}.wiz-restart{margin-top:12px}.wiz-row-context{overflow-wrap:anywhere}.wiz-card button:disabled{opacity:.5;cursor:not-allowed}
+</style>
+@endpush
+@push('scripts')
+<script>
+document.querySelectorAll('.wiz-match .wiz-choice').forEach(select=>{
+    const create=select.closest('.wiz-match').querySelector('.wiz-create');
+    if(!create)return;
+    const sync=()=>{create.hidden=select.value!=='create';};
+    select.addEventListener('change',sync);sync();
+});
+</script>
+@endpush
