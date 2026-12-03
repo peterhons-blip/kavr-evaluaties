@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{School,Dko3SubjectImportDraft};
+use App\Models\{School,Dko3SubjectImportDraft,EducationDomain,EducationDomainGrade};
 use App\Support\{AccessAudit,Dko3EducationSpreadsheet,Dko3SubjectImportWizard,SchoolAccess};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +134,46 @@ class Dko3SubjectWizardController extends Controller
         });
         return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$id,'step'=>$complete?$step+1:$step]))
             ->with('success',$complete?'Stap bevestigd en opgeslagen.':'Koppelingen opgeslagen. Los de resterende regels op.');
+    }
+
+    public function createMaster(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
+    {
+        $school=$this->school($r);
+        $input=$r->validate(['revision'=>['required','integer','min:0'],'kind'=>['required','in:domain,grade'],
+            'name'=>['nullable','string','max:150'],'code'=>['nullable','string','max:50'],
+            'domain_id'=>['nullable','integer'],'grade_code'=>['nullable','in:1,2,3,4,C,S'],
+            'years_youth'=>['nullable','integer','min:1','max:9'],'years_adult'=>['nullable','integer','min:1','max:9']]);
+        $step=$input['kind']==='domain'?2:3;
+        DB::transaction(function () use ($r,$school,$draft,$input,$step,$wizard) {
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $record=$this->draft($r,$school,$draft,true);
+            abort_unless($record->revision===(int)$input['revision'] && $step<=$record->stage,409);
+            if ($step===2) {
+                $name=trim($input['name']??'');
+                if ($name==='') throw ValidationException::withMessages(['name'=>'Geef de naam van het nieuwe domein op.']);
+                $all=EducationDomain::where('school_id',$school->id)->get();
+                if ($all->contains(fn ($d)=>$wizard::norm($d->name)===$wizard::norm($name))) throw ValidationException::withMessages(['name'=>'Dit domein bestaat al. Controleer het gewone domeinbeheer.']);
+                $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>$name,'code'=>$input['code']??null,'is_active'=>true]);
+                AccessAudit::record('dko3.wizard.domain.created',$school,null,['domain_id'=>$domain->id]);
+            } else {
+                $domainId=(int)($input['domain_id']??0);
+                $grade=$input['grade_code']??'';
+                $cat=$wizard->catalog($school);
+                $groups=$wizard->groups(3,$record->payload,$cat,$record->school_year);
+                $needs=collect($groups)->filter(fn ($g)=>($g['domainId']??null)===$domainId && ($g['gradePart']??null)===$grade);
+                if ($needs->isEmpty() || !$cat['domains']->has($domainId)) abort(404);
+                $exists=EducationDomainGrade::where('school_id',$school->id)->where('education_domain_id',$domainId)->where('grade_code',$grade)->exists();
+                if ($exists) throw ValidationException::withMessages(['grade_code'=>'Deze domeingraad bestaat al. Bewerk of activeer die via Graden en leerjaren.']);
+                $y=$input['years_youth']??null;$a=$input['years_adult']??null;
+                if (max((int)$y,(int)$a)<(int)$needs->max('neededYear')) throw ValidationException::withMessages(['years_youth'=>'Geef een expliciete trajectlengte op die ook de hoogste aangetroffen leerjaarcode toelaat.']);
+                $model=EducationDomainGrade::create(['school_id'=>$school->id,'education_domain_id'=>$domainId,'grade_code'=>$grade,
+                    'label'=>match($grade){'S'=>'Specialisatie','C'=>'Kortlopende opleiding',default=>$grade.'e graad'},
+                    'years_youth'=>$y,'years_adult'=>$a,'can_combine_with_fourth'=>false,'is_active'=>true]);
+                AccessAudit::record('dko3.wizard.domain_grade.created',$school,null,['grade_id'=>$model->id]);
+            }
+            $record->revision++;$record->save();
+        });
+        return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$draft,'step'=>$step]))->with('success','Stamgegeven aangemaakt. Controleer nu de resterende koppelingen.');
     }
 
     public function resetChoice(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
