@@ -38,7 +38,9 @@
     @if($step<6)
     <section class="card wiz-card">
         <h2>{{ $steps[$step] }} controleren</h2>
-        @php($matched = array_filter($groups,fn ($g)=>$g['target']!==null))
+        @php
+            $matched = array_filter($groups,fn ($g)=>$g['target']!==null);
+        @endphp
         <div class="wiz-stats">
             <div><small>Te controleren waarden</small><strong>{{ count($groups) }}</strong></div>
             <div><small>Herkend of bevestigd</small><strong class="wiz-green">{{ count($matched) }}</strong></div>
@@ -72,9 +74,13 @@
             </details>
         @endif
         @if($step===3)
-            @php($missingGrades=collect($blocked)->filter(fn ($g)=>$g['gradeConfigMissing']??false)->groupBy(fn ($g)=>$g['domainId'].'|'.$g['gradePart']))
+            @php
+                $missingGrades=collect($blocked)->filter(fn ($g)=>$g['gradeConfigMissing']??false)->groupBy(fn ($g)=>$g['domainId'].'|'.$g['gradePart']);
+            @endphp
             @foreach($missingGrades as $missing)
-                @php($first=$missing->first())
+                @php
+                    $first=$missing->first();
+                @endphp
                 <details class="wiz-master"><summary>{{ $first['domain'] }} · graad {{ $first['gradePart'] }} aanmaken</summary>
                     <p>Hoogste leerjaar in dit bestand: {{ $missing->max('neededYear') }}. Vul alleen bevestigde trajectlengtes in.</p>
                     <form method="POST" class="wiz-fields" action="{{ route($routePrefix.'createMaster',$params+['draft'=>$draft->id]) }}">
@@ -99,7 +105,9 @@
             @if($pending)
             <h3>Te bevestigen koppelingen</h3><p>De eerste {{ count($pending) }} van {{ $pendingCount }} openstaande waarden. Sla deze op en ga verder met de volgende reeks.</p>
             @if(in_array($step,[4,5],true))
-                @php($people = $catalog[$step===4?'teachers':'students'])
+                @php
+                    $people = $catalog[$step===4?'teachers':'students'];
+                @endphp
                 <datalist id="wiz-people">
                     @foreach($people as $person)<option value="{{ $person->id }}">{{ $person->last_name }}, {{ $person->first_name }}{{ $step===5?' · stamnr '.$person->dko3_stamnummer:'' }}</option>@endforeach
                 </datalist>
@@ -138,7 +146,9 @@
                         </label>
                     @elseif(isset($g['candidateIds']))
                         <label class="wiz-wide">Kies de juiste persoon<select name="answers[{{ $key }}][choice]"><option value="">Maak een keuze…</option>@foreach($g['candidateIds'] as $id)
-                            @php($person = $people->get((int)$id))
+                            @php
+                                $person = $people->get((int)$id);
+                            @endphp
                             <option value="{{ $id }}" @selected(old('answers.'.$key.'.choice')===$id)>{{ $person->last_name }}, {{ $person->first_name }}{{ $step===5?' · stamnr '.$person->dko3_stamnummer:' · '.$person->email }}</option>
                         @endforeach</select></label>
                         @if(!$g['candidateIds'])<p class="wiz-red">Geen actief dossier beschikbaar. Controleer het beheer en vernieuw deze stap.</p>@endif
@@ -177,7 +187,9 @@
         <h2>Eindcontrole</h2>
         @if($reviewError)<div class="wiz-notice wiz-red">{{ $reviewError }} Gebruik de vorige stappen om de koppelingen te herstellen.</div>
         @elseif($plan)
-            @php($counts=$plan['counts'])
+            @php
+                $counts=$plan['counts'];
+            @endphp
             <div class="wiz-stats">
                 <div><small>Nieuwe vakinschrijvingen</small><strong>{{ $counts['subjects'] }}</strong></div>
                 <div><small>Nieuwe les-/leerkrachttoewijzingen</small><strong>{{ $counts['assignments'] }}</strong></div>
