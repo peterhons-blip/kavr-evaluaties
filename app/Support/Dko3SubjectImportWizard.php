@@ -185,8 +185,7 @@ final class Dko3SubjectImportWizard
             $g=$allowed[$key];
             $choice=(string)($answer['choice']??'');
             if ($choice==='') continue;
-            $created=false;
-            if ($stage===1 && $choice==='create') {
+                if ($stage===1 && $choice==='create') {
                 if (!$canCreateLocations) abort(403);
                 $name=trim((string)($answer['name']??$g['name']));
                 if ($name==='' || mb_strlen($name)>150) $this->fail('Geef een geldige vestigingsnaam op.');
@@ -196,7 +195,6 @@ final class Dko3SubjectImportWizard
                 if (!$model) {
                     $model=SchoolLocation::create(['school_id'=>$school->id,'name'=>$name,'is_active'=>true,'is_main_location'=>false]);
                     AccessAudit::record('dko3.wizard.location.created',$school,null,['location_id'=>$model->id]);
-                    $created=true;
                 }
                 $choice=(string)$model->id;
             } elseif ($stage===2 && $choice==='create') {
@@ -210,7 +208,7 @@ final class Dko3SubjectImportWizard
                 if ($all->isNotEmpty()) $this->fail('Vaknaam bestaat al binnen dit domein: '.$name.'. Koppel aan het bestaande vak of controleer de catalogus.');
                 $model=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>$name,'discipline'=>$discipline?:null,'evaluation_type'=>$type,'is_active'=>true]);
                 AccessAudit::record('dko3.wizard.subject.created',$school,null,['subject_id'=>$model->id]);
-                $choice=(string)$model->id;$created=true;
+                $choice=(string)$model->id;
             } elseif ($stage===3 && str_starts_with($choice,'new:')) {
                 if (!isset($g['newYears'][$choice])) $this->fail('Ongeldige studierichting of optie voor '.$g['name'].'.');
                 [, $pid,$oid]=explode(':',$choice);
@@ -220,7 +218,7 @@ final class Dko3SubjectImportWizard
                 $model=EducationGradeYear::firstOrCreate($identity,['grade'=>$gradePart,'study_year'=>(int)$study,'is_active'=>true]);
                 if (!$model->is_active) $this->fail('Dit leerjaar is inactief. Controleer Graden en leerjaren.');
                 if ($model->wasRecentlyCreated) AccessAudit::record('dko3.wizard.grade_year.created',$school,null,['grade_year_id'=>$model->id]);
-                $choice='year:'.$model->id;$created=true;
+                $choice='year:'.$model->id;
             } elseif (!$this->validTarget($stage,$g,$choice,$cat)) {
                 $this->fail('Ongeldige of niet beschikbare koppeling voor '.$g['name'].'.');
             }
@@ -260,7 +258,7 @@ final class Dko3SubjectImportWizard
         foreach ($payload['rows'] as $row) {
             $ids=$byLine[$row['line']];
             $subject=$cat['subjects']->get((int)$ids[2]);
-            $rows[]=['student_id'=>(int)$ids[5],'subject_id'=>(int)$ids[2],'domain_id'=>(int)$subject->education_domain_id,
+            $rows[]=['source_line'=>$row['line'],'student_id'=>(int)$ids[5],'subject_id'=>(int)$ids[2],'domain_id'=>(int)$subject->education_domain_id,
                 'location_id'=>(int)$ids[1],'teacher_id'=>(int)$ids[4],'grade_code'=>strtoupper($row['grade']),
                 'grade_year_id'=>str_starts_with($ids[3],'year:')?(int)substr($ids[3],5):null];
         }
@@ -277,7 +275,7 @@ final class Dko3SubjectImportWizard
         $subjects=StudentSubjectEnrollment::where('school_id',$school->id)->whereIn('student_school_year_id',$ids)->get()->keyBy(fn ($e)=>$e->student_school_year_id.'|'.$e->education_subject_id);
         $assignments=StudentSubjectAssignment::where('school_id',$school->id)->whereIn('student_subject_enrollment_id',$subjects->pluck('id'))->get()->keyBy(fn ($e)=>$e->student_subject_enrollment_id.'|'.$e->teacher_user_id.'|'.$e->school_location_id.'|'.$e->grade_code);
         $counts=['school_years'=>0,'domains'=>0,'programs'=>0,'subjects'=>0,'assignments'=>0,'existing_assignments'=>0,'without_program'=>0,'existing_not_in_file'=>0,'inactive_domains'=>0,'inactive_programs'=>0];
-        $seen=[];$matched=[];$issues=[];
+        $seen=[];$matched=[];$issues=[];$rowStates=[];
         foreach ($rows as $r) {
             $student=$r['student_id'];$yearRecord=$sy->get($student);$sid=$yearRecord?->id;
             if ($yearRecord && $yearRecord->status!=='enrolled') $issues['year:'.$student]='Een geselecteerd leerlingdossier heeft een afgesloten schooljaar. Heropen het via leerlingenbeheer indien nodig.';
@@ -306,15 +304,15 @@ final class Dko3SubjectImportWizard
             } else $counts['without_program']++;
             $tail=$r['teacher_id'].'|'.$r['location_id'].'|'.$r['grade_code'];
             $identity=$key.'|'.$tail;
-            if (isset($seen['assignments'][$identity])) continue;
+            if (isset($seen['assignments'][$identity])) { $rowStates[$r['source_line']]='duplicate'; continue; }
             $seen['assignments'][$identity]=true;
             $existing=$subject?$assignments->get($subject->id.'|'.$tail):null;
-            if ($existing) { $counts['existing_assignments']++;$matched[$existing->id]=true; }
-            else $counts['assignments']++;
+            if ($existing) { $counts['existing_assignments']++;$matched[$existing->id]=true;$rowStates[$r['source_line']]='existing'; }
+            else { $counts['assignments']++;$rowStates[$r['source_line']]='new'; }
         }
         $counts['existing_not_in_file']=$assignments->filter(fn ($a)=>!isset($matched[$a->id]))->count();
         $issues=array_values(array_unique($issues));
-        return ['counts'=>$counts,'issues'=>$issues,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues],JSON_THROW_ON_ERROR))];
+        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues],JSON_THROW_ON_ERROR))];
     }
 
     public function commit(School $school,string $year,array $rows): void
