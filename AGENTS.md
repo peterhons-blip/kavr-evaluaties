@@ -166,3 +166,7 @@ Zie PROJECT_CONTEXT.md > Mijn onderwijs en veilige leerkrachtpreview. `students.
 ## Gegevenscontrole (4 december 2026)
 
 Zie PROJECT_CONTEXT.md > Gegevenscontrole. SchoolDataQuality gebruikt de canonieke TeachingAssignments-queries voor actieve koppelingen en passende groepsleden. Geen automatische herstel-, verwijder- of mergeacties. Controle per schooljaar, alleen bevoegd schoolbreed beheer of platformbeheer. Houd waarschuwingen, inconsistenties en informatieve bevindingen apart. Algemene actieve doelen tellen mee voor passende scope; aanwezigheid is geen pedagogische volledigheidscontrole. Parallelle graden niet als duplicaat markeren. Tests LessonGroupManagementTest.
+
+## Vervangingen en co-teaching (4 december 2026)
+
+Zie PROJECT_CONTEXT.md > Vervangingen en co-teaching. Gebruik TeachingDelegations::personalAssignments/personalGroups/personalMemberships voor persoonlijke onderwijsobjecten; altijd actuele bron, passende groepsleden, school, datums, ontvanger en effectieve rechten. Geen oorspronkelijke assignment-duplicaten, geen rolverhoging of kettingdelegatie. Schoollock in transacties bij grant/overlap/intrekken en bronbeëindiging. Gebruik extra bevoegdheid niet als automatisch recht op vertrouwelijke evaluaties; toekomstige evaluaties vereisen eigen autorisatie en expliciete verantwoordelijkheid/indiener. Vervanging behoudt voorlopig oorspronkelijke inzage. Preview blijft read-only. Tests LessonGroupManagementTest.
