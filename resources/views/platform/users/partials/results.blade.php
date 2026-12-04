@@ -91,6 +91,9 @@
                     <td>
                         <div class="um-actions">
                             <a class="btn btn-secondary" href="{{ route('platform.users.edit', $user) }}">Bewerken</a>
+                            @if($user->schools->isNotEmpty())
+                                <a class="btn btn-secondary" href="{{ route('platform.staff-teaching.show',['user'=>$user->id]+($selectedMembership?['school_id'=>$selectedMembership->id]:[])) }}">Lesopdracht</a>
+                            @endif
                             <form method="POST" action="{{ route('platform.users.setup-link', $user) }}"
                                   onsubmit="return confirm('Een beveiligde instellink versturen?');">
                                 @csrf
