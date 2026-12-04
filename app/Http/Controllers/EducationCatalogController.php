@@ -121,6 +121,25 @@ class EducationCatalogController extends Controller
             $subjectsQuery->orderBy('name', $direction);
         }
         $subjects = $showSubjects ? $subjectsQuery->orderBy('id')->paginate(40)->withQueryString() : collect();
+        // A catalog subject is school-wide. Derive its actual teaching
+        // locations from non-ended assignments in the latest registered year.
+        // Do not mistake absence of assignments for absence of planned offerings.
+        $locationYear = $showSubjects ? DB::table('student_school_years')
+            ->where('school_id',$school->id)->max('school_year') : null;
+        $subjectLocations = collect();
+        if ($showSubjects && $locationYear && $subjects->isNotEmpty()) {
+            $subjectLocations = DB::table('student_subject_assignments as a')
+                ->join('student_subject_enrollments as e',fn($j)=>$j->on('e.id','=','a.student_subject_enrollment_id')->on('e.school_id','=','a.school_id'))
+                ->join('student_school_years as y',fn($j)=>$j->on('y.id','=','e.student_school_year_id')->on('y.school_id','=','a.school_id'))
+                ->join('students as s',fn($j)=>$j->on('s.id','=','y.student_id')->on('s.school_id','=','a.school_id'))
+                ->join('school_locations as l',fn($j)=>$j->on('l.id','=','a.school_location_id')->on('l.school_id','=','a.school_id'))
+                ->where('a.school_id',$school->id)->where('y.school_year',$locationYear)
+                ->whereNull('a.ended_at')->whereNull('s.deleted_at')->where('s.is_active',true)
+                ->where('e.is_active',true)->where('y.status','enrolled')->where('l.is_active',true)
+                ->whereIn('e.education_subject_id',$subjects->pluck('id'))
+                ->select('e.education_subject_id','l.id as location_id','l.name')
+                ->distinct()->orderBy('l.name')->get()->groupBy('education_subject_id');
+        }
         $canManage = $platform
             || SchoolAccess::allows($request->user(), $school, 'groups.manage')
             || SchoolAccess::allows($request->user(), $school, 'school.settings');
@@ -130,6 +149,7 @@ class EducationCatalogController extends Controller
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => $domains, 'disciplines' => $disciplines, 'options' => $options, 'optionChoices' => $optionChoices, 'subjects' => $subjects, 'canManage' => $canManage,
+            'subjectLocations' => $subjectLocations, 'locationYear' => $locationYear,
             'catalogFilters' => compact('search','selectedDomain','selectedOption','selectedDiscipline','selectedEvaluationType','statusFilter','sort','direction'),
         ]);
     }
