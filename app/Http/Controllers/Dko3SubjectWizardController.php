@@ -214,7 +214,7 @@ class Dko3SubjectWizardController extends Controller
     public function commit(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
     {
         $school=$this->school($r);
-        $data=$r->validate(['revision'=>['required','integer','min:0'],'plan_hash'=>['required','string','size:64'],'confirm'=>['required','accepted']]);
+        $data=$r->validate(['revision'=>['required','integer','min:0'],'plan_hash'=>['required','string','size:64'],'confirm'=>['required','accepted'],'confirm_manual_conflicts'=>['nullable','accepted']]);
         $count=DB::transaction(function () use ($r,$school,$draft,$wizard,$data) {
             DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
             $record=$this->draft($r,$school,$draft,true);
@@ -222,6 +222,8 @@ class Dko3SubjectWizardController extends Controller
             $rows=$wizard->resolved($school,$record->payload,$record->school_year);
             $plan=$wizard->plan($school,$record->school_year,$rows);
             if ($plan['issues'] || !hash_equals($plan['hash'],$data['plan_hash'])) throw ValidationException::withMessages(['wizard'=>'De databank is gewijzigd of bevat geblokkeerde inschrijvingen. Controleer het eindoverzicht opnieuw.']);
+            if ($plan['manualConflicts'] && empty($data['confirm_manual_conflicts'])) throw ValidationException::withMessages(['wizard'=>'Bevestig de nieuwe combinaties bij leerlingen met manueel beheerde toewijzingen.']);
+            $rows=array_values(array_filter($rows,fn($row)=>!in_array($row['source_line'],$plan['protectedRows'],true)));
             $wizard->commit($school,$record->school_year,$rows);
             $record->status='committed';$record->payload=null;$record->revision++;$record->save();
             AccessAudit::record('dko3.subject_wizard.committed',$school,null,['draft_id'=>$record->id,'school_year'=>$record->school_year,'rows'=>count($rows),'new_assignments'=>$plan['counts']['assignments']]);
