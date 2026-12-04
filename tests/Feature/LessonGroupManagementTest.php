@@ -173,4 +173,34 @@ class LessonGroupManagementTest extends TestCase
         $a['school']->users()->updateExistingPivot($a['teacher']->id,['is_active'=>true,'dko3_hidden_at'=>now()]);
         $this->get($url)->assertForbidden();
     }
+
+    public function test_teacher_and_staff_selectors_are_admin_only_and_tenant_scoped(): void
+    {
+        $a=$this->fixture('SEL-A');$b=$this->fixture('SEL-B');
+        $inactive=User::factory()->create(['first_name'=>'Inactieve','last_name'=>'Proefdocent','is_active'=>false]);
+        $a['school']->users()->attach($inactive->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('dashboard'))->assertOk()->assertSee('Inloggen als')->assertSee('Lesopdrachten');
+        $this->get(route('school.teaching.choose'))->assertOk()->assertSee('Docent SEL-A')->assertDontSee('Docent SEL-B')->assertDontSee('Proefdocent');
+        $this->get(route('school.teaching.choose',['school_id'=>$b['school']->id]))->assertNotFound();
+        $this->get(route('school.teaching.choose',['teacher_id'=>$b['teacher']->id]))->assertNotFound();
+        $this->get(route('school.teaching.choose',['teacher_id'=>$inactive->id]))->assertForbidden();
+        $this->get(route('school.teaching.choose',['teacher_id'=>$a['teacher']->id]))
+            ->assertRedirect(route('school.teaching.preview',['user'=>$a['teacher']->id]));
+        $this->get(route('school.staff-teaching.index'))->assertOk()->assertSee('Proefdocent')->assertDontSee('Docent SEL-B');
+        $this->get(route('school.staff-teaching.index',['teacher_id'=>$a['teacher']->id]))
+            ->assertRedirect(route('school.staff-teaching.show',['user'=>$a['teacher']->id]));
+        $this->get(route('school.staff-teaching.index',['school_id'=>$b['school']->id]))->assertNotFound();
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Inloggen als')->assertDontSee('Lesopdrachten');
+        $this->get(route('school.teaching.choose'))->assertForbidden();
+        $this->get(route('school.staff-teaching.index'))->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.teaching.choose'))->assertOk()->assertSee('Academie SEL-A')->assertSee('Academie SEL-B');
+        $this->get(route('platform.teaching.choose',['school_id'=>$b['school']->id]))->assertOk()->assertSee('Docent SEL-B')->assertDontSee('Docent SEL-A');
+        $this->get(route('platform.teaching.choose',['school_id'=>$b['school']->id,'teacher_id'=>$a['teacher']->id]))->assertNotFound();
+        $this->get(route('platform.staff-teaching.index',['school_id'=>$a['school']->id,'teacher_id'=>$a['teacher']->id]))
+            ->assertRedirect(route('platform.staff-teaching.show',['user'=>$a['teacher']->id,'school_id'=>$a['school']->id]));
+        $this->assertAuthenticatedAs($platform);
+    }
 }
