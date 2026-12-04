@@ -44,7 +44,8 @@ class TeachingDelegationController extends Controller
         [$school,$schools,$platform,$prefix,$layout]=$this->context($r);
         $f=$r->validate(['school_year'=>['nullable','regex:/^20[0-9]{2}-20[0-9]{2}$/D'],
             'status'=>['nullable','in:all,active,planned,expired,revoked,blocked'],'kind'=>['nullable','in:replacement,co_teaching'],
-            'q'=>['nullable','string','max:120']]);
+            'q'=>['nullable','string','max:120'],'person_id'=>['nullable','integer','min:1'],
+            'group_id'=>['nullable','integer','min:1'],'assignment_id'=>['nullable','integer','min:1'],'page'=>['nullable','integer','min:1']]);
         $years=$school?$this->years($school):collect();
         $year=$f['school_year']??$years->first()??'';
         abort_if($year!==''&&!$years->contains($year),404);
@@ -76,6 +77,17 @@ class TeachingDelegationController extends Controller
                 return $row;
             });
         }
+        $scopeParams=array_intersect_key($f,array_flip(['person_id','group_id','assignment_id']));
+        if ($scopeParams) {
+            abort_unless($school,404);
+            if (isset($f['person_id'])) abort_unless($school->users()->where('users.id',$f['person_id'])->exists(),404);
+            if (isset($f['group_id'])) abort_unless(DB::table('lesson_groups')->where('school_id',$school->id)->where('id',$f['group_id'])->exists(),404);
+            if (isset($f['assignment_id'])) abort_unless(DB::table('student_subject_assignments')->where('school_id',$school->id)->where('id',$f['assignment_id'])->exists(),404);
+            $rows=$rows->filter(fn($row)=>
+                (!isset($f['person_id']) || (int)$row->original_user_id===(int)$f['person_id'] || (int)$row->delegate_user_id===(int)$f['person_id']) &&
+                (!isset($f['group_id']) || (int)$row->group_id===(int)$f['group_id']) &&
+                (!isset($f['assignment_id']) || (int)$row->assignment_id===(int)$f['assignment_id']));
+        }
         $counts=$rows->countBy('state');
         $terms=preg_split('/\s+/u',mb_strtolower($search),-1,PREG_SPLIT_NO_EMPTY);
         $rows=$rows->filter(function($row)use($status,$kind,$terms){
@@ -85,9 +97,9 @@ class TeachingDelegationController extends Controller
             foreach($terms as $term)if(!str_contains($haystack,$term))return false;
             return true;
         })->values();
-        $page=max(1,(int)$r->input('page',1));
+        $page=(int)($f['page']??1);
         $rows=new \Illuminate\Pagination\LengthAwarePaginator($rows->forPage($page,50),$rows->count(),50,$page,['path'=>$r->url(),'query'=>$r->except('page')]);
-        return response()->view('students.delegations-index',compact('layout','prefix','platform','school','schools','years','year','params','rows','counts','status','kind','search'))->header('Cache-Control','private, no-store');
+        return response()->view('students.delegations-index',compact('layout','prefix','platform','school','schools','years','year','params','rows','counts','status','kind','search','scopeParams'))->header('Cache-Control','private, no-store');
     }
 
     public function create(Request $r)
