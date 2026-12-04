@@ -1,0 +1,84 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\{School,User,Student,SchoolLocation,EducationDomain,EducationSubject,StudentSchoolYear,StudentSubjectEnrollment,StudentSubjectAssignment};
+use App\Support\SchoolRoleCatalog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class LessonGroupManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function fixture(string $code): array
+    {
+        $school=School::create(['name'=>'Academie '.$code,'slug'=>strtolower($code),'code'=>$code,'country_code'=>'BE','is_active'=>true]);
+        SchoolRoleCatalog::ensureFor($school);
+        $admin=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
+        $teacher=User::factory()->create(['first_name'=>'Robin','last_name'=>'Docent '.$code,'is_active'=>true,'is_platform_admin'=>false]);
+        $school->users()->attach($admin->id,['role'=>'school_admin','is_active'=>true]);
+        $school->users()->attach($teacher->id,['role'=>'teacher','is_active'=>true]);
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        $subject=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Muziekatelier','evaluation_type'=>'kcj','is_active'=>true]);
+        $instrument=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Piano','evaluation_type'=>'icj','is_active'=>true]);
+        $location=SchoolLocation::create(['school_id'=>$school->id,'name'=>'Vestiging '.$code,'is_active'=>true]);
+        $assignments=[];
+        foreach(['2.1','2.2','2.1'] as $i=>$grade){
+            $student=Student::create(['school_id'=>$school->id,'dko3_stamnummer'=>(string)($i+1),'first_name'=>'Anna','last_name'=>'Leerling '.$code.' '.$i,'is_active'=>true]);
+            $year=StudentSchoolYear::create(['school_id'=>$school->id,'student_id'=>$student->id,'school_year'=>'2026-2027','status'=>'enrolled']);
+            $enrollment=StudentSubjectEnrollment::create(['school_id'=>$school->id,'student_school_year_id'=>$year->id,'education_subject_id'=>$i===2?$instrument->id:$subject->id,'grade'=>$grade,'study_year'=>$grade,'is_active'=>true]);
+            $assignments[]=StudentSubjectAssignment::create(['school_id'=>$school->id,'student_subject_enrollment_id'=>$enrollment->id,'teacher_user_id'=>$teacher->id,'school_location_id'=>$location->id,'grade_code'=>$grade]);
+        }
+        return compact('school','admin','teacher','subject','instrument','location','assignments');
+    }
+
+    private function createGroup(array $a,string $name): int
+    {
+        $this->post(route('school.lesson-groups.store'),[
+            'name'=>$name,'school_year'=>'2026-2027','education_subject_id'=>$a['subject']->id,
+            'teacher_user_id'=>$a['teacher']->id,'school_location_id'=>$a['location']->id,
+            'weekday'=>3,'starts_at'=>'15:00','ends_at'=>'16:00',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        return DB::table('lesson_groups')->where('school_id',$a['school']->id)->where('name',$name)->value('id');
+    }
+
+    public function test_confirmed_groups_can_split_matching_assignments_and_keep_history(): void
+    {
+        $a=$this->fixture('LG-A');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('school.lesson-groups.index'))->assertOk()->assertSee('Groepsvoorstellen')->assertSee('Muziekatelier')->assertDontSee('Piano');
+        $this->get(route('school.lesson-groups.create'))->assertOk()->assertSee('Lesgroep toevoegen')->assertDontSee('Piano');
+        $this->assertDatabaseCount('lesson_groups',0);
+        $g1=$this->createGroup($a,'Atelier A');$g2=$this->createGroup($a,'Atelier B');
+        $this->assertDatabaseCount('lesson_group_members',0);
+        $url=fn($id)=>route('school.lesson-groups.roster',['group'=>$id]);
+        $this->get(route('school.lesson-groups.show',['group'=>$g1]))->assertOk()->assertSee('Leerling LG-A 0')->assertSee('Leerling LG-A 1')->assertDontSee('Leerling LG-A 2');
+        $this->post($url($g1),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->post($url($g2),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasErrors('assignment_ids');
+        $this->post($url($g2),['assignment_ids'=>[$a['assignments'][2]->id],'confirm'=>'1'])->assertSessionHasErrors('assignment_ids');
+        $this->post($url($g2),['assignment_ids'=>[$a['assignments'][1]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('lesson_group_members',2);
+        $this->post(route('school.assignments.bulk'),['assignment_ids'=>[$a['assignments'][0]->id],'action'=>'end','confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertNotNull(DB::table('lesson_group_members')->where('lesson_group_id',$g1)->value('ended_at'));
+        $this->post(route('school.lesson-groups.archive',['group'=>$g2]),['confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertNotNull(DB::table('lesson_groups')->where('id',$g2)->value('archived_at'));
+        $this->assertNull($a['assignments'][1]->fresh()->ended_at);
+        $this->get(route('school.lesson-groups.index',['status'=>'archived']))->assertOk()->assertSee('Atelier B');
+        $this->get(route('school.lesson-groups.show',['group'=>$g2]))->assertOk()->assertSee('Gearchiveerd');
+    }
+
+    public function test_groups_reject_cross_school_data_and_unprivileged_access(): void
+    {
+        $a=$this->fixture('LG-B');$b=$this->fixture('LG-C');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $id=$this->createGroup($a,'Atelier B');
+        $this->post(route('school.lesson-groups.roster',['group'=>$id]),['assignment_ids'=>[$b['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasErrors('assignment_ids');
+        $this->actingAs($b['admin'])->withSession(['active_school_id'=>$b['school']->id])->get(route('school.lesson-groups.show',['group'=>$id]))->assertNotFound();
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id])->get(route('school.lesson-groups.index'))->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.lesson-groups.index',['school_id'=>$a['school']->id]))->assertOk()->assertSee('Atelier B');
+        $this->get(route('platform.lesson-groups.show',['school_id'=>$b['school']->id,'group'=>$id]))->assertNotFound();
+    }
+}
