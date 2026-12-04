@@ -200,6 +200,8 @@
             </div>
             @if($counts['without_program'])<p class="wiz-orange">{{ $counts['without_program'] }} exportregels krijgen alleen een graadcode; de studierichting is niet bevestigd.</p>@endif
             @if($counts['inactive_domains'] || $counts['inactive_programs'])<p class="wiz-orange">{{ $counts['inactive_domains'] }} domeininschrijvingen en {{ $counts['inactive_programs'] }} trajectinschrijvingen worden opnieuw actief gezet.</p>@endif
+            @if($counts['ended_skipped'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['ended_skipped'] }} beëindigde toewijzingen uit DKO3 worden overgeslagen.</strong><p>Herstel deze uitsluitend via Vaktoewijzingen als je ze opnieuw actief wilt maken.</p></div>@endif
+            @if($counts['manual_conflicts'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['manual_conflicts'] }} exportregels bevatten een nieuwe combinatie bij een leerling met manueel beheerde toewijzingen.</strong><p>Controleer de gemarkeerde regels. De bestaande toewijzingen worden niet beëindigd of vervangen.</p></div>@endif
             @if($counts['existing_not_in_file'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['existing_not_in_file'] }} bestaande lesgegevens voor dit schooljaar staan niet in dit bestand.</strong><p>Ze blijven behouden. Controleer gewijzigde leerkrachttoewijzingen afzonderlijk vóór evaluaties worden vrijgegeven.</p></div>@endif
             @if($plan['issues'])<div class="wiz-notice wiz-red">@foreach($plan['issues'] as $issue)<p>{{ $issue }}</p>@endforeach</div>@endif
             <h3>Gecontroleerde toewijzingen ({{ $reviewRows->total() }})</h3>
@@ -218,13 +220,14 @@
                     <td>{{ $subject->name }}<small>{{ $catalog['domains']->get($row['domain_id'])->name }} · {{ strtoupper($subject->evaluation_type) }}</small></td>
                     <td>{{ $row['grade_code'] }}<small>{{ $program?$program->name.($option?' · '.$option->name:''):'Geen bevestigd traject' }}</small></td>
                     <td>{{ $teacher->last_name }}, {{ $teacher->first_name }}</td><td>{{ $catalog['locations']->get($row['location_id'])->name }}</td>
-                    <td class="{{ $state==='new'?'wiz-green':'' }}">{{ ['new'=>'Toevoegen','existing'=>'Bestaand','duplicate'=>'Dubbel in bestand'][$state] }}</td></tr>
+                    <td class="{{ $state==='new'?'wiz-green':'' }}">{{ ['new'=>'Toevoegen','existing'=>'Bestaand','duplicate'=>'Dubbel in bestand','ended'=>'Beëindigd · overslaan','conflict'=>'Nieuwe combinatie · controleren'][$state] }}</td></tr>
                 @endforeach
             </tbody></table></div>
             {{ $reviewRows->links('vendor.pagination.artelynx') }}
             <p>De definitieve import koppelt de leerlingen, domeinen, vakken, bevestigde trajecten, graadcodes, vestigingen en leerkrachten in één transactie. Eerdere jaren blijven behouden. Er worden geen lesgroepen afgeleid zonder groepsgegevens.</p>
             <form method="POST" action="{{ route($routePrefix.'commit',$params+['draft'=>$draft->id]) }}">
                 @csrf<input type="hidden" name="revision" value="{{ $draft->revision }}"><input type="hidden" name="plan_hash" value="{{ $plan['hash'] }}">
+                @if($counts['manual_conflicts'])<label class="wiz-check"><input type="checkbox" name="confirm_manual_conflicts" value="1" required> Ik bevestig ook de nieuwe combinaties bij manueel beheerde leerlingtoewijzingen.</label>@endif
                 <label class="wiz-check"><input type="checkbox" name="confirm" value="1" required @disabled(count($plan['issues'])>0)> Ik heb de koppelingen en wijzigingen gecontroleerd.</label>
                 <div class="wiz-footer"><a class="btn btn-secondary" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>5]) }}">Vorige stap</a><button type="submit" class="btn" @disabled(count($plan['issues'])>0)>Definitief importeren</button></div>
             </form>
