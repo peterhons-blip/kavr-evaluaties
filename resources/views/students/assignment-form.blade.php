@@ -35,7 +35,7 @@
             <label>Vestiging<select name="location_id" required><option value="">Kies vestiging</option>@foreach($locations as $location)<option value="{{ $location->id }}" @selected((string)old('location_id',$row?->school_location_id)===(string)$location->id)>{{ $location->name }}</option>@endforeach</select></label>
         </div>
         <p>Alleen actieve stamgegevens worden aangeboden. Leerling en schooljaar kunnen bij een bestaande toewijzing niet gewijzigd worden; maak daarvoor een nieuwe aan.</p>
-        @unless($creating)<p>Bij een wijziging wordt de oorspronkelijke toewijzing beëindigd en een nieuwe koppeling opgeslagen. Andere vaktoewijzingen van deze leerling worden niet aangepast.</p>@endunless
+        @unless($creating)<p>Bij een wijziging wordt de oorspronkelijke toewijzing beëindigd en een nieuwe koppeling opgeslagen. Andere vaktoewijzingen van deze leerling worden niet aangepast. Bij een KCJ-wijziging wordt een eventueel oud groepslidmaatschap beëindigd; controleer daarna de groepsindeling van de nieuwe toewijzing.</p>@endunless
         <label class="af-check"><input type="checkbox" name="restore_ended" value="1" @checked(old('restore_ended'))> Als deze combinatie eerder beëindigd is, mag ze bewust opnieuw geactiveerd worden.</label>
         <label class="af-check"><input type="checkbox" name="confirm" value="1" required> Ik bevestig deze koppeling en de eventuele wijziging.</label>
         <div class="af-actions"><a class="btn btn-secondary" href="{{ route($prefix.'index',$params) }}">Terug</a><button type="submit" class="btn">{{ $creating?'Opslaan':'Wijzigingen opslaan' }}</button></div>
