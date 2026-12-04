@@ -178,6 +178,7 @@
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage') &&
                 (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage') || $schoolCanManageSettings))
                 <a class="nav-link {{ request()->routeIs('school.assignments.*') ? 'active' : '' }}" href="{{ route('school.assignments.index') }}"><span class="nav-icon">▤</span> Vaktoewijzingen</a>
+                <a class="nav-link {{ request()->routeIs('school.lesson-groups.*') ? 'active' : '' }}" href="{{ route('school.lesson-groups.index') }}"><span class="nav-icon">▦</span> Lesgroepen</a>
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage'))
@@ -213,7 +214,7 @@
                 <a class="nav-link {{ request()->routeIs('school.education.goals*') || request()->routeIs('school.education.competencies.*') ? 'active' : '' }}"
                    href="{{ route('school.education.goals') }}"><span class="nav-icon">◎</span> Kerncompetenties en leerdoelen</a>
             @endif
-            <span class="nav-disabled"><span class="nav-icon">▦</span> Lesgroepen</span>
+
             @if ($schoolCanViewUsers || $schoolCanManageRoles || $schoolCanManageSettings)
                 <div class="nav-label">BEHEER</div>
                 @if ($schoolCanViewUsers)
