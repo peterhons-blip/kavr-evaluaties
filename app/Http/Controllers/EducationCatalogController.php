@@ -48,6 +48,25 @@ class EducationCatalogController extends Controller
         return redirect()->to(route($route, $params).'#ed-'.$section);
     }
 
+    /** Actual teaching combinations, scoped identically to active assignments. */
+    private function teachingQuery(School $school,string $year): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('student_subject_assignments as a')
+            ->join('student_subject_enrollments as e',fn($j)=>$j->on('e.id','=','a.student_subject_enrollment_id')->on('e.school_id','=','a.school_id'))
+            ->join('student_school_years as y',fn($j)=>$j->on('y.id','=','e.student_school_year_id')->on('y.school_id','=','a.school_id'))
+            ->join('students as s',fn($j)=>$j->on('s.id','=','y.student_id')->on('s.school_id','=','a.school_id'))
+            ->join('education_subjects as v',fn($j)=>$j->on('v.id','=','e.education_subject_id')->on('v.school_id','=','a.school_id'))
+            ->join('education_domains as d',fn($j)=>$j->on('d.id','=','v.education_domain_id')->on('d.school_id','=','a.school_id'))
+            ->join('school_locations as l',fn($j)=>$j->on('l.id','=','a.school_location_id')->on('l.school_id','=','a.school_id'))
+            ->join('school_user as m',fn($j)=>$j->on('m.user_id','=','a.teacher_user_id')->on('m.school_id','=','a.school_id'))
+            ->join('users as t','t.id','=','m.user_id')
+            ->where('a.school_id',$school->id)->where('y.school_year',$year)
+            ->whereNull('a.ended_at')->whereNull('s.deleted_at')->where('s.is_active',true)
+            ->where('e.is_active',true)->where('y.status','enrolled')->where('v.is_active',true)
+            ->where('d.is_active',true)->where('l.is_active',true)->where('m.is_active',true)
+            ->whereNull('m.dko3_hidden_at')->where('t.is_active',true);
+    }
+
     public function index(Request $request): View
     {
         [$school, $platform] = $this->context($request);
@@ -55,6 +74,9 @@ class EducationCatalogController extends Controller
             'q' => ['nullable','string','max:120'],
             'view' => ['nullable', Rule::in(['all','domains','subjects'])],
             'domain_id' => ['nullable','integer'],
+            'school_year' => ['nullable','regex:/^20[0-9]{2}-20[0-9]{2}$/D'],
+            'location_id' => ['nullable','integer','min:1'],
+            'teacher_id' => ['nullable','integer','min:1'],
             'status' => ['nullable', Rule::in(['all','active','inactive'])],
             'sort' => ['nullable', Rule::in(['domain','name','discipline','status','option','evaluation_type'])],
             'discipline' => ['nullable', 'string', 'max:120'],
@@ -78,6 +100,23 @@ class EducationCatalogController extends Controller
             abort(422, 'Ongeldige optie.');
         }
         $showSubjects = $view !== 'domains';
+        $years = $showSubjects ? DB::table('student_school_years')->where('school_id',$school->id)
+            ->distinct()->orderByDesc('school_year')->pluck('school_year') : collect();
+        $locationYear = $filters['school_year'] ?? $years->first();
+        $selectedLocation = $filters['location_id'] ?? null;
+        $selectedTeacher = $filters['teacher_id'] ?? null;
+        $canViewAssignments = $platform || (SchoolAccess::allows($request->user(),$school,'students.manage') &&
+            (SchoolAccess::allows($request->user(),$school,'groups.manage') || SchoolAccess::allows($request->user(),$school,'school.settings')));
+        $locations = collect(); $teachers = collect(); $teaching = null;
+        if ($showSubjects) {
+            if ($selectedLocation) \App\Models\SchoolLocation::where('school_id',$school->id)->findOrFail($selectedLocation);
+            if ($selectedTeacher) abort_unless($school->users()->where('users.id',$selectedTeacher)->exists(),404);
+            if ($locationYear) {
+                $teaching = $this->teachingQuery($school,$locationYear);
+                $locations = (clone $teaching)->select('l.id','l.name')->distinct()->orderBy('l.name')->get();
+                $teachers = (clone $teaching)->select('t.id','t.first_name','t.last_name')->distinct()->orderBy('t.last_name')->orderBy('t.first_name')->get();
+            }
+        }
         $options = $showSubjects ? EducationOption::where('school_id', $school->id)
             ->with('program.domain')->orderBy('name')->get() : collect();
         $optionChoices = $options->unique(fn ($option) => $option->program?->education_domain_id.'|'.mb_strtolower($option->name))->values();
@@ -105,6 +144,16 @@ class EducationCatalogController extends Controller
                     ->orWhereHas('option', fn ($option) => $option->where('name', 'like', $term))
                     ->orWhereHas('domain', fn ($domain) => $domain->where('name', 'like', $term)));
             });
+        if ($showSubjects && ($selectedLocation || $selectedTeacher)) {
+            if (!$teaching) {
+                $subjectsQuery->whereRaw('1 = 0');
+            } else {
+                $matching=(clone $teaching)
+                    ->when($selectedLocation,fn($q)=>$q->where('l.id',$selectedLocation))
+                    ->when($selectedTeacher,fn($q)=>$q->where('t.id',$selectedTeacher));
+                $subjectsQuery->whereIn('education_subjects.id',$matching->select('e.education_subject_id'));
+            }
+        }
         if ($sort === 'domain') {
             $subjectsQuery->orderBy(EducationDomain::select('name')
                 ->whereColumn('education_domains.id', 'education_subjects.education_domain_id'), $direction)
@@ -121,24 +170,16 @@ class EducationCatalogController extends Controller
             $subjectsQuery->orderBy('name', $direction);
         }
         $subjects = $showSubjects ? $subjectsQuery->orderBy('id')->paginate(40)->withQueryString() : collect();
-        // A catalog subject is school-wide. Derive its actual teaching
-        // locations from non-ended assignments in the latest registered year.
-        // Do not mistake absence of assignments for absence of planned offerings.
-        $locationYear = $showSubjects ? DB::table('student_school_years')
-            ->where('school_id',$school->id)->max('school_year') : null;
+        // Show all actual combinations of each matched subject, even when
+        // a location/teacher filter has narrowed the catalog.
         $subjectLocations = collect();
-        if ($showSubjects && $locationYear && $subjects->isNotEmpty()) {
-            $subjectLocations = DB::table('student_subject_assignments as a')
-                ->join('student_subject_enrollments as e',fn($j)=>$j->on('e.id','=','a.student_subject_enrollment_id')->on('e.school_id','=','a.school_id'))
-                ->join('student_school_years as y',fn($j)=>$j->on('y.id','=','e.student_school_year_id')->on('y.school_id','=','a.school_id'))
-                ->join('students as s',fn($j)=>$j->on('s.id','=','y.student_id')->on('s.school_id','=','a.school_id'))
-                ->join('school_locations as l',fn($j)=>$j->on('l.id','=','a.school_location_id')->on('l.school_id','=','a.school_id'))
-                ->where('a.school_id',$school->id)->where('y.school_year',$locationYear)
-                ->whereNull('a.ended_at')->whereNull('s.deleted_at')->where('s.is_active',true)
-                ->where('e.is_active',true)->where('y.status','enrolled')->where('l.is_active',true)
+        if ($teaching && $subjects->isNotEmpty()) {
+            $subjectLocations = (clone $teaching)
                 ->whereIn('e.education_subject_id',$subjects->pluck('id'))
-                ->select('e.education_subject_id','l.id as location_id','l.name')
-                ->distinct()->orderBy('l.name')->get()->groupBy('education_subject_id');
+                ->select('e.education_subject_id','l.id as location_id','l.name','t.id as teacher_id','t.first_name','t.last_name')
+                ->selectRaw('COUNT(*) as assignments')
+                ->groupBy('e.education_subject_id','l.id','l.name','t.id','t.first_name','t.last_name')
+                ->orderBy('l.name')->orderBy('t.last_name')->orderBy('t.first_name')->get()->groupBy('education_subject_id');
         }
         $canManage = $platform
             || SchoolAccess::allows($request->user(), $school, 'groups.manage')
@@ -150,7 +191,8 @@ class EducationCatalogController extends Controller
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => $domains, 'disciplines' => $disciplines, 'options' => $options, 'optionChoices' => $optionChoices, 'subjects' => $subjects, 'canManage' => $canManage,
             'subjectLocations' => $subjectLocations, 'locationYear' => $locationYear,
-            'catalogFilters' => compact('search','selectedDomain','selectedOption','selectedDiscipline','selectedEvaluationType','statusFilter','sort','direction'),
+            'years'=>$years, 'locations'=>$locations, 'teachers'=>$teachers, 'canViewAssignments'=>$canViewAssignments,
+            'catalogFilters' => compact('search','selectedDomain','selectedOption','selectedDiscipline','selectedEvaluationType','statusFilter','sort','direction','selectedLocation','selectedTeacher'),
         ]);
     }
 
