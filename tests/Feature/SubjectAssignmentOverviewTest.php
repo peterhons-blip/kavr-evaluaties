@@ -56,4 +56,58 @@ class SubjectAssignmentOverviewTest extends TestCase
         $this->get(route('school.assignments.index',['status'=>'attention']))->assertOk()->assertSee('Leerling VAK-C')->assertSee('Leerling inactief/verwijderd');
         $this->get(route('school.assignments.index',['status'=>'active']))->assertOk()->assertSee('Geen vaktoewijzingen gevonden');
     }
+
+    public function test_manual_replacement_retains_old_tuple_and_import_protects_it(): void
+    {
+        $a=$this->fixture('VAK-D');
+        \App\Models\EducationDomainGrade::create(['school_id'=>$a['school']->id,'education_domain_id'=>$a['domain']->id,'grade_code'=>'2','label'=>'2e graad','years_youth'=>4,'is_active'=>true]);
+        $newTeacher=User::factory()->create(['first_name'=>'Jo','last_name'=>'Nieuwe docent','is_active'=>true]);
+        $a['school']->users()->attach($newTeacher->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('school.assignments.create'))->assertOk()->assertSee('Vaktoewijzing toevoegen');
+        $this->get(route('school.assignments.edit',['assignment'=>$a['assignment']->id]))->assertOk()->assertSee('Wijzigingshistoriek');
+        $this->put(route('school.assignments.update',['assignment'=>$a['assignment']->id]),[
+            'subject_id'=>$a['subject']->id,'teacher_id'=>$newTeacher->id,'location_id'=>$a['location']->id,'grade_code'=>'2.1','confirm'=>'1',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('school.assignments.index'));
+        $old=$a['assignment']->fresh();
+        $this->assertNotNull($old->ended_at);
+        $this->assertSame($a['teacher']->id,$old->teacher_user_id);
+        $new=StudentSubjectAssignment::where('school_id',$a['school']->id)->whereNull('ended_at')->firstOrFail();
+        $this->assertSame($newTeacher->id,$new->teacher_user_id);
+        $this->assertDatabaseCount('student_subject_assignment_events',2);
+        $this->get(route('school.assignments.index'))->assertOk()->assertSee('Nieuwe docent')->assertDontSee('Historiek / herstellen');
+        $this->get(route('school.assignments.index',['status'=>'ended']))->assertOk()->assertSee('Docent VAK-D')->assertSee('Historiek / herstellen');
+        $wizard=app(\App\Support\Dko3SubjectImportWizard::class);
+        $rows=[['source_line'=>2,'student_id'=>$a['student']->id,'subject_id'=>$a['subject']->id,'domain_id'=>$a['domain']->id,
+            'teacher_id'=>$a['teacher']->id,'location_id'=>$a['location']->id,'grade_code'=>'2.1','grade_year_id'=>null]];
+        $plan=$wizard->plan($a['school'],'2026-2027',$rows);
+        $this->assertSame([2],$plan['protectedRows']);
+        $this->assertSame(1,$plan['counts']['ended_skipped']);
+        $this->assertSame(0,$plan['counts']['assignments']);
+        $rows[0]['grade_code']='2.2';
+        $plan=$wizard->plan($a['school'],'2026-2027',$rows);
+        $this->assertSame([2],$plan['manualConflicts']);
+        $this->assertSame('conflict',$plan['rowStates'][2]);
+        $this->post(route('school.assignments.bulk'),['assignment_ids'=>[$new->id],'action'=>'end','confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertNotNull($new->fresh()->ended_at);
+        $this->post(route('school.assignments.store'),['student_school_year_id'=>$a['year']->id,'subject_id'=>$a['subject']->id,
+            'teacher_id'=>$newTeacher->id,'location_id'=>$a['location']->id,'grade_code'=>'2.1','confirm'=>'1'])->assertSessionHasErrors('assignment');
+        $this->post(route('school.assignments.store'),['student_school_year_id'=>$a['year']->id,'subject_id'=>$a['subject']->id,
+            'teacher_id'=>$newTeacher->id,'location_id'=>$a['location']->id,'grade_code'=>'2.1','restore_ended'=>'1','confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertNull($new->fresh()->ended_at);
+        $this->assertDatabaseCount('student_subject_assignments',2);
+    }
+
+    public function test_bulk_rejects_foreign_ids_and_rolls_back_invalid_changes(): void
+    {
+        $a=$this->fixture('VAK-E');$b=$this->fixture('VAK-F');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('school.assignments.edit',['assignment'=>$b['assignment']->id]))->assertNotFound();
+        $this->post(route('school.assignments.bulk'),['assignment_ids'=>[$a['assignment']->id,$b['assignment']->id],
+            'action'=>'end','confirm'=>'1'])->assertNotFound();
+        $this->assertNull($a['assignment']->fresh()->ended_at);
+        $this->assertNull($b['assignment']->fresh()->ended_at);
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->post(route('school.assignments.bulk'),['assignment_ids'=>[$a['assignment']->id],'action'=>'end','confirm'=>'1'])->assertForbidden();
+    }
 }
