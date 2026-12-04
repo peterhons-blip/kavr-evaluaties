@@ -28,6 +28,7 @@
 </div>
 <div class="card lg-card">
     <h2>Groepsvoorstellen uit vaktoewijzingen</h2>
+    @if($blocked)<p class="lg-error">{{ $blocked }} nog niet correct ingedeelde vaktoewijzingen hebben een niet-passend bestaand groepslidmaatschap. Controleer en corrigeer eerst de oude groep; daarna worden ze beschikbaar als voorstel.</p>@endif
     <p>Deze {{ $proposals->count() }} combinaties zijn geen officiële DKO3-groepen. Bevestig zelf de samenstelling. Meerdere groepen per combinatie en gemengde graden zijn mogelijk.</p>
     <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Vak / domein</th><th>Leerkracht</th><th>Vestiging</th><th>Niet ingedeelde toewijzingen</th><th></th></tr></thead><tbody>
     @forelse($proposals as $p)
