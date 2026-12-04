@@ -175,9 +175,13 @@
             @if ($schoolCanViewStudents)
                 <a class="nav-link {{ request()->routeIs('school.students.*') ? 'active' : '' }}" href="{{ route('school.students.index') }}"><span class="nav-icon">♙</span> Leerlingen</a>
             @endif
+            @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage') &&
+                (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage') || $schoolCanManageSettings))
+                <a class="nav-link {{ request()->routeIs('school.assignments.*') ? 'active' : '' }}" href="{{ route('school.assignments.index') }}"><span class="nav-icon">▤</span> Vaktoewijzingen</a>
+            @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage'))
-                <a class="nav-link {{ request()->routeIs('school.education.imports*') ? 'active' : '' }}"
+                <a class="nav-link {{ request()->routeIs('school.education.imports*','school.education.wizard.*') ? 'active' : '' }}"
                    href="{{ route('school.education.imports', ['mode'=>'subjects']) }}"><span class="nav-icon">⇩</span> Leerling-vakken importeren</a>
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
