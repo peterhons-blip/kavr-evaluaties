@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{School,SchoolLocation,EducationDomain,EducationSubject,StudentSchoolYear,StudentSubjectAssignment};
-use App\Support\{AccessAudit,SchoolAccess,SubjectAssignmentManager};
+use App\Support\{AccessAudit,SchoolAccess,SubjectAssignmentManager,TeachingAssignments};
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +42,7 @@ class SubjectAssignmentController extends Controller
             'grade_code'=>['nullable','string','max:20'],
             'type'=>['nullable',Rule::in(['icj','kcj'])],
             'status'=>['nullable',Rule::in(['all','active','attention','ended','current'])],
+            'group_status'=>['nullable',Rule::in(['grouped','ungrouped'])],
             'sort'=>['nullable',Rule::in(['student','domain','subject','grade','teacher','location','type','year'])],
             'direction'=>['nullable',Rule::in(['asc','desc'])],
             'per_page'=>['nullable',Rule::in([25,50,100])],
@@ -54,29 +55,11 @@ class SubjectAssignmentController extends Controller
         // Missing year means default to the most recent registered year; "all" is explicit via separate reset.
         if (!$r->has('school_year')) $f['school_year']=StudentSchoolYear::where('school_id',$schoolId)->max('school_year')??'';
         return array_replace(['q'=>'','school_year'=>'','domain_id'=>'','subject_id'=>'','teacher_id'=>'','location_id'=>'',
-            'grade_code'=>'','type'=>'','status'=>'current','sort'=>'student','direction'=>'asc','per_page'=>50],array_filter($f,fn ($v)=>$v!==null));
+            'grade_code'=>'','type'=>'','group_status'=>'','status'=>'current','sort'=>'student','direction'=>'asc','per_page'=>50],array_filter($f,fn ($v)=>$v!==null));
     }
 
-    private function baseQuery(School $school): Builder
-    {
-        return DB::table('student_subject_assignments as a')
-            ->join('student_subject_enrollments as e',fn ($j)=>$j->on('e.id','=','a.student_subject_enrollment_id')->on('e.school_id','=','a.school_id'))
-            ->join('student_school_years as y',fn ($j)=>$j->on('y.id','=','e.student_school_year_id')->on('y.school_id','=','a.school_id'))
-            ->join('students as s',fn ($j)=>$j->on('s.id','=','y.student_id')->on('s.school_id','=','a.school_id'))
-            ->join('education_subjects as v',fn ($j)=>$j->on('v.id','=','e.education_subject_id')->on('v.school_id','=','a.school_id'))
-            ->join('education_domains as d',fn ($j)=>$j->on('d.id','=','v.education_domain_id')->on('d.school_id','=','a.school_id'))
-            ->leftJoin('school_locations as l',fn ($j)=>$j->on('l.id','=','a.school_location_id')->on('l.school_id','=','a.school_id'))
-            ->leftJoin('school_user as m',fn ($j)=>$j->on('m.user_id','=','a.teacher_user_id')->on('m.school_id','=','a.school_id'))
-            ->leftJoin('users as t','t.id','=','m.user_id')
-            ->where('a.school_id',$school->id);
-    }
-
-    private function active(Builder $q): Builder
-    {
-        return $q->whereNull('a.ended_at')->whereNull('s.deleted_at')->where('s.is_active',true)->where('y.status','enrolled')
-            ->where('e.is_active',true)->where('v.is_active',true)->where('d.is_active',true)
-            ->where('l.is_active',true)->where('m.is_active',true)->whereNull('m.dko3_hidden_at')->where('t.is_active',true);
-    }
+    private function baseQuery(School $school): Builder { return TeachingAssignments::base($school); }
+    private function active(Builder $q): Builder { return TeachingAssignments::active($q); }
 
     private function query(School $school,array $f): Builder
     {
@@ -103,7 +86,7 @@ class SubjectAssignmentController extends Controller
                 ->orWhereNull('m.user_id')->orWhere('m.is_active',false)->orWhereNotNull('m.dko3_hidden_at')
                 ->orWhereNull('t.id')->orWhere('t.is_active',false));
         }
-        return $q;
+        return TeachingAssignments::groupStatus($school,$q,$f['group_status']);
     }
 
     private function rows(Builder $q,array $f): Builder
@@ -145,6 +128,8 @@ class SubjectAssignmentController extends Controller
             'locations'=>(clone $query)->distinct()->count('l.id'),
         ];
         $rows=$this->rows(clone $query,$f)->paginate((int)$f['per_page'])->withQueryString();
+        $groupMemberships=TeachingAssignments::memberships($school)->whereIn('a.id',$rows->pluck('id'))
+            ->get(['a.id as assignment_id','lg.id as group_id','lg.name as group_name'])->groupBy('assignment_id');
         $platform=$this->platform($r);
         $schools=$platform?School::orderByDesc('is_active')->orderBy('name')->get():collect();
         $years=StudentSchoolYear::where('school_id',$school->id)->distinct()->orderByDesc('school_year')->pluck('school_year');
@@ -155,7 +140,7 @@ class SubjectAssignmentController extends Controller
         $grades=$this->baseQuery($school)->distinct()->orderBy('a.grade_code')->pluck('a.grade_code')->filter()->values();
         $activeTeachers=$school->users()->where('users.is_active',true)->wherePivot('is_active',true)->wherePivotNull('dko3_hidden_at')->orderBy('last_name')->orderBy('first_name')->get();
         $canExport=$platform||SchoolAccess::allows($r->user(),$school,'reports.export');
-        return response()->view('students.assignments',compact('school','platform','schools','f','stats','rows','years','domains','subjects','locations','teachers','grades','canExport','activeTeachers')+
+        return response()->view('students.assignments',compact('school','platform','schools','f','stats','rows','years','domains','subjects','locations','teachers','grades','canExport','activeTeachers','groupMemberships')+
             ['layout'=>$platform?'layouts.platform':'layouts.school','prefix'=>$platform?'platform.assignments.':'school.assignments.'])
             ->header('Cache-Control','private, no-store');
     }
