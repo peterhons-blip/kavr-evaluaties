@@ -11,7 +11,7 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request)
     {
         // Middleware active.school has already verified the membership.
         $school = School::query()
@@ -21,8 +21,14 @@ class DashboardController extends Controller
 
         $canViewUsers = SchoolAccess::allows($request->user(), $school, 'users.view')
             || SchoolAccess::allows($request->user(), $school, 'users.manage');
-        $canViewStudents = SchoolAccess::allows($request->user(), $school, 'students.view')
-            || SchoolAccess::allows($request->user(), $school, 'students.manage');
+        $canViewStudents = SchoolAccess::allows($request->user(), $school, 'students.manage');
+        // A teaching-only user starts in the personal workspace, not a school-wide pupil overview.
+        if (!$canViewStudents && !$canViewUsers &&
+            !SchoolAccess::allows($request->user(),$school,'school.settings') &&
+            !SchoolAccess::allows($request->user(),$school,'roles.manage') &&
+            \App\Support\TeachingAccess::eligible($request->user(),$school)) {
+            return app(\App\Http\Controllers\MyTeachingController::class)->index($request);
+        }
         // Tellingsquery los van de Eloquent pivot. Dit vermijdt ambiguiteit
         // bij joins en houdt de schoolgrens expliciet.
         $school->users_count = DB::table('school_user')
