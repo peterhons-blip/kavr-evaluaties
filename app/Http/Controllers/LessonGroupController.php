@@ -117,8 +117,17 @@ class LessonGroupController extends Controller
             ->groupBy('y.school_year','v.id','v.name','d.name','a.teacher_user_id','a.school_location_id','l.name','t.first_name','t.last_name')
             ->orderBy('v.name')->orderBy('t.last_name')->orderBy('l.name')->get();
         $unassigned=$proposals->sum('n');
+        // A stale membership must first be reviewed in its old group; do not
+        // offer that assignment for a second group without explicit removal.
+        $pending=TeachingAssignments::groupStatus($school,$this->validAssignments($school),'ungrouped')
+            ->when($year!=='',fn($q)=>$q->where('y.school_year',$year))
+            ->when($teacherId,fn($q)=>$q->where('a.teacher_user_id',$teacherId))
+            ->when($subjectId,fn($q)=>$q->where('v.id',$subjectId))
+            ->when($locationId,fn($q)=>$q->where('a.school_location_id',$locationId))
+            ->count('a.id');
+        $blocked=max(0,$pending-$unassigned);
         $schools=$base['platform']?School::orderByDesc('is_active')->orderBy('name')->get():collect();
-        return response()->view('students.lesson-groups', $base+compact('groups','counts','recorded','proposals','unassigned','years','year','status','search','schools','teacherId','subjectId','locationId','filterTeachers','filterSubjects','filterLocations'))
+        return response()->view('students.lesson-groups', $base+compact('groups','counts','recorded','proposals','unassigned','blocked','years','year','status','search','schools','teacherId','subjectId','locationId','filterTeachers','filterSubjects','filterLocations'))
             ->header('Cache-Control','private, no-store');
     }
 
