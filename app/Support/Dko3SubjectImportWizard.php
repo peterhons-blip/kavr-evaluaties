@@ -296,12 +296,26 @@ final class Dko3SubjectImportWizard
         $subjects=StudentSubjectEnrollment::where('school_id',$school->id)->whereIn('student_school_year_id',$ids)->get()->keyBy(fn ($e)=>$e->student_school_year_id.'|'.$e->education_subject_id);
         $assignments=StudentSubjectAssignment::where('school_id',$school->id)->whereIn('student_subject_enrollment_id',$subjects->pluck('id'))->get()->keyBy(fn ($e)=>$e->student_subject_enrollment_id.'|'.$e->teacher_user_id.'|'.$e->school_location_id.'|'.$e->grade_code);
         $counts=['school_years'=>0,'domains'=>0,'programs'=>0,'subjects'=>0,'assignments'=>0,'existing_assignments'=>0,'without_program'=>0,'existing_not_in_file'=>0,'inactive_domains'=>0,'inactive_programs'=>0];
-        $seen=[];$matched=[];$issues=[];$rowStates=[];
+        $seen=[];$matched=[];$issues=[];$rowStates=[];$manualConflicts=[];$protectedRows=[];
+        $counts['ended_skipped']=0;$counts['manual_conflicts']=0;
+        $managedYears=$assignments->filter(fn($a)=>$a->manually_managed)->map(fn($a)=>$subjects->firstWhere('id',$a->student_subject_enrollment_id)?->student_school_year_id)->filter()->unique()->flip();
         foreach ($rows as $r) {
             $student=$r['student_id'];$yearRecord=$sy->get($student);$sid=$yearRecord?->id;
             if ($yearRecord && $yearRecord->status!=='enrolled') $issues['year:'.$student]='Een geselecteerd leerlingdossier heeft een afgesloten schooljaar. Heropen het via leerlingenbeheer indien nodig.';
             $key=$student.'|'.$r['subject_id'];
             $subject=$sid?$subjects->get($sid.'|'.$r['subject_id']):null;
+            $tail=$r['teacher_id'].'|'.$r['location_id'].'|'.$r['grade_code'];
+            $identity=$key.'|'.$tail;
+            $existing=$subject?$assignments->get($subject->id.'|'.$tail):null;
+            if ($existing?->ended_at) {
+                $rowStates[$r['source_line']]='ended';
+                $protectedRows[]=$r['source_line'];
+                if (!isset($seen['assignments'][$identity])) {$counts['ended_skipped']++;$seen['assignments'][$identity]=true;}
+                continue;
+            }
+            if (!$existing && $sid && $managedYears->has($sid)) {
+                $manualConflicts[]=$r['source_line'];
+            }
             if ($subject && !$subject->is_active) $issues['subject:'.$key]='Een bestaande vakinschrijving is inactief. Controleer deze eerst via leerlingenbeheer.';
             foreach ([
                 'school_years'=>[$student,$yearRecord],
@@ -323,17 +337,15 @@ final class Dko3SubjectImportWizard
                     elseif (!$record->is_active) $counts['inactive_programs']++;
                 }
             } else $counts['without_program']++;
-            $tail=$r['teacher_id'].'|'.$r['location_id'].'|'.$r['grade_code'];
-            $identity=$key.'|'.$tail;
             if (isset($seen['assignments'][$identity])) { $rowStates[$r['source_line']]='duplicate'; continue; }
             $seen['assignments'][$identity]=true;
-            $existing=$subject?$assignments->get($subject->id.'|'.$tail):null;
             if ($existing) { $counts['existing_assignments']++;$matched[$existing->id]=true;$rowStates[$r['source_line']]='existing'; }
-            else { $counts['assignments']++;$rowStates[$r['source_line']]='new'; }
+            else { $counts['assignments']++;$rowStates[$r['source_line']]=in_array($r['source_line'],$manualConflicts,true)?'conflict':'new'; }
         }
-        $counts['existing_not_in_file']=$assignments->filter(fn ($a)=>!isset($matched[$a->id]))->count();
+        $counts['existing_not_in_file']=$assignments->filter(fn ($a)=>!$a->ended_at && !isset($matched[$a->id]))->count();
+        $counts['manual_conflicts']=count($manualConflicts);
         $issues=array_values(array_unique($issues));
-        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues],JSON_THROW_ON_ERROR))];
+        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts],JSON_THROW_ON_ERROR))];
     }
 
     public function commit(School $school,string $year,array $rows): void
