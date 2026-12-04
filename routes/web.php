@@ -136,7 +136,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/school/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('school.students.bulk');
         Route::get('/school/leerlingen', [StudentController::class, 'index'])->name('school.students.index');
         Route::get('/school/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('school.assignments.index');
-        Route::get('/school/lesopdrachten', TeachingPreviewSelectorController::class)->name('school.staff-teaching.index');
+        Route::get('/school/lesopdrachten', [StaffTeachingController::class, 'index'])->name('school.staff-teaching.index');
         Route::get('/school/gegevenscontrole', SchoolDataQualityController::class)->name('school.data-quality.index');
         Route::get('/school/inloggen-als', TeachingPreviewSelectorController::class)->name('school.teaching.choose');
         Route::get('/school/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('school.staff-teaching.show');
@@ -258,7 +258,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::post('/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('students.bulk');
         Route::get('/leerlingen', [StudentController::class, 'index'])->name('students.index');
         Route::get('/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('assignments.index');
-        Route::get('/lesopdrachten', TeachingPreviewSelectorController::class)->name('staff-teaching.index');
+        Route::get('/lesopdrachten', [StaffTeachingController::class, 'index'])->name('staff-teaching.index');
         Route::get('/gegevenscontrole', SchoolDataQualityController::class)->name('data-quality.index');
         Route::get('/inloggen-als', TeachingPreviewSelectorController::class)->name('teaching.choose');
         Route::get('/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('staff-teaching.show');
