@@ -342,4 +342,89 @@ class LessonGroupManagementTest extends TestCase
         $this->actingAs($platform)->get(route('platform.staff-teaching.index',['school_id'=>$b['school']->id]))
             ->assertOk()->assertSee('Docent DIR-B')->assertDontSee('Docent DIR-A');
     }
+
+    public function test_delegations_are_dated_scoped_and_do_not_change_original_lessons(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-04 10:00:00','Europe/Brussels'));
+        $a=$this->fixture('DEL-A');$b=$this->fixture('DEL-B');
+        $sub=User::factory()->create(['first_name'=>'Vervanger','last_name'=>'DEL-A','is_active'=>true]);
+        $co=User::factory()->create(['first_name'=>'Collega','last_name'=>'DEL-A','is_active'=>true]);
+        foreach([$sub,$co] as $u)$a['school']->users()->attach($u->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $g=$this->createGroup($a,'Atelier DEL-A');
+        $other=$this->createGroup($a,'Ander atelier DEL-A');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->post(route('school.lesson-groups.roster',['group'=>$other]),['assignment_ids'=>[$a['assignments'][1]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $index=route('school.delegations.index');$store=route('school.delegations.store');
+        $this->get($index)->assertOk()->assertSee('Vervangingen en co-teaching');
+        $this->get(route('school.delegations.create',['group_id'=>$g]))->assertOk()->assertSee('Atelier DEL-A')->assertSee('Vervanger DEL-A')->assertDontSee('Docent DEL-B');
+        $data=['school_year'=>'2026-2027','original_user_id'=>$a['teacher']->id,'delegate_user_id'=>$sub->id,'kind'=>'replacement',
+            'scope'=>'groups','group_ids'=>[$g],'starts_on'=>'2026-12-05','ends_on'=>'2026-12-10','confirm'=>'1'];
+        $this->post($store,$data)->assertSessionHasNoErrors()->assertRedirect();
+        $this->post($store,array_replace($data,['delegate_user_id'=>$co->id]))->assertSessionHasErrors('starts_on');
+        $this->post($store,array_replace($data,['delegate_user_id'=>$co->id,'kind'=>'co_teaching']))->assertSessionHasNoErrors();
+        $this->post($store,array_replace($data,['delegate_user_id'=>$b['teacher']->id]))->assertNotFound();
+        $this->post($store,array_replace($data,['original_user_id'=>$sub->id]))->assertNotFound();
+        $this->post($store,array_replace($data,['ends_on'=>'2027-09-01']))->assertSessionHasErrors('starts_on');
+        $individual=array_diff_key($data,['group_ids'=>true]);
+        $individual=array_replace($individual,['scope'=>'assignments','assignment_ids'=>[$a['assignments'][2]->id],'starts_on'=>'2026-12-04']);
+        $this->post($store,$individual)->assertSessionHasNoErrors();
+        $this->post($store,array_replace($individual,['assignment_ids'=>[$a['assignments'][1]->id]]))->assertNotFound();
+        $this->post($store,array_replace($individual,['assignment_ids'=>[$b['assignments'][2]->id]]))->assertNotFound();
+        $this->assertDatabaseCount('teaching_delegations',3);
+        $this->assertDatabaseCount('student_subject_assignments',6);
+        $this->assertDatabaseHas('lesson_groups',['id'=>$g,'teacher_user_id'=>$a['teacher']->id]);
+        $mine=route('school.my-teaching.index',['view'=>'students']);
+        $groupUrl=route('school.my-teaching.index',['view'=>'groups','group_id'=>$g]);
+        $this->actingAs($sub)->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get($mine)->assertOk()->assertSee('Leerling DEL-A 2')->assertDontSee('Leerling DEL-A 0');
+        $this->get($groupUrl)->assertNotFound();
+        $this->get($index)->assertForbidden();$this->post($store,$data)->assertForbidden();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 12:00:00','Europe/Brussels'));
+        $this->get($mine)->assertOk()->assertSee('Leerling DEL-A 0')->assertSee('Leerling DEL-A 2')->assertDontSee('Leerling DEL-A 1')->assertDontSee('DEL-B');
+        $this->get($groupUrl)->assertOk()->assertSee('Leerling DEL-A 0')->assertDontSee('Leerling DEL-A 1');
+        $this->get(route('school.my-teaching.index',['view'=>'groups','group_id'=>$other]))->assertNotFound();
+        $this->actingAs($co)->get($groupUrl)->assertOk()->assertSee('Leerling DEL-A 0');
+        $this->actingAs($a['teacher'])->get($mine)->assertOk()->assertSee('Leerling DEL-A 0')->assertSee('Leerling DEL-A 1')->assertSee('Leerling DEL-A 2');
+        $this->actingAs($a['admin'])->get(route('school.teaching.preview',['user'=>$sub->id,'view'=>'students']))->assertOk()->assertSee('Leerling DEL-A 0');
+        $this->assertAuthenticatedAs($a['admin']);
+        $groupGrant=DB::table('teaching_delegations')->where('delegate_user_id',$sub->id)->where('group_id',$g)->value('id');
+        $this->post(route('school.delegations.revoke',['delegation'=>$groupGrant]),['confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->actingAs($sub)->get($groupUrl)->assertNotFound();
+        $this->get($mine)->assertOk()->assertSee('Leerling DEL-A 2')->assertDontSee('Leerling DEL-A 0');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 00:01:00','Europe/Brussels'));
+        $this->get($mine)->assertOk()->assertDontSee('Leerling DEL-A 2');
+        $this->actingAs($co)->get($groupUrl)->assertNotFound();
+        $this->assertDatabaseCount('teaching_delegations',3);
+        $this->travelBack();
+    }
+
+    public function test_delegation_permissions_and_source_termination_revoke_access(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-04 10:00:00','Europe/Brussels'));
+        $a=$this->fixture('REV-A');$b=$this->fixture('REV-B');
+        $sub=User::factory()->create(['is_active'=>true]);
+        $a['school']->users()->attach($sub->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $g=$this->createGroup($a,'Atelier REV-A');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $base=['school_year'=>'2026-2027','original_user_id'=>$a['teacher']->id,'delegate_user_id'=>$sub->id,'kind'=>'co_teaching','starts_on'=>'2026-12-04','ends_on'=>'2027-08-31','confirm'=>'1'];
+        $this->post(route('school.delegations.store'),$base+['scope'=>'groups','group_ids'=>[$g]])->assertSessionHasNoErrors();
+        $this->post(route('school.delegations.store'),$base+['scope'=>'assignments','assignment_ids'=>[$a['assignments'][2]->id]])->assertSessionHasNoErrors();
+        $mine=route('school.my-teaching.index',['view'=>'students']);
+        $this->actingAs($sub)->get($mine)->assertOk()->assertSee('Leerling REV-A 0')->assertSee('Leerling REV-A 2');
+        DB::table('school_user_permissions')->insert(['school_id'=>$a['school']->id,'user_id'=>$sub->id,'permission'=>'groups.view','allowed'=>false,'created_at'=>now(),'updated_at'=>now()]);
+        $this->get($mine)->assertOk()->assertDontSee('Leerling REV-A 0')->assertSee('Leerling REV-A 2');
+        DB::table('school_user_permissions')->where('school_id',$a['school']->id)->where('user_id',$sub->id)->delete();
+        $this->actingAs($a['admin'])->post(route('school.lesson-groups.archive',['group'=>$g]),['confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->post(route('school.assignments.bulk'),['assignment_ids'=>[$a['assignments'][2]->id],'action'=>'end','confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('teaching_delegations',['group_id'=>$g,'revoke_reason'=>'group_archived']);
+        $this->assertDatabaseHas('teaching_delegations',['assignment_id'=>$a['assignments'][2]->id,'revoke_reason'=>'assignment_ended']);
+        $this->actingAs($sub)->get($mine)->assertOk()->assertDontSee('Leerling REV-A 0')->assertDontSee('Leerling REV-A 2');
+        $this->actingAs($b['admin'])->withSession(['active_school_id'=>$b['school']->id])->get(route('school.delegations.index',['school_id'=>$a['school']->id]))->assertNotFound();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.delegations.index',['school_id'=>$a['school']->id]))->assertOk()->assertSee('Atelier REV-A');
+        $this->post(route('platform.delegations.store'),$base+['scope'=>'groups','group_ids'=>[$g]])->assertSessionHasErrors('school_id');
+        $this->travelBack();
+    }
 }
