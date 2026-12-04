@@ -76,7 +76,19 @@
                 <td>{{ $row->grade_code?:'—' }}</td><td>{{ $row->teacher_last?($row->teacher_last.', '.$row->teacher_first):'Niet beschikbaar' }}</td><td>{{ $row->location_name??'Niet beschikbaar' }}</td>
                 <td><span class="va-type">{{ strtoupper($row->evaluation_type) }}</span></td><td>{{ $row->school_year }}</td>
                 <td>@if($row->ended_at)<span class="va-warn">Beëindigd</span><small>{{ $row->ended_at }}</small>@elseif($issue)<span class="va-warn" title="{{ $issue }}">Te controleren</span><small>{{ $issue }}</small>@else<span class="va-ok">In orde</span>@endif</td>
-                @if($school->is_active)<td class="va-row-actions"><a href="{{ route($prefix.'edit',$params+['assignment'=>$row->id]) }}">{{ $row->ended_at?'Historiek / herstellen':'Bewerken / historiek' }}</a>@unless($row->ended_at)<a href="{{ route($prefix.'edit',$params+['assignment'=>$row->id,'duplicate'=>1]) }}">Dupliceren</a>@endunless</td>@endif
+                @if($school->is_active)
+                    <td class="va-row-actions">
+                        <a class="va-edit" href="{{ route($prefix.'edit',$params+['assignment'=>$row->id]) }}">
+                            @if($row->ended_at)
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 9 9"/><path d="M3 4v8h8"/></svg>
+                                Herstellen
+                            @else
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5L8 21H3v-5L16 3Z"/><path d="m13 6 5 5"/></svg>
+                                Bewerken
+                            @endif
+                        </a>
+                    </td>
+                @endif
             </tr>
         @empty
             <tr><td colspan="{{ $school->is_active?11:9 }}" class="va-empty"><strong>Geen vaktoewijzingen gevonden.</strong><p>Importeer eerst de vakken vanuit DKO3 of wijzig de filters.</p></td></tr>
@@ -89,7 +101,7 @@
 @push('styles')
 <style>
 .va-card{min-width:0}.va-head,.va-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.va-head h2{margin:0 0 5px;font-size:18px}.va-head p,.va-hint{font-size:12px;color:#607588;margin:8px 0}.va-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:15px 0}.va-stats>div{background:#f6fafb;border:1px solid #e3ecf0;border-radius:9px;padding:12px}.va-stats strong{display:block;font-size:22px;margin-top:5px;color:#17364a}.va-stats small{font-size:11px;color:#607588}.va-filters{display:flex;flex-wrap:wrap;align-items:end;gap:9px;margin:15px 0}.va-filters label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;font-size:11px;font-weight:600;color:#475d73}.va-filters .va-search{flex:2;min-width:220px}.va-filters input,.va-filters select{width:100%;min-width:0;padding:8px;border:1px solid #cddbe4;border-radius:7px;box-sizing:border-box;font:inherit;font-size:12px;background:#fff;color:#17364a}.va-scroll{overflow:auto}.va-table{width:100%;border-collapse:collapse;font-size:12px}.va-table th,.va-table td{padding:7px 9px;border-bottom:1px solid #e8edf1;text-align:left;vertical-align:top}.va-table th{background:#f6fafb;white-space:nowrap;font-size:11px}.va-table th a{color:#475d73;text-decoration:none}.va-table th span{color:#78909c;font-size:10px}.va-table td small{display:block;font-size:10px;color:#607588;margin-top:3px}.va-table td strong{font-weight:600}.va-student{font-weight:600;color:#187f83;text-decoration:none}.va-student:hover{text-decoration:underline}.va-type{background:#edf4f6;padding:3px 6px;border-radius:5px;font-size:10px;font-weight:700;white-space:nowrap}.va-ok{color:#17765a;font-size:11px;font-weight:600;white-space:nowrap}.va-warn{color:#a56c17;font-size:11px;font-weight:600;white-space:nowrap}.va-table .va-empty{text-align:center;padding:35px;color:#607588}.va-empty p{margin:5px}
-.va-bulk{padding:10px;background:#f6fafb;border:1px solid #e3ecf0;border-radius:8px}.va-bulk[hidden],.va-bulk label[hidden]{display:none}.va-bulk .va-confirm{display:flex;flex-direction:row;align-items:center;min-width:140px}.va-bulk input[type=checkbox]{width:auto}.va-row-actions a{display:block;color:#187f83;text-decoration:none;white-space:nowrap;margin:0 0 5px}
+.va-bulk{padding:10px;background:#f6fafb;border:1px solid #e3ecf0;border-radius:8px}.va-bulk[hidden],.va-bulk label[hidden]{display:none}.va-bulk .va-confirm{display:flex;flex-direction:row;align-items:center;min-width:140px}.va-bulk input[type=checkbox]{width:auto}.va-row-actions .va-edit{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;border:1px solid #c9dfe0;border-radius:7px;background:#f0f7f7;color:#187f83;font-size:11px;font-weight:600;line-height:1.3;text-decoration:none;white-space:nowrap}.va-row-actions .va-edit:hover{background:#e2f0f0;border-color:#82b5b5}.va-row-actions .va-edit:focus-visible{outline:2px solid #187f83;outline-offset:2px}
 </style>
 @endpush
 @push('scripts')
