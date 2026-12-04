@@ -27,6 +27,7 @@ final class SubjectAssignmentManager
         abort_unless((int)$assignment->school_id===(int)$school->id,404);
         if ($assignment->ended_at) $this->fail('Deze toewijzing is al beëindigd.');
         $assignment->update(['ended_at'=>now(),'manually_managed'=>true]);
+        TeachingDelegations::revokeSource($school,'assignment_id',$assignment->id,'assignment_ended');
         // A terminated assignment can no longer confer membership. A replacement
         // or explicit restoration is not automatically placed into a group.
         $members=DB::table('lesson_group_members as gm')
