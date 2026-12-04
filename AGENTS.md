@@ -154,3 +154,7 @@ Zie PROJECT_CONTEXT.md > DKO3-vakkenwizard. Gebruik de gedeelde wizard in beide 
 ## Vaktoewijzingen beheren (4 december 2026)
 
 Zie PROJECT_CONTEXT.md > Beheer vaktoewijzingen. Bewaar oude assignment-tuples via ended_at en append-only events; nooit hard deleten of stilzwijgend herstellen via import. Nieuwe DKO3-combinaties bij manueel beheerde leerlingen alleen na extra bevestiging. Schoolbreed beheer vereist students.manage én groups.manage of school.settings. Latere docent- en evaluatietoegang moet ended_at IS NULL expliciet controleren. Test de lifecycle en tenantisolatie met SubjectAssignmentOverviewTest.
+
+## Lesgroepen (4 december 2026)
+
+Zie PROJECT_CONTEXT.md > Lesgroepen / klassikale groepen. KCJ-groepen zijn expliciete, schooljaar- en schoolgebonden entiteiten met lidmaatschap via assignment-ID. Nooit automatisch aanmaken uit DKO3-combinaties; beheerder bevestigt echte leden. Respecteer actieve status van groep, lidmaatschap en alle gekoppelde dossiers. Bij beëindiging assignment ook actief groepslidmaatschap beëindigen; geen automatische verplaatsing. Alleen beheerders hebben schoolbrede toegang; eigen groepen voor docenten volgen afzonderlijk. Tests LessonGroupManagementTest.
