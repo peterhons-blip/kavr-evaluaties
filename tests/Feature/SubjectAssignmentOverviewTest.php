@@ -75,8 +75,8 @@ class SubjectAssignmentOverviewTest extends TestCase
         $new=StudentSubjectAssignment::where('school_id',$a['school']->id)->whereNull('ended_at')->firstOrFail();
         $this->assertSame($newTeacher->id,$new->teacher_user_id);
         $this->assertDatabaseCount('student_subject_assignment_events',2);
-        $this->get(route('school.assignments.index'))->assertOk()->assertSee('Nieuwe docent')->assertDontSee('Historiek / herstellen');
-        $this->get(route('school.assignments.index',['status'=>'ended']))->assertOk()->assertSee('Docent VAK-D')->assertSee('Historiek / herstellen');
+        $this->get(route('school.assignments.index'))->assertOk()->assertSee('Nieuwe docent')->assertDontSee('Herstellen');
+        $this->get(route('school.assignments.index',['status'=>'ended']))->assertOk()->assertSee('Docent VAK-D')->assertSee('Herstellen');
         $wizard=app(\App\Support\Dko3SubjectImportWizard::class);
         $rows=[['source_line'=>2,'student_id'=>$a['student']->id,'subject_id'=>$a['subject']->id,'domain_id'=>$a['domain']->id,
             'teacher_id'=>$a['teacher']->id,'location_id'=>$a['location']->id,'grade_code'=>'2.1','grade_year_id'=>null]];
