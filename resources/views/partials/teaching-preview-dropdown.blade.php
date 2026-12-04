@@ -22,11 +22,6 @@
     </section>
 </div>
 @once
-@push('styles')
-<style>
-.tpd{display:inline-flex;min-width:0}.tpd-trigger{gap:7px}.tpd-panel[hidden],.tpd-panel [hidden]{display:none!important}.tpd-panel{position:fixed;z-index:2000;width:min(410px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;padding:17px;background:#fff;border:1px solid #dfe8ee;border-radius:14px;box-shadow:0 12px 35px #142b4533;color:#142b45;text-align:left;font-size:13px;font-weight:400}.tpd-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}.tpd-heading strong{font-size:15px}.tpd-close{background:transparent;border:0;color:#52677e;font-size:24px;line-height:1;cursor:pointer;padding:0 4px}.tpd-panel label{display:block;font-weight:750;margin:0 0 6px;font-size:12px}.tpd-panel input{box-sizing:border-box;width:100%;border:1px solid #cedce4;border-radius:8px;padding:10px 11px;background:#fff;color:#142b45;font:inherit}.tpd-panel input:focus-visible,.tpd-panel button:focus-visible,.tpd-panel a:focus-visible{outline:2px solid #187f83;outline-offset:2px}.tpd-schools{max-height:140px;overflow:auto;margin:5px 0 8px}.tpd-current{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#edf5f5;border-radius:8px;padding:9px 10px;margin-bottom:12px;font-size:12px;font-weight:650;overflow-wrap:anywhere}.tpd-change,.tpd-retry{border:0;background:transparent;color:#187f83;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;white-space:nowrap}.tpd-note,.tpd-status{font-size:12px;line-height:1.45;color:#64788c;margin:10px 0 6px}.tpd-status:empty{display:none}.tpd-teachers{max-height:315px;overflow:auto;overscroll-behavior:contain}.tpd-person,.tpd-school-option{box-sizing:border-box;display:block;width:100%;background:#fff;text-align:left;color:#142b45;border:0;border-bottom:1px solid #e8eef2;border-radius:7px;padding:10px;cursor:pointer;text-decoration:none;font:inherit;overflow-wrap:anywhere}.tpd-person strong{display:block;font-size:13px;font-weight:750}.tpd-person small{display:block;color:#64788c;font-size:11px;margin-top:3px}.tpd-person:hover,.tpd-school-option:hover{background:#edf5f5;color:#187f83}
-</style>
-@endpush
 @push('scripts')
 <script>
 (()=>{
