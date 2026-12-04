@@ -12,13 +12,16 @@
         'location_id'=>['Vestigingsplaats',$locations->mapWithKeys(fn($v)=>[$v->id=>$v->name])],
         'grade_code'=>['Graad / leerjaar',$grades->mapWithKeys(fn($v)=>[$v=>$v])],
         'type'=>['Evaluatievorm',['icj'=>'ICJ','kcj'=>'KCJ']],
-        'status'=>['Controle',['all'=>'Alle toewijzingen','active'=>'Actieve gegevens','attention'=>'Te controleren']],
+        'status'=>['Controle',['current'=>'Niet beëindigd','all'=>'Alle toewijzingen','active'=>'Actieve gegevens','attention'=>'Te controleren','ended'=>'Beëindigd']],
     ];
 @endphp
 <div class="page-header"><h1>Vaktoewijzingen</h1><p>Leerlingen, vakken, leerkrachten en vestigingen van {{ $school->name }}.</p></div>
+@if(session('success'))<div class="card va-ok">{{ session('success') }}</div>@endif
+@if($errors->any())<div class="card va-warn">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <div class="card va-card">
     <div class="va-head"><div><h2>Overzicht vaktoewijzingen</h2><p>{{ $f['school_year']?:'Alle schooljaren' }} · Eén regel per effectieve vaktoewijzing, geen lesgroep.</p></div>
         <div class="va-actions">
+            @if($school->is_active)<a class="btn" href="{{ route($prefix.'create',$params) }}">+ Vaktoewijzing toevoegen</a>@endif
             @if($school->is_active)<a class="btn btn-secondary" href="{{ route($platform?'platform.education.wizard.index':'school.education.wizard.index',$params) }}">↓ DKO3-vakken importeren</a>@endif
             @if($canExport)<a class="btn btn-secondary" href="{{ route($prefix.'export',$filterParams) }}">↓ Exporteren (CSV voor Excel)</a>@endif
         </div>
@@ -45,25 +48,38 @@
         <div class="va-actions"><button type="submit" class="btn">Filteren</button><a class="btn btn-secondary" href="{{ route($prefix.'index',$params) }}">Wissen</a></div>
     </form>
     <p class="va-hint">De aantallen volgen de filters. Klik op een kolom om te sorteren of op een leerling om het dossier te openen.</p>
+    @if($school->is_active)
+    <form method="POST" id="va-bulk" class="va-filters va-bulk" action="{{ route($prefix.'bulk',$params) }}">
+        @csrf
+        <strong id="va-selected">0 geselecteerd</strong>
+        <label>Bulkactie<select name="action" id="va-action" required><option value="">Kies actie</option><option value="teacher">Leerkracht wijzigen</option><option value="location">Vestiging wijzigen</option><option value="end">Beëindigen</option></select></label>
+        <label id="va-bulk-teacher" hidden>Nieuwe leerkracht<select name="teacher_id"><option value="">Kies leerkracht</option>@foreach($activeTeachers as $teacher)<option value="{{ $teacher->id }}">{{ $teacher->last_name }}, {{ $teacher->first_name }}</option>@endforeach</select></label>
+        <label id="va-bulk-location" hidden>Nieuwe vestiging<select name="location_id"><option value="">Kies vestiging</option>@foreach($locations->where('is_active',true) as $location)<option value="{{ $location->id }}">{{ $location->name }}</option>@endforeach</select></label>
+        <label class="va-confirm"><input type="checkbox" name="confirm" value="1" required> Ik bevestig de wijziging</label><button class="btn" type="submit">Toepassen</button>
+    </form>
+    @endif
     <div class="va-scroll"><table class="va-table"><thead><tr>
+        @if($school->is_active)<th><input type="checkbox" id="va-all" aria-label="Alle huidige toewijzingen op deze pagina selecteren"></th>@endif
         @foreach(['student'=>'Leerling','domain'=>'Domein','subject'=>'Vak','grade'=>'Graad','teacher'=>'Leerkracht','location'=>'Vestiging','type'=>'Type','year'=>'Schooljaar'] as $key=>$label)
             <th><a href="{{ route($prefix.'index',array_replace($filterParams,['sort'=>$key,'direction'=>$f['sort']===$key && $f['direction']==='asc'?'desc':'asc'])) }}">{{ $label }} <span>{{ $f['sort']===$key?($f['direction']==='asc'?'▲':'▼'):'↕' }}</span></a></th>
         @endforeach
-        <th>Controle</th>
+        <th>Controle</th>@if($school->is_active)<th>Acties</th>@endif
     </tr></thead><tbody>
         @forelse($rows as $row)
             @php
                 $issue=\App\Http\Controllers\SubjectAssignmentController::issue($row);
             @endphp
             <tr>
+                @if($school->is_active)<td>@unless($row->ended_at)<input type="checkbox" class="va-select" form="va-bulk" name="assignment_ids[]" value="{{ $row->id }}" aria-label="Selecteer toewijzing {{ $row->id }}">@endunless</td>@endif
                 <td>@if(!$row->student_deleted)<a class="va-student" href="{{ route($platform?'platform.students.edit':'school.students.edit',$params+['student'=>$row->student_id]) }}">{{ $row->student_last }}, {{ $row->student_first }}</a>@else<strong>{{ $row->student_last }}, {{ $row->student_first }}</strong>@endif<small>{{ $row->dko3_stamnummer }}</small></td>
                 <td>{{ $row->domain_name }}</td><td><strong>{{ $row->subject_name }}</strong>@if($row->discipline)<small>{{ $row->discipline }}</small>@endif</td>
                 <td>{{ $row->grade_code?:'—' }}</td><td>{{ $row->teacher_last?($row->teacher_last.', '.$row->teacher_first):'Niet beschikbaar' }}</td><td>{{ $row->location_name??'Niet beschikbaar' }}</td>
                 <td><span class="va-type">{{ strtoupper($row->evaluation_type) }}</span></td><td>{{ $row->school_year }}</td>
-                <td>@if($issue)<span class="va-warn" title="{{ $issue }}">Te controleren</span><small>{{ $issue }}</small>@else<span class="va-ok">In orde</span>@endif</td>
+                <td>@if($row->ended_at)<span class="va-warn">Beëindigd</span><small>{{ $row->ended_at }}</small>@elseif($issue)<span class="va-warn" title="{{ $issue }}">Te controleren</span><small>{{ $issue }}</small>@else<span class="va-ok">In orde</span>@endif</td>
+                @if($school->is_active)<td class="va-row-actions"><a href="{{ route($prefix.'edit',$params+['assignment'=>$row->id]) }}">{{ $row->ended_at?'Historiek / herstellen':'Bewerken / historiek' }}</a>@unless($row->ended_at)<a href="{{ route($prefix.'edit',$params+['assignment'=>$row->id,'duplicate'=>1]) }}">Dupliceren</a>@endunless</td>@endif
             </tr>
         @empty
-            <tr><td colspan="9" class="va-empty"><strong>Geen vaktoewijzingen gevonden.</strong><p>Importeer eerst de vakken vanuit DKO3 of wijzig de filters.</p></td></tr>
+            <tr><td colspan="{{ $school->is_active?11:9 }}" class="va-empty"><strong>Geen vaktoewijzingen gevonden.</strong><p>Importeer eerst de vakken vanuit DKO3 of wijzig de filters.</p></td></tr>
         @endforelse
     </tbody></table></div>
     {{ $rows->links('vendor.pagination.artelynx') }}
@@ -73,6 +89,7 @@
 @push('styles')
 <style>
 .va-card{min-width:0}.va-head,.va-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.va-head h2{margin:0 0 5px;font-size:18px}.va-head p,.va-hint{font-size:12px;color:#607588;margin:8px 0}.va-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:15px 0}.va-stats>div{background:#f6fafb;border:1px solid #e3ecf0;border-radius:9px;padding:12px}.va-stats strong{display:block;font-size:22px;margin-top:5px;color:#17364a}.va-stats small{font-size:11px;color:#607588}.va-filters{display:flex;flex-wrap:wrap;align-items:end;gap:9px;margin:15px 0}.va-filters label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;font-size:11px;font-weight:600;color:#475d73}.va-filters .va-search{flex:2;min-width:220px}.va-filters input,.va-filters select{width:100%;min-width:0;padding:8px;border:1px solid #cddbe4;border-radius:7px;box-sizing:border-box;font:inherit;font-size:12px;background:#fff;color:#17364a}.va-scroll{overflow:auto}.va-table{width:100%;border-collapse:collapse;font-size:12px}.va-table th,.va-table td{padding:7px 9px;border-bottom:1px solid #e8edf1;text-align:left;vertical-align:top}.va-table th{background:#f6fafb;white-space:nowrap;font-size:11px}.va-table th a{color:#475d73;text-decoration:none}.va-table th span{color:#78909c;font-size:10px}.va-table td small{display:block;font-size:10px;color:#607588;margin-top:3px}.va-table td strong{font-weight:600}.va-student{font-weight:600;color:#187f83;text-decoration:none}.va-student:hover{text-decoration:underline}.va-type{background:#edf4f6;padding:3px 6px;border-radius:5px;font-size:10px;font-weight:700;white-space:nowrap}.va-ok{color:#17765a;font-size:11px;font-weight:600;white-space:nowrap}.va-warn{color:#a56c17;font-size:11px;font-weight:600;white-space:nowrap}.va-table .va-empty{text-align:center;padding:35px;color:#607588}.va-empty p{margin:5px}
+.va-bulk{padding:10px;background:#f6fafb;border:1px solid #e3ecf0;border-radius:8px}.va-bulk[hidden],.va-bulk label[hidden]{display:none}.va-bulk .va-confirm{display:flex;flex-direction:row;align-items:center;min-width:140px}.va-bulk input[type=checkbox]{width:auto}.va-row-actions a{display:block;color:#187f83;text-decoration:none;white-space:nowrap;margin:0 0 5px}
 </style>
 @endpush
 @push('scripts')
@@ -83,5 +100,12 @@ document.getElementById('va-school')?.addEventListener('change',event=>{
     window.location.assign(url.href);
 });
 document.querySelectorAll('#va-filters select:not(#va-school)').forEach(element=>element.addEventListener('change',()=>element.form.submit()));
+const vaChecks=[...document.querySelectorAll('.va-select')],vaAll=document.getElementById('va-all'),vaSelected=document.getElementById('va-selected');
+function vaSync(){const count=vaChecks.filter(c=>c.checked).length;if(vaSelected)vaSelected.textContent=count+' geselecteerd';if(vaAll){vaAll.checked=!!count&&count===vaChecks.length;vaAll.indeterminate=count>0&&count<vaChecks.length;}}
+vaAll?.addEventListener('change',()=>{vaChecks.forEach(c=>c.checked=vaAll.checked);vaSync();});vaChecks.forEach(c=>c.addEventListener('change',vaSync));
+const vaAction=document.getElementById('va-action');
+function vaBulkSync(){['teacher','location'].forEach(kind=>{const box=document.getElementById('va-bulk-'+kind);if(box){box.hidden=vaAction.value!==kind;box.querySelector('select').disabled=box.hidden;box.querySelector('select').required=!box.hidden;}});}
+vaAction?.addEventListener('change',vaBulkSync);if(vaAction)vaBulkSync();
+document.getElementById('va-bulk')?.addEventListener('submit',event=>{if(!vaChecks.some(c=>c.checked)){event.preventDefault();alert('Selecteer minstens één toewijzing.');}});
 </script>
 @endpush
