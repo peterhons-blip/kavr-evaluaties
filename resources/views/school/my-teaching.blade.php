@@ -50,7 +50,12 @@
         <p>{{ $students->total() }} vaktoewijzingen · Een leerling kan meerdere vakken of graden volgen.</p>
         <div class="mt-scroll"><table class="mt-table"><thead><tr><th>Leerling</th><th>Vak / domein</th><th>Graad</th><th>Vestiging</th><th>Type</th>@if($canGroups)<th>Lesgroep</th>@endif</tr></thead><tbody>
         @forelse($students as $row)
-            <tr><td><strong>{{ $row->last_name }}, {{ $row->first_name }}</strong></td><td>{{ $row->subject_name }}{{ $row->discipline?' · '.$row->discipline:'' }}<small>{{ $row->domain_name }}</small></td>
+            <tr><td><strong>{{ $row->last_name }}, {{ $row->first_name }}</strong>
+            @if((int)$row->teacher_user_id!==(int)$person->id)
+                @php $grant=$individualGrants->get($row->id); @endphp
+                @if($grant)<small class="mt-warn">{{ $grant->kind==='replacement'?'Vervanging':'Co-teaching' }} · t/m {{ \Illuminate\Support\Carbon::parse($grant->ends_on)->format('d/m/Y') }}</small>
+                @else<small class="mt-warn">Gedeelde lesgroep</small>@endif
+            @endif</td><td>{{ $row->subject_name }}{{ $row->discipline?' · '.$row->discipline:'' }}<small>{{ $row->domain_name }}</small></td>
             <td>{{ $row->grade_code }}</td><td>{{ $row->location_name }}</td><td>{{ strtoupper($row->evaluation_type) }}</td>
             @if($canGroups)<td>@if($row->evaluation_type==='icj')Individueel @else
                 @forelse($groupLinks->get($row->id,collect()) as $link)<a href="{{ $url(['view'=>'groups','group_id'=>$link->group_id]) }}">{{ $link->group_name }}</a>@if(!$loop->last)<small>Meerdere groepen · controle nodig</small>@endif
@@ -77,7 +82,9 @@
     <div class="mt-groups">
         @forelse($groups as $g)
         <a class="mt-group" href="{{ $url(['view'=>'groups','group_id'=>$g->id]) }}">
-            <strong>{{ $g->name }}</strong><span>{{ $g->subject_name }}{{ $g->discipline?' · '.$g->discipline:'' }}</span>
+            <strong>{{ $g->name }}</strong>
+            @if($grant=$groupGrants->get($g->id))<small class="mt-warn">{{ $grant->kind==='replacement'?'Vervanging':'Co-teaching' }} · t/m {{ \Illuminate\Support\Carbon::parse($grant->ends_on)->format('d/m/Y') }}</small>@endif
+            <span>{{ $g->subject_name }}{{ $g->discipline?' · '.$g->discipline:'' }}</span>
             <small>{{ $g->location_name }} · {{ $days[$g->weekday]??'Lesdag niet ingesteld' }} @if($g->starts_at){{ substr($g->starts_at,0,5) }}–{{ substr($g->ends_at,0,5) }}@endif</small>
             @if($canStudents)<small>{{ $groupCounts->get($g->id,0) }} actieve vaktoewijzingen</small>@endif
         </a>
