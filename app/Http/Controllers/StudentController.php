@@ -64,9 +64,13 @@ class StudentController extends Controller
         return $this->isPlatform($request) ? (['school_id' => $school->id] + $more) : $more;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $school = $this->school($request, 'students.view');
+        if (!$this->isPlatform($request) && !SchoolAccess::allows($request->user(),$school,'students.manage')) {
+            abort_unless(\App\Support\TeachingAccess::eligible($request->user(),$school),403);
+            return redirect()->route('school.my-teaching.index',['view'=>'students']);
+        }
         $query = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::in(['active', 'inactive', 'all', 'deleted'])],
