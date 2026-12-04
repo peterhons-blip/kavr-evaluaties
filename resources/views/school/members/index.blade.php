@@ -68,7 +68,11 @@
             <td>
                 <div class="sm-person">
                     <span class="sm-avatar">{{ mb_strtoupper(mb_substr($member->first_name ?: $member->name ?: 'G',0,1)) }}</span>
-                    <div><strong>{{ $member->full_name ?: $member->name }}</strong><small>{{ $member->email }}</small>@if($isFormerDko3)<small class="sm-exited">Niet meer in DKO3 (gearchiveerd)</small>@endif</div>
+                    <div><strong>{{ $member->full_name ?: $member->name }}</strong><small>{{ $member->email }}</small>@if($isFormerDko3)<small class="sm-exited">Niet meer in DKO3 (gearchiveerd)</small>@endif
+                        @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'students.manage') && (\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.manage') || \App\Support\SchoolAccess::allows(auth()->user(),$school,'school.settings')))
+                            <a class="sm-link" style="display:inline-block;margin-top:4px;text-decoration:none" href="{{ route('school.staff-teaching.show',['user'=>$member->id]) }}">Lesopdracht</a>
+                        @endif
+                    </div>
                 </div>
             </td>
             @if($canManage && ! $isFormerDko3)
