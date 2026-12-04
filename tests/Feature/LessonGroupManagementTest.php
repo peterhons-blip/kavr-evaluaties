@@ -314,4 +314,32 @@ class LessonGroupManagementTest extends TestCase
         $this->assertSame(3,$response->viewData('stats')['students_active']);
         $this->assertSame(1,$response->viewData('stats')['schools_active']);
     }
+
+    public function test_staff_teaching_directory_summarizes_and_filters_school_assignments(): void
+    {
+        $a=$this->fixture('DIR-A');$b=$this->fixture('DIR-B');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $g=$this->createGroup($a,'Atelier DIR-A');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $url=route('school.staff-teaching.index');
+        $response=$this->get($url)->assertOk()->assertSee('Docent DIR-A')->assertSee('Muziekatelier')->assertSee('Piano')->assertDontSee('Docent DIR-B');
+        $row=$response->viewData('rows')->getCollection()->first();
+        $this->assertSame($a['teacher']->id,$row['person']->id);
+        $this->assertSame(3,$row['students']);
+        $this->assertSame(1,$row['icj']);
+        $this->assertSame(2,$row['kcj']);
+        $this->assertSame(1,$row['groups']);
+        $this->assertSame(1,$row['pending']);
+        $this->assertSame(1,$response->viewData('stats')['teaching']);
+        $this->get(route('school.staff-teaching.index',['status'=>'attention']))->assertOk()->assertSee('Docent DIR-A');
+        $this->get(route('school.staff-teaching.index',['status'=>'without']))->assertOk()->assertDontSee('Docent DIR-A');
+        $this->get(route('school.staff-teaching.index',['subject_id'=>$a['instrument']->id,'location_id'=>$a['location']->id]))->assertOk()->assertSee('Docent DIR-A');
+        $this->get(route('school.staff-teaching.index',['subject_id'=>$a['instrument']->id,'location_id'=>$b['location']->id]))->assertOk()->assertDontSee('Docent DIR-A');
+        $this->get(route('school.staff-teaching.index',['q'=>'niet-bestaande-naam']))->assertOk()->assertSee('Geen personeelsleden gevonden');
+        $this->get(route('school.staff-teaching.index',['school_id'=>$b['school']->id]))->assertNotFound();
+        $this->actingAs($a['teacher'])->get($url)->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.staff-teaching.index',['school_id'=>$b['school']->id]))
+            ->assertOk()->assertSee('Docent DIR-B')->assertDontSee('Docent DIR-A');
+    }
 }
