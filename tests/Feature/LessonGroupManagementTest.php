@@ -203,4 +203,31 @@ class LessonGroupManagementTest extends TestCase
             ->assertRedirect(route('platform.staff-teaching.show',['user'=>$a['teacher']->id,'school_id'=>$a['school']->id]));
         $this->assertAuthenticatedAs($platform);
     }
+
+    public function test_preview_dropdown_json_only_exposes_eligible_teachers_in_authorized_school(): void
+    {
+        $a=$this->fixture('POP-A');$b=$this->fixture('POP-B');
+        $inactive=User::factory()->create(['first_name'=>'Inactief','last_name'=>'Voorbeeld','is_active'=>false]);
+        $a['school']->users()->attach($inactive->id,['role'=>'teacher','is_active'=>true]);
+        $hidden=User::factory()->create(['first_name'=>'Verborgen','last_name'=>'Voorbeeld','is_active'=>true]);
+        $a['school']->users()->attach($hidden->id,['role'=>'teacher','is_active'=>true,'dko3_hidden_at'=>now()]);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('dashboard'))->assertOk()->assertSee('tpd-trigger')->assertSee('tpd-teacher-search')->assertSee('data-preview-endpoint',false);
+        $url=route('school.teaching.choose');
+        $this->getJson($url)->assertOk()->assertJsonCount(1,'schools')->assertJsonCount(1,'teachers')
+            ->assertJsonPath('school_id',$a['school']->id)->assertJsonPath('teachers.0.id',$a['teacher']->id)
+            ->assertJsonPath('teachers.0.url',route('school.teaching.preview',['user'=>$a['teacher']->id]))
+            ->assertJsonMissing(['id'=>$b['teacher']->id]);
+        $this->getJson(route('school.teaching.choose',['school_id'=>$b['school']->id]))->assertNotFound();
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->getJson($url)->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('data-preview-endpoint=',false);
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->getJson(route('platform.teaching.choose'))->assertOk()
+            ->assertJsonCount(2,'schools')->assertJsonPath('school_id',null)->assertJsonCount(0,'teachers');
+        $this->getJson(route('platform.teaching.choose',['school_id'=>$b['school']->id]))->assertOk()
+            ->assertJsonCount(1,'teachers')->assertJsonPath('teachers.0.id',$b['teacher']->id)
+            ->assertJsonPath('teachers.0.url',route('platform.teaching.preview',['user'=>$b['teacher']->id,'school_id'=>$b['school']->id]));
+        $this->assertAuthenticatedAs($platform);
+    }
 }
