@@ -5,7 +5,7 @@
     $assignmentRoute=$platform?'platform.assignments.index':'school.assignments.index';
     $assignmentParams=($platform?['school_id'=>$school->id]:[])+['subject_id'=>$subject->id,'school_year'=>$locationYear,'status'=>'active'];
 @endphp
-<td class="ec-subject-locations">
+<td class="ec-subject-locations" data-label="Vestigingsplaatsen en leerkrachten">
     @if($teachingRows->isEmpty())
         <span class="ec-muted">Nog niet gekend</span>
     @else
