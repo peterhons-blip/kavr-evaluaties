@@ -81,4 +81,41 @@ class LessonGroupManagementTest extends TestCase
         $this->actingAs($platform)->get(route('platform.lesson-groups.index',['school_id'=>$a['school']->id]))->assertOk()->assertSee('Atelier B');
         $this->get(route('platform.lesson-groups.show',['school_id'=>$b['school']->id,'group'=>$id]))->assertNotFound();
     }
+
+    public function test_staff_teaching_overview_and_group_status_match_live_assignments(): void
+    {
+        $a=$this->fixture('LG-D');
+        $b=$this->fixture('LG-E');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('school.members.index'))->assertOk()->assertSee('Lesopdracht');
+        $url=route('school.staff-teaching.show',['user'=>$a['teacher']->id]);
+        $this->get($url)->assertOk()->assertSee('2 KCJ-toewijzingen nog in te delen')->assertSee('Muziekatelier')->assertSee('Piano')
+            ->assertDontSee('Vestiging LG-E');
+        $this->get(route('school.staff-teaching.show',['user'=>$b['teacher']->id]))->assertNotFound();
+        $g=$this->createGroup($a,'Atelier D');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->get($url)->assertOk()->assertSee('1 KCJ-toewijzingen nog in te delen')->assertSee('Atelier D');
+        $this->get(route('school.assignments.index',['teacher_id'=>$a['teacher']->id,'group_status'=>'grouped']))
+            ->assertOk()->assertSee('Leerling LG-D 0')->assertSee('Atelier D')->assertDontSee('Leerling LG-D 1');
+        $this->get(route('school.assignments.index',['teacher_id'=>$a['teacher']->id,'group_status'=>'ungrouped']))
+            ->assertOk()->assertSee('Leerling LG-D 1')->assertSee('Nog in te delen')->assertDontSee('Leerling LG-D 0');
+        $this->get(route('school.lesson-groups.index',['teacher_id'=>$a['teacher']->id,'subject_id'=>$a['subject']->id,'location_id'=>$a['location']->id]))
+            ->assertOk()->assertSee('Atelier D');
+        $this->get(route('school.lesson-groups.index',['teacher_id'=>$b['teacher']->id]))->assertNotFound();
+
+        // Simulate a stale group member whose subject/teacher/location no longer matches.
+        $other=SchoolLocation::create(['school_id'=>$a['school']->id,'name'=>'Andere vestiging','is_active'=>true]);
+        DB::table('lesson_groups')->where('id',$g)->update(['school_location_id'=>$other->id]);
+        $this->get($url)->assertOk()->assertSee('2 KCJ-toewijzingen nog in te delen')
+            ->assertSee('1 groepslidmaatschappen passen niet meer')->assertSee('1 te controleren');
+        $this->get(route('school.assignments.index',['group_status'=>'grouped']))->assertOk()->assertSee('Geen vaktoewijzingen gevonden');
+        $this->get(route('school.lesson-groups.index'))->assertOk()->assertSee('1 te controleren');
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id])->get($url)->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.staff-teaching.show',['user'=>$a['teacher']->id,'school_id'=>$a['school']->id]))
+            ->assertOk()->assertSee('Atelier D')->assertDontSee('Vestiging LG-E');
+        $this->get(route('platform.staff-teaching.show',['user'=>$a['teacher']->id,'school_id'=>$b['school']->id]))->assertNotFound();
+        $b['school']->users()->attach($a['teacher']->id,['role'=>'teacher','is_active'=>true]);
+        $this->get(route('platform.staff-teaching.show',['user'=>$a['teacher']->id]))->assertOk()->assertSee('Kies een academie');
+    }
 }
