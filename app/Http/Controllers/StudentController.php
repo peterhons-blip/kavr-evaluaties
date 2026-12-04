@@ -110,7 +110,7 @@ class StudentController extends Controller
             ->when(in_array($status, ['active', 'inactive'], true), fn ($q) => $q->where('is_active', $status === 'active'))
             ->when($locationId !== null, fn ($q) => $q->whereHas('schoolYears', fn ($year) => $year
                 ->when($schoolYearFilter !== '', fn ($y) => $y->where('school_year', $schoolYearFilter))
-                ->whereHas('subjects.assignments', fn ($assignment) => $assignment->where('school_location_id', $locationId))))
+                ->whereHas('subjects.assignments', fn ($assignment) => $assignment->whereNull('ended_at')->where('school_location_id', $locationId))))
             ->when($schoolYearFilter !== '', fn ($q) => $q->whereHas('schoolYears', fn ($enrollment) => $enrollment->where('school_year', $schoolYearFilter)))
             ->when($selectedDomains !== [], function ($q) use ($domainIds, $includeUnassigned, $domainYears, $domainEnrollments) {
                 $q->where(function ($scope) use ($domainIds, $includeUnassigned, $domainYears, $domainEnrollments) {
