@@ -110,4 +110,22 @@ class SubjectAssignmentOverviewTest extends TestCase
         $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id]);
         $this->post(route('school.assignments.bulk'),['assignment_ids'=>[$a['assignment']->id],'action'=>'end','confirm'=>'1'])->assertForbidden();
     }
+
+    public function test_subject_catalog_shows_only_current_school_year_locations(): void
+    {
+        $a=$this->fixture('VAK-G');$b=$this->fixture('VAK-H');
+        $extra=SchoolLocation::create(['school_id'=>$a['school']->id,'name'=>'Extra lesvestiging','is_active'=>true]);
+        $ended=SchoolLocation::create(['school_id'=>$a['school']->id,'name'=>'Historische lesvestiging','is_active'=>true]);
+        foreach ([$extra,$ended] as $location) {
+            StudentSubjectAssignment::create([
+                'school_id'=>$a['school']->id,'student_subject_enrollment_id'=>$a['assignment']->student_subject_enrollment_id,
+                'teacher_user_id'=>$a['teacher']->id,'school_location_id'=>$location->id,'grade_code'=>'2.1',
+                'ended_at'=>$location->id===$ended->id?now():null,
+            ]);
+        }
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('school.education.index',['view'=>'subjects']))->assertOk()->assertSee('Vestigingsplaatsen')
+            ->assertSee('Vestiging VAK-G')->assertSee('Extra lesvestiging')
+            ->assertDontSee('Historische lesvestiging')->assertDontSee('Vestiging VAK-H');
+    }
 }
