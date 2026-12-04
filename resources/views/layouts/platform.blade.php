@@ -625,6 +625,11 @@
             <span class="nav-icon">▤</span><span class="nav-text">Vaktoewijzingen</span>
         </a>
 
+        <a href="{{ route('platform.lesson-groups.index', ['school_id'=>request('school_id')]) }}"
+           class="nav-item {{ request()->routeIs('platform.lesson-groups.*') ? 'active' : '' }}">
+            <span class="nav-icon">▦</span><span class="nav-text">Lesgroepen</span>
+        </a>
+
         <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}"
            class="nav-item {{ request()->routeIs('platform.education.imports*','platform.education.wizard.*') ? 'active' : '' }}">
             <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
