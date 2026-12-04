@@ -17,8 +17,8 @@ final class TeachingAccess
         $role=DB::table('school_user')->where('school_id',$school->id)->where('user_id',$user->id)
             ->where('is_active',true)->whereNull('dko3_hidden_at')->value('role');
         if (in_array($role,['teacher','coordinator'],true)) return true;
-        return TeachingAssignments::active(TeachingAssignments::base($school))->where('a.teacher_user_id',$user->id)->exists()
-            || DB::table('lesson_groups')->where('school_id',$school->id)->where('teacher_user_id',$user->id)->whereNull('archived_at')->exists();
+        return TeachingDelegations::personalAssignments($school,$user)->exists()
+            || TeachingDelegations::personalGroups($school,$user)->exists();
     }
 
     /** Preview is an administrative read-only operation, never a login or role switch. */
