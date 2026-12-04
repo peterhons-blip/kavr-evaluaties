@@ -257,6 +257,13 @@ const refresh=async(url,push=true)=>{
     if(!next)throw Error('Geen resultaten ontvangen');
     results.innerHTML=next.innerHTML;
     refreshSubjectOptions();
+    const nextForm=documentResult.getElementById('ec-subject-filter');
+    if(nextForm){
+      for(const field of ['school_year','location_id','teacher_id']){
+        const current=form.elements.namedItem(field),updated=nextForm.elements.namedItem(field);
+        if(current&&updated){current.innerHTML=updated.innerHTML;current.value=updated.value;}
+      }
+    }
     const updatedCount=documentResult.getElementById('ec-subject-count');
     if(updatedCount&&countText)countText.textContent=updatedCount.textContent;
     if(push)history.pushState({catalog:true},'',url);
@@ -267,9 +274,15 @@ const refresh=async(url,push=true)=>{
 const link=()=>{const params=new URLSearchParams(new FormData(form));params.delete('page');return form.action+'?'+params.toString();};
 const schedule=()=>{clearTimeout(pending);pending=setTimeout(()=>refresh(link()),250);};
 form.addEventListener('submit',event=>{event.preventDefault();clearTimeout(pending);refresh(link());});
-form.querySelectorAll('select').forEach(element=>element.addEventListener('change',schedule));
+form.querySelectorAll('select').forEach(element=>element.addEventListener('change',()=>{
+  if(element.name==='school_year'){
+    form.elements.namedItem('location_id').value='';
+    form.elements.namedItem('teacher_id').value='';
+  }
+  schedule();
+}));
 form.querySelector('input[name=q]').addEventListener('input',schedule);
-form.querySelector('a.btn-secondary')?.addEventListener('click',event=>{event.preventDefault();form.reset();form.querySelector('input[name=sort]').value='domain';form.querySelector('input[name=direction]').value='asc';refresh(link());});
+form.querySelector('a.btn-secondary')?.addEventListener('click',event=>{event.preventDefault();clearTimeout(pending);window.location.assign(event.currentTarget.href);});
 results.addEventListener('click',event=>{
   const sortButton=event.target.closest('.ec-subject-sort');
   if(sortButton){event.preventDefault();const sort=form.querySelector('input[name=sort]'),direction=form.querySelector('input[name=direction]');
@@ -285,6 +298,7 @@ window.addEventListener('popstate',()=>{
     const field=form.elements.namedItem(name);
     if(field)field.value=params.get(name)??(name==='status'?'all':name==='sort'?'domain':name==='direction'?'asc':'');
   }
+  clearTimeout(pending);
   refresh(location.href,false);
 });
 })();
