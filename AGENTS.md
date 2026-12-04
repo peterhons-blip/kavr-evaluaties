@@ -162,3 +162,7 @@ Zie PROJECT_CONTEXT.md > Lesgroepen / klassikale groepen. KCJ-groepen zijn expli
 ## Mijn onderwijs en preview (4 december 2026)
 
 Zie PROJECT_CONTEXT.md > Mijn onderwijs en veilige leerkrachtpreview. `students.view` en `groups.view` respecteren individuele uitzonderingen en geven in de persoonlijke omgeving uitsluitend eigen actieve toewijzingen/groepen. Schoolbrede leerlingenlijst vereist ook students.manage. Gebruik TeachingAssignments en TeachingAccess, nooit role-string alleen als objectautorisatie. De preview is een apart geautoriseerd, geaudit alleen-lezen scherm met dezelfde persoonlijke weergave; nooit auth()->login() als andere gebruiker of sessie/rollen overnemen. Uitbreiding naar evaluaties vereist expliciete toegangscontrole; geen automatisch vertrouwelijke evaluatie-inzage voor platformadmin. Tests LessonGroupManagementTest.
+
+## Gegevenscontrole (4 december 2026)
+
+Zie PROJECT_CONTEXT.md > Gegevenscontrole. SchoolDataQuality gebruikt de canonieke TeachingAssignments-queries voor actieve koppelingen en passende groepsleden. Geen automatische herstel-, verwijder- of mergeacties. Controle per schooljaar, alleen bevoegd schoolbreed beheer of platformbeheer. Houd waarschuwingen, inconsistenties en informatieve bevindingen apart. Algemene actieve doelen tellen mee voor passende scope; aanwezigheid is geen pedagogische volledigheidscontrole. Parallelle graden niet als duplicaat markeren. Tests LessonGroupManagementTest.
