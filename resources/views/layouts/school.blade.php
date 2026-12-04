@@ -196,6 +196,9 @@
                 (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage') || $schoolCanManageSettings))
                 <a class="nav-link {{ request()->routeIs('school.assignments.*') ? 'active' : '' }}" href="{{ route('school.assignments.index') }}"><span class="nav-icon">▤</span> Vaktoewijzingen</a>
                 <a class="nav-link {{ request()->routeIs('school.lesson-groups.*') ? 'active' : '' }}" href="{{ route('school.lesson-groups.index') }}"><span class="nav-icon">▦</span> Lesgroepen</a>
+                @if(\App\Support\TeachingDelegations::canManage(auth()->user(),$school,false))
+                <a class="nav-link {{ request()->routeIs('school.delegations.*') ? 'active' : '' }}" href="{{ route('school.delegations.index') }}"><span class="nav-icon">⇄</span> Vervangingen &amp; co-teaching</a>
+                @endif
                 <a class="nav-link {{ request()->routeIs('school.data-quality.*') ? 'active' : '' }}" href="{{ route('school.data-quality.index') }}"><span class="nav-icon">✓</span> Gegevenscontrole</a>
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage')
