@@ -11,7 +11,12 @@
 <div class="card stt-card">
     <div class="stt-head">
         <div><h2>{{ $person->full_name ?: $person->name }}</h2><p>{{ $school->name }} · {{ $year?:'Nog geen schooljaar' }}</p></div>
-        <a class="btn btn-secondary" href="{{ $back }}">Terug naar personeelsleden</a>
+        <div class="stt-head">
+            @if(\App\Support\TeachingAccess::canPreview(auth()->user(),$school,$platform) && \App\Support\TeachingAccess::eligible($person,$school))
+                <a class="btn" href="{{ route($prefix.'.teaching.preview',$params+['user'=>$person->id,'school_year'=>$year]) }}">Bekijken als leerkracht</a>
+            @endif
+            <a class="btn btn-secondary" href="{{ $back }}">Terug naar personeelsleden</a>
+        </div>
     </div>
     @if(!$school->is_active || !$person->is_active || !$person->pivot->is_active || $person->pivot->dko3_hidden_at)
         <p class="stt-alert">De academie, het account of de schoolkoppeling is inactief. Dit overzicht dient ter administratieve controle; het verleent geen leerkrachttoegang.</p>
