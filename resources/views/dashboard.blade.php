@@ -2,119 +2,122 @@
 @section('title','Dashboard')
 @section('page-title','Schooldashboard')
 @section('content')
-            <section class="welcome">
-                <div class="welcome-copy">
-                    <div class="welcome-eyebrow">{{ $school->name }}</div>
-                    <h1>Welkom, {{ auth()->user()->first_name ?: auth()->user()->name }}!</h1>
-                    <p>Fijn dat je er bent. Dit is jouw plek voor evaluaties, leerdoelen en de ontwikkeling van elk talent.</p>
-                </div>
-                <div class="welcome-art" aria-hidden="true"><img src="{{ asset('images/branding/artelynx-lynx.webp') }}" alt=""></div>
-            </section>
-
-            <h2 class="section-title">Jouw school in één oogopslag</h2>
-            <section class="stats" aria-label="Schooloverzicht">
-                <div class="stat"><div class="stat-icon">⌖</div><div class="stat-num">{{ $school->locations_count }}</div><div class="stat-label">Vestigingsplaatsen</div><div class="stat-desc">Gekoppeld aan jouw school</div></div>
-                <div class="stat"><div class="stat-icon lilac">♙</div><div class="stat-num">{{ $canViewStudents ? $school->students_count : '—' }}</div><div class="stat-label">Actieve leerlingen</div><div class="stat-desc">{{ $canViewStudents ? 'Leerlingen in deze academie' : 'Alleen zichtbaar met leerlingenrechten' }}</div></div>
-                <div class="stat"><div class="stat-icon gold">♧</div><div class="stat-num">{{ $canViewUsers ? $school->users_count : '—' }}</div><div class="stat-label">Personeelsleden</div><div class="stat-desc">{{ $canViewUsers ? 'Gebruikers van deze academie' : 'Alleen zichtbaar voor beheerders' }}</div></div>
-            </section>
-
-            <div class="intro-band">
-                <span aria-hidden="true">✦</span>
-                <span><strong>Jouw schoolomgeving.</strong> Je ziet alleen gegevens en beheerfuncties waarvoor je rechten hebt.</span>
-            </div>
-
-            <section class="panels">
-                <div class="panel">
-                    <div class="panel-head">
-                        <div><h2>Recente activiteiten</h2><p class="panel-sub">Wijzigingen en updates binnen jouw school</p></div>
-                    </div>
-                    @if ($canManageRoles && $recentEvents->isNotEmpty())
-                        @foreach ($recentEvents as $event)
-                            @php
-                                $activityLabels = [
-                                    'school.member.added' => 'Gebruiker toegevoegd',
-                                    'school.member.updated' => 'Schoolkoppeling gewijzigd',
-                                    'school.user.created' => 'Nieuw account aangemaakt',
-                                    'school.role.created' => 'Schoolrol aangemaakt',
-                                    'school.role.updated' => 'Rechten aangepast',
-                                    'school.role.deleted' => 'Schoolrol verwijderd',
-                                ];
-                                $activityLabel = $activityLabels[$event->action] ?? 'Beheeractie uitgevoerd';
-                            @endphp
-                            <div class="activity-row">
-                                <span class="activity-symbol {{ $loop->index % 3 === 1 ? 'purple' : ($loop->index % 3 === 2 ? 'gold' : '') }}" aria-hidden="true">
-                                    {{ str_contains($event->action, 'role') ? '⚙' : '✓' }}
-                                </span>
-                                <div class="activity-info">
-                                    <strong>{{ $activityLabel }}</strong>
-                                    <small>{{ $school->name }}</small>
-                                </div>
-                                <span class="activity-date">{{ \Illuminate\Support\Carbon::parse($event->created_at)->format('d/m/Y H:i') }}</span>
-                            </div>
-                        @endforeach
-                    @elseif ($canManageRoles)
-                        <p class="empty-activity">Er zijn nog geen beheeracties geregistreerd voor deze school. Nieuwe wijzigingen verschijnen hier automatisch.</p>
-                    @else
-                        <p class="empty-activity">De evaluatie- en activiteitenoverzichten worden beschikbaar wanneer deze modules zijn ontwikkeld. Je kunt ondertussen je schoolomgeving gebruiken.</p>
-                    @endif
-                </div>
-                <div class="dashboard-right">
-                    @if ($canViewUsers)
-                        <div class="panel">
-                            <div class="panel-head">
-                                <div><h2>Recent gekoppelde personeelsleden</h2><p class="panel-sub">Medewerkers van jouw school</p></div>
-                                <a class="panel-link" href="{{ route('school.members.index') }}">Alle bekijken →</a>
-                            </div>
-                            @forelse ($recentMembers as $member)
-                                <div class="member-row">
-                                    <span class="mini-avatar">{{ mb_strtoupper(mb_substr($member->first_name ?: $member->name ?: 'G', 0, 1)) }}</span>
-                                    <span style="min-width:0">
-                                        <strong>{{ $member->full_name ?: $member->name }}</strong>
-                                        <small>{{ $member->email }}</small>
-                                    </span>
-                                </div>
-                            @empty
-                                <p class="empty-activity">Nog geen gebruikers gekoppeld.</p>
-                            @endforelse
-                        </div>
-                    @endif
-
-                    <div class="panel">
-                        <div class="panel-head">
-                            <div><h2>Snel naar</h2><p class="panel-sub">Jouw beschikbare functies</p></div>
-                        </div>
-                        @if ($canViewStudents)
-                            <a class="feature-row" href="{{ route('school.students.index') }}">
-                                <span class="feature-icon">♙</span><span class="feature-text"><strong>Leerlingen</strong><small>Zoeken en leerlingendossiers bekijken{{ $canManageStudents ? ', toevoegen of importeren' : '' }}</small></span><span class="feature-arrow">›</span>
-                            </a>
-                        @endif
-                        @if ($canViewUsers)
-                            <a class="feature-row" href="{{ route('school.members.index') }}">
-                                <span class="feature-icon">♙</span><span class="feature-text"><strong>Personeelsleden beheren</strong><small>Accountkoppelingen en medewerkers</small></span><span class="feature-arrow">›</span>
-                            </a>
-                        @endif
-                        @if ($canManageSettings)
-                            <a class="feature-row" href="{{ route('school.locations.index') }}">
-                                <span class="feature-icon alt">⌖</span><span class="feature-text"><strong>Vestigingsplaatsen</strong><small>Eigen schoollocaties beheren</small></span><span class="feature-arrow">›</span>
-                            </a>
-                            <a class="feature-row" href="{{ route('school.settings.edit') }}">
-                                <span class="feature-icon alt">⚙</span><span class="feature-text"><strong>Schoolinstellingen</strong><small>Schoolgebonden teksten en huisstijl</small></span><span class="feature-arrow">›</span>
-                            </a>
-                        @endif
-                        @if ($canManageRoles)
-                            <a class="feature-row" href="{{ route('school.roles.index') }}">
-                                <span class="feature-icon alt">⚙</span><span class="feature-text"><strong>Rollen en rechten</strong><small>Toegang instellen voor je school</small></span><span class="feature-arrow">›</span>
-                            </a>
-                        @endif
-                        <a class="feature-row" href="{{ route('schools.select') }}">
-                            <span class="feature-icon gold">⇄</span><span class="feature-text"><strong>Andere school kiezen</strong><small>Overschakelen naar jouw andere omgevingen</small></span><span class="feature-arrow">›</span>
-                        </a>
-                        <div class="feature-row feature-off">
-                            <span class="feature-icon alt">✧</span><span class="feature-text"><strong>Evaluaties en leerdoelen</strong><small>Wordt later beschikbaar</small></span><span class="pill">Binnenkort</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <footer class="foot">Artelynx &copy; {{ date('Y') }} · Elk talent in ontwikkeling.</footer>
-
+@php
+    $fmt=fn($n)=>number_format((int)$n,0,',','.');
+    $year=$education['year']??'';
+    $yearParams=$year?['school_year'=>$year]:[];
+    $canOpenPupils=$canViewStudents && \App\Support\SchoolAccess::allows(auth()->user(),$school,'students.view');
+@endphp
+<div class="ad-hero">
+    <img src="{{ asset('images/branding/artelynx-lynx.webp') }}" alt="" aria-hidden="true">
+    <div><div class="ad-eyebrow">Schoolbeheer · {{ $school->name }}</div>
+        <h1>Welkom, {{ auth()->user()->first_name ?: auth()->user()->name }}!</h1>
+        <p>Een overzicht van je academie, het onderwijsaanbod en de gegevens die nog aandacht vragen.</p>
+    </div>
+    @if($canManageEducation)<a class="ad-link" href="{{ route('school.data-quality.index',$yearParams) }}">✓ Gegevenscontrole openen</a>@endif
+</div>
+<div class="ad-section"><h2>Jouw academie in cijfers</h2><small>Actuele stamgegevens</small></div>
+<div class="ad-metrics">
+    @if($canViewStudents)<a class="ad-metric" @if($canOpenPupils) href="{{ route('school.students.index',['status'=>'active']) }}" @endif><small>Leerlingendossiers</small><strong>{{ $fmt($school->students_count) }}</strong><span>Actieve leerlingen</span><small>Alle geregistreerde dossiers</small></a>@endif
+    @if($canViewUsers)<a class="ad-metric" href="{{ route('school.members.index') }}"><small>Personeel</small><strong>{{ $fmt($activeMembers) }}</strong><span>Actieve personeelsleden</span><small>{{ $fmt($school->users_count) }} zichtbare schoolkoppelingen</small></a>@endif
+    <a class="ad-metric" @if($canManageSettings) href="{{ route('school.locations.index') }}" @endif><small>Locaties</small><strong>{{ $fmt($school->locations_count) }}</strong><span>Vestigingsplaatsen</span><small>Alle geregistreerde locaties</small></a>
+    @if($catalog)
+        <a class="ad-metric" href="{{ route('school.education.index',['view'=>'subjects','status'=>'active']) }}"><small>Onderwijsaanbod</small><strong>{{ $fmt($catalog['subjects']) }}</strong><span>Actieve vakken</span><small>Unieke catalogusvakken</small></a>
+        <a class="ad-metric" href="{{ route('school.education.goals',['status'=>'active']) }}"><small>Doelenbibliotheek</small><strong>{{ $fmt($catalog['goals']) }}</strong><span>Actieve leerdoelen</span><small>Met actieve kerncompetentie</small></a>
+    @endif
+</div>
+@if($education)
+<div class="ad-section"><h2>Onderwijs in {{ $year?:'het schooljaar' }}</h2><small>{{ $year?'Meest recent geregistreerde schooljaar':'Nog geen schooljaargegevens' }}</small></div>
+@if($year)
+<div class="ad-metrics">
+    <a class="ad-metric" href="{{ route('school.data-quality.index',$yearParams) }}"><small>Ingeschreven</small><strong>{{ $fmt($education['enrolled']) }}</strong><span>Actieve leerlingen</span><small>{{ $fmt($education['students']) }} met actieve toewijzing</small></a>
+    <a class="ad-metric" href="{{ route('school.assignments.index',$yearParams+['status'=>'active']) }}"><small>Lesgegevens</small><strong>{{ $fmt($education['assignments']) }}</strong><span>Actieve vaktoewijzingen</span><small>ICJ en KCJ</small></a>
+    <a class="ad-metric" href="{{ route('school.assignments.index',$yearParams+['status'=>'active']) }}"><small>Lesopdrachten</small><strong>{{ $fmt($education['teachers']) }}</strong><span>Lesgevende personeelsleden</span><small>Met actieve vaktoewijzing</small></a>
+    <a class="ad-metric" href="{{ route('school.lesson-groups.index',$yearParams) }}"><small>Klassikaal</small><strong>{{ $fmt($education['groups']) }}</strong><span>Lesgroepen</span><small>Niet-gearchiveerd</small></a>
+</div>
+<div class="ad-grid">
+    <section class="ad-panel">
+        <div class="ad-head"><h2>Snelle gegevenscontrole</h2><a class="ad-link" href="{{ route('school.data-quality.index',$yearParams) }}">Alle controles ›</a></div>
+        @foreach([
+            ['no_assignment','Leerlingen zonder actieve vaktoewijzing','warning'],
+            ['ungrouped','KCJ-toewijzingen nog in te delen','warning'],
+            ['empty_groups','Lesgroepen zonder actieve leden','warning'],
+            ['attention','Vaktoewijzingen met ongeldige koppelingen','error']
+        ] as [$key,$label,$level])
+            <a class="ad-row" href="{{ $key==='attention'?route('school.assignments.index',$yearParams+['status'=>'attention']):route('school.data-quality.index',$yearParams+['check'=>$key]).'#dq-details' }}">
+                <div>{{ $label }}</div><strong class="{{ !$education[$key]?'ad-good':($level==='error'?'ad-bad':'ad-warn') }}">{{ $fmt($education[$key]) }} ›</strong>
+            </a>
+        @endforeach
+        <p>Vier snelle controles. Voor graden, leerdoelen en groepslidmaatschappen open je de volledige gegevenscontrole.</p>
+    </section>
+    <section class="ad-panel">
+        <div class="ad-head"><h2>Individueel en klassikaal</h2><a class="ad-link" href="{{ route('school.assignments.index',$yearParams+['status'=>'active']) }}">Vaktoewijzingen ›</a></div>
+        @php $total=max(1,$education['icj']+$education['kcj']); @endphp
+        <div class="ad-split" aria-hidden="true"><span style="width:{{ 100*$education['icj']/$total }}%"></span><span style="width:{{ 100*$education['kcj']/$total }}%"></span></div>
+        <a class="ad-row" href="{{ route('school.assignments.index',$yearParams+['type'=>'icj','status'=>'active']) }}"><div>ICJ · Individueel</div><strong>{{ $fmt($education['icj']) }}</strong></a>
+        <a class="ad-row" href="{{ route('school.assignments.index',$yearParams+['type'=>'kcj','status'=>'active']) }}"><div>KCJ · Klassikaal</div><strong>{{ $fmt($education['kcj']) }}</strong></a>
+        <p>Aantal actieve vaktoewijzingen, niet het aantal unieke leerlingen.</p>
+    </section>
+    <section class="ad-panel">
+        <div class="ad-head"><h2>Leerlingen per domein</h2></div>
+        <div class="ad-bars">
+            @forelse($education['domains'] as $d)
+                <a class="ad-row" href="{{ route('school.assignments.index',$yearParams+['domain_id'=>$d->id,'status'=>'active']) }}"><div>{{ $d->name }}<small>{{ $fmt($d->assignments) }} toewijzingen</small></div><strong>{{ $fmt($d->students) }}</strong></a>
+                <div class="ad-bar" aria-hidden="true"><span style="width:{{ 100*$d->students/max(1,$education['students']) }}%"></span></div>
+            @empty<p class="ad-empty">Nog geen actieve vaktoewijzingen.</p>@endforelse
+        </div><p>Unieke leerlingen met actieve toewijzing per domein. Leerlingen kunnen in meerdere domeinen voorkomen.</p>
+    </section>
+    <section class="ad-panel">
+        <div class="ad-head"><h2>Leerlingen per vestiging</h2>@if($canManageSettings)<a class="ad-link" href="{{ route('school.locations.index') }}">Vestigingen ›</a>@endif</div>
+        <div class="ad-bars">
+            @forelse($education['locations'] as $l)
+                <a class="ad-row" href="{{ route('school.assignments.index',$yearParams+['location_id'=>$l->id,'status'=>'active']) }}"><div>{{ $l->name }}<small>{{ $fmt($l->assignments) }} toewijzingen</small></div><strong>{{ $fmt($l->students) }}</strong></a>
+                <div class="ad-bar" aria-hidden="true"><span style="width:{{ 100*$l->students/max(1,$education['students']) }}%"></span></div>
+            @empty<p class="ad-empty">Nog geen actieve vaktoewijzingen.</p>@endforelse
+        </div><p>Maximaal zes vestigingen met de meeste unieke leerlingen met actieve toewijzing. Aantallen kunnen overlappen.</p>
+    </section>
+</div>
+@else
+<div class="ad-panel"><p>Importeer eerst leerlingen en vaktoewijzingen om de schooljaarcijfers te zien.</p><a class="ad-link" href="{{ route('school.education.imports',['mode'=>'subjects']) }}">Leerling-vakken importeren ›</a></div>
+@endif
+@endif
+<div class="ad-section"><h2>Snel naar</h2><small>Beschikbare beheerfuncties</small></div>
+<div class="ad-panel ad-actions">
+    @if($canOpenPupils)<a class="ad-action" href="{{ route('school.students.index') }}">Leerlingen<small>Leerlingendossiers</small></a>@endif
+    @if($canViewUsers)<a class="ad-action" href="{{ route('school.members.index') }}">Personeelsleden beheren<small>Accounts en rollen</small></a>@endif
+    @if($canManageEducation)
+        <a class="ad-action" href="{{ route('school.assignments.index',$yearParams) }}">Vaktoewijzingen<small>Leerlingen, vakken en leerkrachten</small></a>
+        <a class="ad-action" href="{{ route('school.lesson-groups.index',$yearParams) }}">Lesgroepen<small>Klassikale groepen</small></a>
+        @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'users.view'))<a class="ad-action" href="{{ route('school.staff-teaching.index') }}">Lesopdrachten<small>Per personeelslid</small></a>@endif
+        <a class="ad-action" href="{{ route('school.education.imports',['mode'=>'subjects']) }}">DKO3-import<small>Leerling-vakken importeren</small></a>
+    @endif
+    @if($canViewCatalog)<a class="ad-action" href="{{ route('school.education.goals') }}">Kerncompetenties en leerdoelen<small>Doelenbibliotheek</small></a>@endif
+    @if($canManageSettings)<a class="ad-action" href="{{ route('school.settings.edit') }}">Schoolinstellingen<small>Huisstijl en instellingen</small></a>@endif
+    @if($canManageRoles)<a class="ad-action" href="{{ route('school.roles.index') }}">Rollen en rechten<small>Toegangsbeheer</small></a>@endif
+    <a class="ad-action" href="{{ route('schools.select') }}">Wissel omgeving<small>Andere school of platform</small></a>
+</div>
+<div class="ad-section"><h2>Recente activiteiten</h2></div>
+<div class="ad-grid">
+    @if($canManageRoles)
+    <section class="ad-panel">
+        <div class="ad-head"><h2>Beheerhistoriek</h2></div>
+        @forelse($recentEvents as $event)
+            <div class="ad-row"><div>{{ match($event->action){'school.member.added'=>'Gebruiker toegevoegd','school.member.updated'=>'Schoolkoppeling gewijzigd','school.user.created'=>'Account aangemaakt','school.role.updated'=>'Rechten aangepast','teaching.preview.viewed'=>'Leerkrachtweergave bekeken','dko3.teachers.imported'=>'Personeelsimport','education.goal.created'=>'Leerdoel toegevoegd',default=>'Beheeractie uitgevoerd'} }}</div><small>{{ \Illuminate\Support\Carbon::parse($event->created_at)->format('d/m/Y H:i') }}</small></div>
+        @empty<p class="ad-empty">Nog geen beheeractiviteiten.</p>@endforelse
+    </section>
+    @endif
+    @if($canViewUsers)
+    <section class="ad-panel">
+        <div class="ad-head"><h2>Recent gekoppeld personeel</h2><a class="ad-link" href="{{ route('school.members.index') }}">Personeelsleden ›</a></div>
+        @forelse($recentMembers as $member)
+            <div class="ad-row"><div><strong>{{ $member->full_name ?: $member->name }}</strong><small>{{ $member->email }}</small></div></div>
+        @empty<p class="ad-empty">Nog geen personeelsleden gekoppeld.</p>@endforelse
+    </section>
+    @endif
+    @if(!$canManageRoles && !$canViewUsers)<div class="ad-panel"><p>Geen beheerhistoriek beschikbaar voor jouw rechten.</p></div>@endif
+</div>
+<footer class="ad-footer">Artelynx · Elk talent in ontwikkeling.</footer>
 @endsection
+@push('styles')
+@include('partials.admin-dashboard-styles')
+@endpush
