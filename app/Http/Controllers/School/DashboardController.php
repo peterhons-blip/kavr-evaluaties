@@ -7,7 +7,6 @@ use App\Models\School;
 use App\Support\{SchoolAccess,SchoolDashboardSummary};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
@@ -70,8 +69,8 @@ class DashboardController extends Controller
                 ->get(['action', 'created_at'])
             : collect();
 
-        return view('dashboard', compact(
+        return response()->view('dashboard', compact(
             'school', 'canViewUsers', 'canViewStudents', 'canManageStudents', 'canManageSettings', 'canManageRoles', 'recentMembers', 'recentEvents', 'canManageEducation','canViewCatalog','education','catalog','activeMembers'
-        ));
+        ))->header('Cache-Control','private, no-store');
     }
 }
