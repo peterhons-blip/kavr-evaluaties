@@ -16,6 +16,14 @@
         <p>{{ $row->teacher_last }}, {{ $row->teacher_first }} · {{ $row->location_name }}</p>
         @if($row->ended_at)<p class="af-warning">Beëindigd op {{ \Illuminate\Support\Carbon::parse($row->ended_at)->timezone(config('app.timezone'))->format('d/m/Y H:i') }}. De oorspronkelijke koppeling blijft bewaard.</p>@endif
     @endif
+    @if($row && $row->evaluation_type==='icj' && \App\Support\TeachingDelegations::canManage(auth()->user(),$school,$platform))
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+            @if(!$creating && \App\Support\TeachingAssignments::active(\App\Support\TeachingAssignments::base($school))->where('a.id',$row->id)->exists())
+                <a class="btn btn-secondary" href="{{ route(($platform?'platform':'school').'.delegations.create',$params+['school_year'=>$row->school_year,'assignment_id'=>$row->id]) }}">Vervanging / co-teaching</a>
+            @endif
+            <a class="btn btn-secondary" href="{{ route(($platform?'platform':'school').'.delegations.index',$params+['school_year'=>$row->school_year,'assignment_id'=>$row->id]) }}">Leskoppelingen bekijken</a>
+        </div>
+    @endif
     <form method="POST" action="{{ route($prefix.($creating?'store':'update'),$params+($creating?[]:['assignment'=>$row->id])) }}">
         @csrf
         @if(!$creating)@method('PUT')@endif
