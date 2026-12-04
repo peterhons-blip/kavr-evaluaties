@@ -236,6 +236,9 @@
                 @if ($schoolCanViewUsers)
                     <a class="nav-link {{ request()->routeIs('school.members.*') ? 'active' : '' }}" href="{{ route('school.members.index') }}"><span class="nav-icon">♙</span> Personeelsleden</a>
                 @endif
+                @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'users.view') && $schoolCanViewStudents && (\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.manage') || $schoolCanManageSettings))
+                    <a class="nav-link {{ request()->routeIs('school.staff-teaching.*') ? 'active' : '' }}" href="{{ route('school.staff-teaching.index') }}"><span class="nav-icon">▤</span> Lesopdrachten</a>
+                @endif
                 @if ($schoolCanManageSettings)
                     <a class="nav-link {{ request()->routeIs('school.locations.*') ? 'active' : '' }}" href="{{ route('school.locations.index') }}"><span class="nav-icon">⌖</span> Vestigingsplaatsen</a>
                     <a class="nav-link {{ request()->routeIs('school.settings.*') ? 'active' : '' }}" href="{{ route('school.settings.edit') }}"><span class="nav-icon">⚙</span> Schoolinstellingen</a>
@@ -280,6 +283,9 @@
                 @if($teachingPreview)
                     <a class="top-action-btn" href="{{ $teachingBack }}">↩ <span>Terug naar beheer</span></a>
                 @else
+                @if(\App\Support\TeachingAccess::canPreview(auth()->user(),$school,false))
+                    <a class="top-action-btn" href="{{ route('school.teaching.choose') }}"><span aria-hidden="true">♙</span> Inloggen als</a>
+                @endif
                 <a class="top-action-btn" href="{{ route('schools.select') }}">⇄ <span>Wissel omgeving</span></a>
                 <a class="top-action-btn" href="{{ route('profile.edit') }}">♙ <span>Mijn profiel</span></a>
                 @endif
