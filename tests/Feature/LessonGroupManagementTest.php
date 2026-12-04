@@ -364,7 +364,8 @@ class LessonGroupManagementTest extends TestCase
         $this->post($store,array_replace($data,['delegate_user_id'=>$co->id]))->assertSessionHasErrors('starts_on');
         $this->post($store,array_replace($data,['delegate_user_id'=>$co->id,'kind'=>'co_teaching']))->assertSessionHasNoErrors();
         $this->post($store,array_replace($data,['delegate_user_id'=>$b['teacher']->id]))->assertNotFound();
-        $this->post($store,array_replace($data,['original_user_id'=>$sub->id]))->assertNotFound();
+        $this->post($store,array_replace($data,['original_user_id'=>$co->id]))->assertNotFound();
+        $this->post($store,array_replace($data,['original_user_id'=>$sub->id]))->assertSessionHasErrors('delegate_user_id');
         $this->post($store,array_replace($data,['ends_on'=>'2027-09-01']))->assertSessionHasErrors('starts_on');
         $individual=array_diff_key($data,['group_ids'=>true]);
         $individual=array_replace($individual,['scope'=>'assignments','assignment_ids'=>[$a['assignments'][2]->id],'starts_on'=>'2026-12-04']);
