@@ -115,11 +115,14 @@ class SubjectAssignmentOverviewTest extends TestCase
     {
         $a=$this->fixture('VAK-G');$b=$this->fixture('VAK-H');
         $extra=SchoolLocation::create(['school_id'=>$a['school']->id,'name'=>'Extra lesvestiging','is_active'=>true]);
+        $extraTeacher=User::factory()->create(['first_name'=>'Lina','last_name'=>'Extra docent','is_active'=>true]);
+        $a['school']->users()->attach($extraTeacher->id,['role'=>'teacher','is_active'=>true]);
+
         $ended=SchoolLocation::create(['school_id'=>$a['school']->id,'name'=>'Historische lesvestiging','is_active'=>true]);
         foreach ([$extra,$ended] as $location) {
             StudentSubjectAssignment::create([
                 'school_id'=>$a['school']->id,'student_subject_enrollment_id'=>$a['assignment']->student_subject_enrollment_id,
-                'teacher_user_id'=>$a['teacher']->id,'school_location_id'=>$location->id,'grade_code'=>'2.1',
+                'teacher_user_id'=>$extraTeacher->id,'school_location_id'=>$location->id,'grade_code'=>'2.1',
                 'ended_at'=>$location->id===$ended->id?now():null,
             ]);
         }
@@ -127,5 +130,21 @@ class SubjectAssignmentOverviewTest extends TestCase
         $this->get(route('school.education.index',['view'=>'subjects']))->assertOk()->assertSee('Vestigingsplaatsen')
             ->assertSee('Vestiging VAK-G')->assertSee('Extra lesvestiging')
             ->assertDontSee('Historische lesvestiging')->assertDontSee('Vestiging VAK-H');
+        $this->get(route('school.education.index',['view'=>'subjects','location_id'=>$extra->id,'teacher_id'=>$extraTeacher->id]))
+            ->assertOk()->assertSee('2 vestigingen')->assertSee('2 leerkrachten')->assertSee('Extra docent')
+            ->assertSee(route('school.assignments.index',['subject_id'=>$a['subject']->id,'school_year'=>'2026-2027','status'=>'active','location_id'=>$extra->id,'teacher_id'=>$extraTeacher->id]));
+        $this->get(route('school.education.index',['view'=>'subjects','location_id'=>$extra->id,'teacher_id'=>$a['teacher']->id]))
+            ->assertOk()->assertSee('0 vakken gevonden');
+        $this->get(route('school.education.index',['view'=>'subjects','teacher_id'=>$b['teacher']->id]))->assertNotFound();
+        $this->get(route('school.education.index',['view'=>'subjects','location_id'=>$b['location']->id]))->assertNotFound();
+        $this->get(route('school.education.index',['view'=>'subjects','school_year'=>'2025-2026']))
+            ->assertOk()->assertSee('Nog niet gekend')->assertDontSee('Extra docent');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.education.index',['school_id'=>$a['school']->id,'view'=>'subjects']))
+            ->assertOk()->assertSee('Extra docent')->assertSee('2 vestigingen')->assertDontSee('Vestiging VAK-H');
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id])
+            ->get(route('school.education.index',['view'=>'subjects']))->assertOk()->assertSee('Extra docent')
+            ->assertDontSee(route('school.assignments.index',['subject_id'=>$a['subject']->id,'school_year'=>'2026-2027','status'=>'active']));
+
     }
 }
