@@ -132,6 +132,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/school/leerlingen', [StudentController::class, 'index'])->name('school.students.index');
         Route::get('/school/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('school.assignments.index');
         Route::get('/school/vaktoewijzingen/export', [SubjectAssignmentController::class, 'export'])->middleware('throttle:10,1')->name('school.assignments.export');
+        Route::get('/school/vaktoewijzingen/nieuw', [SubjectAssignmentController::class, 'form'])->name('school.assignments.create');
+        Route::post('/school/vaktoewijzingen', [SubjectAssignmentController::class, 'store'])->name('school.assignments.store');
+        Route::post('/school/vaktoewijzingen/bulk', [SubjectAssignmentController::class, 'bulk'])->name('school.assignments.bulk');
+        Route::get('/school/vaktoewijzingen/{assignment}', [SubjectAssignmentController::class, 'form'])->whereNumber('assignment')->name('school.assignments.edit');
+        Route::put('/school/vaktoewijzingen/{assignment}', [SubjectAssignmentController::class, 'update'])->whereNumber('assignment')->name('school.assignments.update');
         Route::get('/school/leerlingen/nieuw', [StudentController::class, 'create'])->name('school.students.create');
         Route::post('/school/leerlingen', [StudentController::class, 'store'])->name('school.students.store');
         Route::get('/school/leerlingen/import', [StudentController::class, 'importForm'])->name('school.students.import');
@@ -269,6 +274,11 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::get('/leerlingen', [StudentController::class, 'index'])->name('students.index');
         Route::get('/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('assignments.index');
         Route::get('/vaktoewijzingen/export', [SubjectAssignmentController::class, 'export'])->middleware('throttle:10,1')->name('assignments.export');
+        Route::get('/vaktoewijzingen/nieuw', [SubjectAssignmentController::class, 'form'])->name('assignments.create');
+        Route::post('/vaktoewijzingen', [SubjectAssignmentController::class, 'store'])->name('assignments.store');
+        Route::post('/vaktoewijzingen/bulk', [SubjectAssignmentController::class, 'bulk'])->name('assignments.bulk');
+        Route::get('/vaktoewijzingen/{assignment}', [SubjectAssignmentController::class, 'form'])->whereNumber('assignment')->name('assignments.edit');
+        Route::put('/vaktoewijzingen/{assignment}', [SubjectAssignmentController::class, 'update'])->whereNumber('assignment')->name('assignments.update');
         Route::get('/leerlingen/nieuw', [StudentController::class, 'create'])->name('students.create');
         Route::post('/leerlingen', [StudentController::class, 'store'])->name('students.store');
         Route::get('/leerlingen/import', [StudentController::class, 'importForm'])->name('students.import');
