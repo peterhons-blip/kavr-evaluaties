@@ -100,7 +100,7 @@ final class TeachingDelegations
     public static function revokeSource(School $school,string $column,int $id,string $reason): void
     {
         abort_unless(in_array($column,['assignment_id','group_id'],true),500);
-        $query=DB::table('teaching_delegations')->where('school_id',$school->id)->where($column,$id)->whereNull('revoked_at');
+        $query=DB::table('teaching_delegations')->where('school_id',$school->id)->where($column,$id)->whereNull('revoked_at')->where('ends_on','>=',self::today());
         foreach ((clone $query)->get(['id','delegate_user_id']) as $row)
             AccessAudit::record('teaching.delegation.revoked',$school,$row->delegate_user_id,['delegation_id'=>$row->id,'reason'=>$reason]);
         $query->update(['revoked_at'=>now(),'revoked_by'=>auth()->id(),'revoke_reason'=>$reason,'updated_at'=>now()]);
