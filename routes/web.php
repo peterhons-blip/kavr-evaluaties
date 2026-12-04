@@ -9,6 +9,7 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectAssignmentController;
 use App\Http\Controllers\LessonGroupController;
 use App\Http\Controllers\StaffTeachingController;
+use App\Http\Controllers\SchoolDataQualityController;
 use App\Http\Controllers\MyTeachingController;
 use App\Http\Controllers\TeachingPreviewSelectorController;
 use App\Http\Controllers\EducationCatalogController;
@@ -136,6 +137,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/school/leerlingen', [StudentController::class, 'index'])->name('school.students.index');
         Route::get('/school/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('school.assignments.index');
         Route::get('/school/lesopdrachten', TeachingPreviewSelectorController::class)->name('school.staff-teaching.index');
+        Route::get('/school/gegevenscontrole', SchoolDataQualityController::class)->name('school.data-quality.index');
         Route::get('/school/inloggen-als', TeachingPreviewSelectorController::class)->name('school.teaching.choose');
         Route::get('/school/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('school.staff-teaching.show');
         Route::get('/school/personeel/{user}/bekijken-als', [MyTeachingController::class, 'preview'])->whereNumber('user')->name('school.teaching.preview');
@@ -290,6 +292,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::get('/leerlingen', [StudentController::class, 'index'])->name('students.index');
         Route::get('/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('assignments.index');
         Route::get('/lesopdrachten', TeachingPreviewSelectorController::class)->name('staff-teaching.index');
+        Route::get('/gegevenscontrole', SchoolDataQualityController::class)->name('data-quality.index');
         Route::get('/inloggen-als', TeachingPreviewSelectorController::class)->name('teaching.choose');
         Route::get('/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('staff-teaching.show');
         Route::get('/personeel/{user}/bekijken-als', [MyTeachingController::class, 'preview'])->whereNumber('user')->name('teaching.preview');
