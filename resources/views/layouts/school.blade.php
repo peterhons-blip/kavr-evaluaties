@@ -146,6 +146,7 @@
         @media(max-width:950px){.top-actions{gap:7px}.topbar{padding:16px 20px}.top-action-btn{padding:9px 11px}}
         @media(max-width:730px){.sidebar-brand{min-height:70px;padding:12px 18px}.school-brand-logo{width:135px;max-height:55px}.brand-wordmark{font-size:18px}.top-actions{width:100%}.profile{display:none}.top-action-btn{flex:1}.school-identity-logo{width:38px;height:38px;flex-basis:38px}.nav-bottom{display:flex;padding:12px;flex:1}}
     </style>
+    @include('partials.teaching-preview-dropdown-styles')
     @stack('styles')
 </head>
 <body>
@@ -284,7 +285,7 @@
                     <a class="top-action-btn" href="{{ $teachingBack }}">↩ <span>Terug naar beheer</span></a>
                 @else
                 @if(\App\Support\TeachingAccess::canPreview(auth()->user(),$school,false))
-                    <a class="top-action-btn" href="{{ route('school.teaching.choose') }}"><span aria-hidden="true">♙</span> Inloggen als</a>
+                    @include('partials.teaching-preview-dropdown',['previewChooseRoute'=>'school.teaching.choose','previewSchoolId'=>$school->id])
                 @endif
                 <a class="top-action-btn" href="{{ route('schools.select') }}">⇄ <span>Wissel omgeving</span></a>
                 <a class="top-action-btn" href="{{ route('profile.edit') }}">♙ <span>Mijn profiel</span></a>
