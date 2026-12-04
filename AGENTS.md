@@ -158,3 +158,7 @@ Zie PROJECT_CONTEXT.md > Beheer vaktoewijzingen. Bewaar oude assignment-tuples v
 ## Lesgroepen (4 december 2026)
 
 Zie PROJECT_CONTEXT.md > Lesgroepen / klassikale groepen. KCJ-groepen zijn expliciete, schooljaar- en schoolgebonden entiteiten met lidmaatschap via assignment-ID. Nooit automatisch aanmaken uit DKO3-combinaties; beheerder bevestigt echte leden. Respecteer actieve status van groep, lidmaatschap en alle gekoppelde dossiers. Bij beëindiging assignment ook actief groepslidmaatschap beëindigen; geen automatische verplaatsing. Alleen beheerders hebben schoolbrede toegang; eigen groepen voor docenten volgen afzonderlijk. Tests LessonGroupManagementTest.
+
+## Mijn onderwijs en preview (4 december 2026)
+
+Zie PROJECT_CONTEXT.md > Mijn onderwijs en veilige leerkrachtpreview. `students.view` en `groups.view` respecteren individuele uitzonderingen en geven in de persoonlijke omgeving uitsluitend eigen actieve toewijzingen/groepen. Schoolbrede leerlingenlijst vereist ook students.manage. Gebruik TeachingAssignments en TeachingAccess, nooit role-string alleen als objectautorisatie. De preview is een apart geautoriseerd, geaudit alleen-lezen scherm met dezelfde persoonlijke weergave; nooit auth()->login() als andere gebruiker of sessie/rollen overnemen. Uitbreiding naar evaluaties vereist expliciete toegangscontrole; geen automatisch vertrouwelijke evaluatie-inzage voor platformadmin. Tests LessonGroupManagementTest.
