@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\SchoolSelectionController;
 use App\Http\Controllers\MyProfileController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\SubjectAssignmentController;
 use App\Http\Controllers\EducationCatalogController;
 use App\Http\Controllers\LearningGoalController;
 use App\Http\Controllers\Dko3EducationImportController;
@@ -129,6 +130,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // Leerlingen: alleen toegang binnen de actieve school met passende rechten.
         Route::post('/school/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('school.students.bulk');
         Route::get('/school/leerlingen', [StudentController::class, 'index'])->name('school.students.index');
+        Route::get('/school/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('school.assignments.index');
+        Route::get('/school/vaktoewijzingen/export', [SubjectAssignmentController::class, 'export'])->middleware('throttle:10,1')->name('school.assignments.export');
         Route::get('/school/leerlingen/nieuw', [StudentController::class, 'create'])->name('school.students.create');
         Route::post('/school/leerlingen', [StudentController::class, 'store'])->name('school.students.store');
         Route::get('/school/leerlingen/import', [StudentController::class, 'importForm'])->name('school.students.import');
@@ -264,6 +267,8 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
 
         Route::post('/leerlingen/bulk', [StudentController::class, 'bulk'])->middleware('throttle:10,1')->name('students.bulk');
         Route::get('/leerlingen', [StudentController::class, 'index'])->name('students.index');
+        Route::get('/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('assignments.index');
+        Route::get('/vaktoewijzingen/export', [SubjectAssignmentController::class, 'export'])->middleware('throttle:10,1')->name('assignments.export');
         Route::get('/leerlingen/nieuw', [StudentController::class, 'create'])->name('students.create');
         Route::post('/leerlingen', [StudentController::class, 'store'])->name('students.store');
         Route::get('/leerlingen/import', [StudentController::class, 'importForm'])->name('students.import');
