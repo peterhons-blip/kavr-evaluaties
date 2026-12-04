@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{School,SchoolLocation,EducationSubject,StudentSchoolYear};
-use App\Support\{AccessAudit,SchoolAccess};
+use App\Support\{AccessAudit,SchoolAccess,TeachingAssignments};
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,19 +40,7 @@ class LessonGroupController extends Controller
 
     private function validAssignments(School $school): Builder
     {
-        return DB::table('student_subject_assignments as a')
-            ->join('student_subject_enrollments as e',fn($j)=>$j->on('e.id','=','a.student_subject_enrollment_id')->on('e.school_id','=','a.school_id'))
-            ->join('student_school_years as y',fn($j)=>$j->on('y.id','=','e.student_school_year_id')->on('y.school_id','=','a.school_id'))
-            ->join('students as s',fn($j)=>$j->on('s.id','=','y.student_id')->on('s.school_id','=','a.school_id'))
-            ->join('education_subjects as v',fn($j)=>$j->on('v.id','=','e.education_subject_id')->on('v.school_id','=','a.school_id'))
-            ->join('education_domains as d',fn($j)=>$j->on('d.id','=','v.education_domain_id')->on('d.school_id','=','a.school_id'))
-            ->join('school_locations as l',fn($j)=>$j->on('l.id','=','a.school_location_id')->on('l.school_id','=','a.school_id'))
-            ->join('school_user as m',fn($j)=>$j->on('m.user_id','=','a.teacher_user_id')->on('m.school_id','=','a.school_id'))
-            ->join('users as t','t.id','=','m.user_id')
-            ->where('a.school_id',$school->id)->whereNull('a.ended_at')
-            ->whereNull('s.deleted_at')->where('s.is_active',true)->where('y.status','enrolled')
-            ->where('e.is_active',true)->where('v.is_active',true)->where('v.evaluation_type','kcj')->where('d.is_active',true)
-            ->where('l.is_active',true)->where('m.is_active',true)->whereNull('m.dko3_hidden_at')->where('t.is_active',true);
+        return TeachingAssignments::active(TeachingAssignments::base($school))->where('v.evaluation_type','kcj');
     }
 
     private function available(School $school,?int $group=null): Builder
@@ -83,7 +71,15 @@ class LessonGroupController extends Controller
     {
         $school=$this->school($r);$base=$this->base($r,$school);
         $f=$r->validate(['school_year'=>['nullable','regex:/^20[0-9]{2}-20[0-9]{2}$/D'],
-            'q'=>['nullable','string','max:120'],'status'=>['nullable','in:active,archived,all']]);
+            'q'=>['nullable','string','max:120'],'status'=>['nullable','in:active,archived,all'],
+            'teacher_id'=>['nullable','integer','min:1'],'subject_id'=>['nullable','integer','min:1'],'location_id'=>['nullable','integer','min:1']]);
+        $teacherId=$f['teacher_id']??null;$subjectId=$f['subject_id']??null;$locationId=$f['location_id']??null;
+        if ($teacherId) abort_unless($school->users()->where('users.id',$teacherId)->exists(),404);
+        if ($subjectId) EducationSubject::where('school_id',$school->id)->findOrFail($subjectId);
+        if ($locationId) SchoolLocation::where('school_id',$school->id)->findOrFail($locationId);
+        $filterTeachers=$school->users()->orderBy('last_name')->orderBy('first_name')->get();
+        $filterSubjects=EducationSubject::where('school_id',$school->id)->where('evaluation_type','kcj')->orderBy('name')->get();
+        $filterLocations=SchoolLocation::where('school_id',$school->id)->orderBy('name')->get();
         $years=StudentSchoolYear::where('school_id',$school->id)->pluck('school_year')
             ->merge(DB::table('lesson_groups')->where('school_id',$school->id)->pluck('school_year'))->unique()->sortDesc()->values();
         $year=$f['school_year']??$years->first()??'';
@@ -95,6 +91,9 @@ class LessonGroupController extends Controller
             ->leftJoin('school_user as m',fn($j)=>$j->on('m.user_id','=','g.teacher_user_id')->on('m.school_id','=','g.school_id'))
             ->leftJoin('users as t','t.id','=','m.user_id')->where('g.school_id',$school->id)
             ->when($year!=='',fn($q)=>$q->where('g.school_year',$year))
+            ->when($teacherId,fn($q)=>$q->where('g.teacher_user_id',$teacherId))
+            ->when($subjectId,fn($q)=>$q->where('g.education_subject_id',$subjectId))
+            ->when($locationId,fn($q)=>$q->where('g.school_location_id',$locationId))
             ->when($status==='active',fn($q)=>$q->whereNull('g.archived_at'))
             ->when($status==='archived',fn($q)=>$q->whereNotNull('g.archived_at'));
         if ($search!=='') {
@@ -104,18 +103,22 @@ class LessonGroupController extends Controller
         }
         $groups=$q->select('g.*','v.name as subject_name','d.name as domain_name','l.name as location_name','t.first_name as teacher_first','t.last_name as teacher_last')
             ->orderBy('g.name')->orderBy('g.id')->paginate(50)->withQueryString();
-        $counts=DB::table('lesson_group_members as gm')->where('gm.school_id',$school->id)
-            ->whereIn('gm.lesson_group_id',$groups->pluck('id'))->whereNull('gm.ended_at')
-            ->whereIn('gm.student_subject_assignment_id',$this->validAssignments($school)->select('a.id'))
-            ->groupBy('gm.lesson_group_id')->selectRaw('gm.lesson_group_id, COUNT(*) as n')->pluck('n','gm.lesson_group_id');
+        $counts=TeachingAssignments::memberships($school)->whereIn('lg.id',$groups->pluck('id'))
+            ->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(*) as n')->pluck('n','group_id');
+        $recorded=DB::table('lesson_group_members')->where('school_id',$school->id)
+            ->whereIn('lesson_group_id',$groups->pluck('id'))->whereNull('ended_at')
+            ->groupBy('lesson_group_id')->selectRaw('lesson_group_id, COUNT(*) as n')->pluck('n','lesson_group_id');
         $proposals=$this->available($school)->when($year!=='',fn($q)=>$q->where('y.school_year',$year))
+            ->when($teacherId,fn($q)=>$q->where('a.teacher_user_id',$teacherId))
+            ->when($subjectId,fn($q)=>$q->where('v.id',$subjectId))
+            ->when($locationId,fn($q)=>$q->where('a.school_location_id',$locationId))
             ->select('y.school_year','v.id as subject_id','v.name as subject_name','d.name as domain_name','a.teacher_user_id','a.school_location_id','l.name as location_name','t.first_name as teacher_first','t.last_name as teacher_last')
             ->selectRaw('COUNT(*) as n')
             ->groupBy('y.school_year','v.id','v.name','d.name','a.teacher_user_id','a.school_location_id','l.name','t.first_name','t.last_name')
             ->orderBy('v.name')->orderBy('t.last_name')->orderBy('l.name')->get();
         $unassigned=$proposals->sum('n');
         $schools=$base['platform']?School::orderByDesc('is_active')->orderBy('name')->get():collect();
-        return response()->view('students.lesson-groups', $base+compact('groups','counts','proposals','unassigned','years','year','status','search','schools'))
+        return response()->view('students.lesson-groups', $base+compact('groups','counts','recorded','proposals','unassigned','years','year','status','search','schools','teacherId','subjectId','locationId','filterTeachers','filterSubjects','filterLocations'))
             ->header('Cache-Control','private, no-store');
     }
 
