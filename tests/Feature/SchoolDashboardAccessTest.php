@@ -63,10 +63,12 @@ class SchoolDashboardAccessTest extends TestCase
         $this->actingAs($teacher)->withSession(['active_school_id' => $school->id])
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Leerlingen')
+            ->assertSee('Mijn leerlingen')
+            ->assertSee('Mijn lesgroepen')
+            ->assertDontSee('Actieve leerlingen')
             ->assertDontSee('Personeelsleden beheren')
             ->assertDontSee('Rollen en rechten');
-        $this->get(route('school.students.index'))->assertOk();
+        $this->get(route('school.students.index'))->assertRedirect(route('school.my-teaching.index',['view'=>'students']));
         $this->get(route('school.students.create'))->assertForbidden();
         $this->get(route('school.members.index'))->assertForbidden();
         $this->get(route('school.roles.index'))->assertForbidden();
