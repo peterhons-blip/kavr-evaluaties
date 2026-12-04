@@ -230,4 +230,57 @@ class LessonGroupManagementTest extends TestCase
             ->assertJsonPath('teachers.0.url',route('platform.teaching.preview',['user'=>$b['teacher']->id,'school_id'=>$b['school']->id]));
         $this->assertAuthenticatedAs($platform);
     }
+
+    public function test_data_quality_reports_current_school_year_and_actionable_inconsistencies(): void
+    {
+        $a=$this->fixture('DQ-A');$b=$this->fixture('DQ-B');
+        $school=$a['school'];$subject=$a['subject'];
+        \App\Models\EducationDomainGrade::create(['school_id'=>$school->id,'education_domain_id'=>$subject->education_domain_id,
+            'grade_code'=>'2','label'=>'Tweede graad','years_youth'=>4,'years_adult'=>4,'is_active'=>true]);
+        $p=Student::create(['school_id'=>$school->id,'dko3_stamnummer'=>'DQ-EMPTY','first_name'=>'Zonder','last_name'=>'Vak DQ-A','is_active'=>true]);
+        StudentSchoolYear::create(['school_id'=>$school->id,'student_id'=>$p->id,'school_year'=>'2026-2027','status'=>'enrolled']);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$school->id]);
+        $g=$this->createGroup($a,'Atelier DQ-A');
+        $empty=$this->createGroup($a,'Lege groep DQ-A');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $url=route('school.data-quality.index');
+        $report=fn()=> $this->get($url)->assertOk()->viewData('report');
+        $before=$report();
+        $this->assertSame(4,$before['students']);
+        $this->assertSame(3,$before['assignments']);
+        $this->assertCount(1,$before['results']['no_assignment']);
+        $this->assertCount(1,$before['results']['ungrouped']);
+        $this->assertCount(1,$before['results']['empty_groups']);
+        $this->assertCount(2,$before['results']['goals']);
+        $this->assertCount(0,$before['results']['invalid_memberships']);
+        $this->get(route('school.data-quality.index',['check'=>'no_assignment']))->assertOk()->assertSee('Vak DQ-A')->assertSee(route('school.students.edit',['student'=>$p->id]))->assertDontSee('DQ-B');
+        $this->get(route('school.data-quality.index',['check'=>'ungrouped','q'=>'DQ-A 1']))->assertOk()->assertSee('Leerling DQ-A 1')->assertDontSee('Leerling DQ-A 0');
+        $competency=\App\Models\CoreCompetency::create(['school_id'=>$school->id,'code'=>'DQ','name'=>'Controle','is_active'=>true]);
+        \App\Models\LearningGoal::create(['school_id'=>$school->id,'core_competency_id'=>$competency->id,'description'=>'Algemeen doel','is_active'=>true]);
+        $this->assertCount(0,$report()['results']['goals']);
+        $competency->update(['is_active'=>false]);
+        $this->assertCount(2,$report()['results']['goals']);
+        // Two matching group memberships are an inconsistency, not two pupils.
+        DB::table('lesson_group_members')->insert(['school_id'=>$school->id,'lesson_group_id'=>$empty,'student_subject_assignment_id'=>$a['assignments'][0]->id,'created_at'=>now(),'updated_at'=>now()]);
+        $this->assertCount(1,$report()['results']['multiple_groups']);
+        $other=SchoolLocation::create(['school_id'=>$school->id,'name'=>'Andere DQ-A','is_active'=>true]);
+        DB::table('lesson_groups')->where('id',$empty)->update(['school_location_id'=>$other->id]);
+        $this->assertCount(1,$report()['results']['invalid_memberships']);
+        $this->assertCount(0,$report()['results']['multiple_groups']);
+        $a['assignments'][1]->update(['grade_code'=>'2.9']);
+        $this->assertCount(1,$report()['results']['grade']);
+        $a['teacher']->update(['is_active'=>false]);
+        $after=$report();
+        $this->assertCount(3,$after['results']['teacher_unavailable']);
+        $this->assertCount(2,$after['results']['invalid_memberships']);
+        $this->assertCount(0,$after['results']['ungrouped']);
+        $this->assertDatabaseCount('lesson_group_members',2);
+        $this->assertDatabaseHas('lesson_group_members',['lesson_group_id'=>$empty,'ended_at'=>null]);
+        $this->get(route('school.data-quality.index',['school_id'=>$b['school']->id]))->assertNotFound();
+        $this->get(route('school.data-quality.index',['school_year'=>'2025-2026']))->assertNotFound();
+        $this->actingAs($b['teacher'])->withSession(['active_school_id'=>$b['school']->id])->get($url)->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.data-quality.index',['school_id'=>$b['school']->id,'check'=>'ungrouped']))
+            ->assertOk()->assertSee('Leerling DQ-B 0')->assertDontSee('Leerling DQ-A 0');
+    }
 }
