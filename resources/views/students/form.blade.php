@@ -32,7 +32,7 @@
           <strong>{{ $enrollment->subject?->name ?: 'Onbekend vak' }}@if($enrollment->subject?->discipline) — {{ $enrollment->subject->discipline }}@endif</strong>
           <small>{{ $enrollment->subject?->domain?->name ?? 'Domein onbekend' }}@if($enrollment->grade) · {{ $enrollment->grade }}@endif</small>
           @foreach($enrollment->assignments as $assignment)
-            <small>Leerkracht: {{ $assignment->teacher?->full_name ?? 'Niet gekoppeld' }} · Vestiging: {{ $assignment->location?->name ?? 'Niet gekoppeld' }}</small>
+            <small>Leerkracht: {{ $assignment->teacher?->full_name ?? 'Niet gekoppeld' }} · Vestiging: {{ $assignment->location?->name ?? 'Niet gekoppeld' }} · {{ $assignment->grade_code }} @if($assignment->ended_at) · Beëindigd @endif</small>
           @endforeach
         </div>
         <select name="is_active" aria-label="Status van vakinschrijving"><option value="1" @selected($enrollment->is_active)>Ingeschreven</option><option value="0" @selected(! $enrollment->is_active)>Afgesloten</option></select>
