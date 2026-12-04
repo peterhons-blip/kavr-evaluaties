@@ -214,7 +214,7 @@ class Dko3SubjectWizardController extends Controller
     public function commit(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
     {
         $school=$this->school($r);
-        $data=$r->validate(['revision'=>['required','integer','min:0'],'plan_hash'=>['required','string','size:64'],'confirm'=>['required','accepted'],'confirm_manual_conflicts'=>['nullable','accepted']]);
+        $data=$r->validate(['revision'=>['required','integer','min:0'],'plan_hash'=>['required','string','size:64'],'confirm'=>['required','accepted'],'confirm_manual_conflicts'=>['sometimes','accepted']]);
         $count=DB::transaction(function () use ($r,$school,$draft,$wizard,$data) {
             DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
             $record=$this->draft($r,$school,$draft,true);
