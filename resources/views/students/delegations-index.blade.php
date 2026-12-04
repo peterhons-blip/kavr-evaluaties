@@ -9,7 +9,7 @@
 <div class="page-header"><h1>Vervangingen en co-teaching</h1><p>Tijdelijke vervanging en gezamenlijke begeleiding, zonder de oorspronkelijke lesopdracht te wijzigen.</p></div>
 <div class="ad-metrics">
     @foreach(['active'=>'Actieve koppelingen','planned'=>'Gepland','blocked'=>'Geblokkeerd','expired'=>'Afgelopen','revoked'=>'Beëindigd'] as $key=>$label)
-        <a class="ad-metric" href="{{ route($prefix.'.delegations.index',$params+['status'=>$key]) }}"><small>{{ $label }}</small><strong class="{{ $key==='blocked'&&$counts->get($key,0)?'ad-warn':'' }}">{{ $counts->get($key,0) }}</strong></a>
+        <a class="ad-metric" href="{{ route($prefix.'.delegations.index',$params+$scopeParams+['status'=>$key]) }}"><small>{{ $label }}</small><strong class="{{ $key==='blocked'&&$counts->get($key,0)?'ad-warn':'' }}">{{ $counts->get($key,0) }}</strong></a>
     @endforeach
 </div>
 <div class="card td-card">
@@ -18,6 +18,7 @@
     </div>
     <form class="td-filters" method="GET" action="{{ route($prefix.'.delegations.index') }}">
         @if($platform)<label>Academie<select name="school_id" id="td-school">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($school?->id===$choice->id)>{{ $choice->name }}</option>@endforeach</select></label>@endif
+        @foreach($scopeParams as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
         <label>Schooljaar<select name="school_year">@forelse($years as $choice)<option value="{{ $choice }}" @selected($choice===$year)>{{ $choice }}</option>@empty<option value="">Nog geen schooljaar</option>@endforelse</select></label>
         <label>Zoeken<input type="search" name="q" value="{{ $search }}" placeholder="Naam, vak, groep of vestiging"></label>
         <label>Type<select name="kind"><option value="">Alle types</option>@foreach($types as $key=>$label)<option value="{{ $key }}" @selected($kind===$key)>{{ $label }}</option>@endforeach</select></label>
@@ -26,6 +27,7 @@
     </form>
     @if(session('success'))<p class="ad-good">{{ session('success') }}</p>@endif
     @if($errors->any())<div class="ad-bad">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+    @if($scopeParams)<p>Beperkt tot het gekozen personeelslid of de gekozen les. <a class="td-link" href="{{ route($prefix.'.delegations.index',$params) }}">Alle koppelingen tonen</a></p>@endif
     <div class="ad-scroll"><table class="ad-table"><thead><tr><th>Type</th><th>Oorspronkelijke leerkracht</th><th>Extra leerkracht</th><th>Les / groep</th><th>Periode</th><th>Status</th><th>Acties</th></tr></thead><tbody>
     @forelse($rows as $row)
         <tr><td><strong>{{ $types[$row->kind]??$row->kind }}</strong></td>
