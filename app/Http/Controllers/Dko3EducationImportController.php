@@ -377,6 +377,19 @@ class Dko3EducationImportController extends Controller
                         'education_subject_id'=>$subject->id],
                         ['school_id'=>$school->id,'grade'=>$row['source']['grade'],
                          'study_year'=>$row['source']['grade'],'is_active'=>true]);
+                    $identity=[
+                        'student_subject_enrollment_id'=>$enrollment->id,
+                        'teacher_user_id'=>$ids['teacher_id'],
+                        'school_location_id'=>$ids['location_id'],
+                        'grade_code'=>$row['source']['grade']];
+                    $existing=\App\Models\StudentSubjectAssignment::where('school_id',$school->id)->where($identity)->first();
+                    $protected=\App\Models\StudentSubjectAssignment::where('school_id',$school->id)
+                        ->where('manually_managed',true)
+                        ->whereIn('student_subject_enrollment_id',StudentSubjectEnrollment::where('school_id',$school->id)
+                            ->where('student_school_year_id',$studentYear->id)->select('id'))->exists();
+                    if ($existing?->ended_at || (!$existing && $protected)) {
+                        throw \Illuminate\Validation\ValidationException::withMessages(['file'=>'Deze import bevat manueel beheerde toewijzingen. Gebruik de gefaseerde vakkenwizard voor de controle.']);
+                    }
                     \App\Models\StudentSubjectAssignment::firstOrCreate([
                         'student_subject_enrollment_id'=>$enrollment->id,
                         'teacher_user_id'=>$ids['teacher_id'],
