@@ -9,6 +9,101 @@ use Illuminate\Support\Facades\DB;
 
 class StaffTeachingController extends Controller
 {
+    public function index(Request $r)
+    {
+        $platform=$r->routeIs('platform.staff-teaching.*');
+        $actor=$r->user();
+        abort_unless($actor?->is_active,403);
+        $f=$r->validate([
+            'school_id'=>['nullable','integer','min:1'],'teacher_id'=>['nullable','integer','min:1'],
+            'school_year'=>['nullable','regex:/^20[0-9]{2}-20[0-9]{2}$/D'],
+            'q'=>['nullable','string','max:120'],'subject_id'=>['nullable','integer','min:1'],
+            'location_id'=>['nullable','integer','min:1'],
+            'status'=>['nullable','in:all,teaching,without,attention,inactive'],
+            'sort'=>['nullable','in:name,students,assignments,groups,pending'],
+            'page'=>['nullable','integer','min:1'],
+        ]);
+        if ($platform) {
+            abort_unless($actor->isPlatformAdmin(),403);
+            $schools=School::orderByDesc('is_active')->orderBy('name')->get();
+            $school=isset($f['school_id'])?$schools->firstWhere('id',(int)$f['school_id']):$schools->first();
+            abort_if(isset($f['school_id'])&&!$school,404);
+        } else {
+            $school=School::findOrFail($r->session()->get('active_school_id'));
+            abort_unless(SchoolAccess::allows($actor,$school,'users.view') && SchoolAccess::allows($actor,$school,'students.manage') &&
+                (SchoolAccess::allows($actor,$school,'groups.manage') || SchoolAccess::allows($actor,$school,'school.settings')),403);
+            abort_if(isset($f['school_id'])&&(int)$f['school_id']!==(int)$school->id,404);
+            $schools=collect();
+        }
+        $layout=$platform?'layouts.platform':'layouts.school';
+        $prefix=$platform?'platform':'school';
+        $params=$platform&&$school?['school_id'=>$school->id]:[];
+        $years=$school?StudentSchoolYear::where('school_id',$school->id)->distinct()->pluck('school_year')
+            ->merge(DB::table('lesson_groups')->where('school_id',$school->id)->distinct()->pluck('school_year'))
+            ->unique()->sortDesc()->values():collect();
+        $year=$f['school_year']??$years->first()??'';
+        abort_if($year!==''&&!$years->contains($year),404);
+        if (isset($f['teacher_id'])) {
+            abort_unless($school && $school->users()->where('users.id',$f['teacher_id'])->exists(),404);
+            return redirect()->route($prefix.'.staff-teaching.show',$params+['user'=>$f['teacher_id']]+(isset($f['school_year'])?['school_year'=>$year]:[]));
+        }
+        $subjects=collect();$locations=collect();$rows=collect();
+        if ($school) {
+            $id=$school->id;
+            $members=$school->users()->orderBy('last_name')->orderBy('first_name')->orderBy('users.id')->get();
+            $roles=$school->roles()->pluck('name','slug');
+            $base=TeachingAssignments::base($school)->where('y.school_year',$year);
+            $active=TeachingAssignments::active(clone $base);
+            $totals=(clone $active)->groupBy('a.teacher_user_id')->selectRaw("a.teacher_user_id, COUNT(*) AS assignments, COUNT(DISTINCT s.id) AS students, SUM(CASE WHEN v.evaluation_type='icj' THEN 1 ELSE 0 END) AS icj, SUM(CASE WHEN v.evaluation_type='kcj' THEN 1 ELSE 0 END) AS kcj")->get()->keyBy('teacher_user_id');
+            $current=(clone $base)->whereNull('a.ended_at')->groupBy('a.teacher_user_id')->selectRaw('a.teacher_user_id, COUNT(*) AS n')->pluck('n','teacher_user_id');
+            $grouped=TeachingAssignments::memberships($school)->where('lg.school_year',$year)->groupBy('a.teacher_user_id')->selectRaw('a.teacher_user_id, COUNT(DISTINCT a.id) AS n')->pluck('n','teacher_user_id');
+            $groups=DB::table('lesson_groups')->where('school_id',$id)->where('school_year',$year)->whereNull('archived_at')
+                ->groupBy('teacher_user_id')->selectRaw('teacher_user_id, COUNT(*) AS n')->pluck('n','teacher_user_id');
+            $combinations=(clone $active)->distinct()->get(['a.teacher_user_id','v.id as subject_id','v.name as subject_name','v.discipline','l.id as location_id','l.name as location_name']);
+            $subjects=$combinations->unique('subject_id')->sortBy('subject_name')->values();
+            $locations=$combinations->unique('location_id')->sortBy('location_name')->values();
+            $byTeacher=$combinations->groupBy('teacher_user_id');
+            foreach ($members as $person) {
+                $t=$totals->get($person->id);
+                $combos=$byTeacher->get($person->id,collect());
+                $assignments=(int)($t->assignments??0);
+                $pending=max(0,(int)($t->kcj??0)-(int)$grouped->get($person->id,0));
+                $attention=max(0,(int)$current->get($person->id,0)-$assignments);
+                $rows->push([
+                    'person'=>$person,'role'=>$roles->get($person->pivot->role,$person->pivot->role),
+                    'active'=>(bool)($school->is_active && $person->is_active && $person->pivot->is_active && !$person->pivot->dko3_hidden_at),
+                    'students'=>(int)($t->students??0),'assignments'=>$assignments,'icj'=>(int)($t->icj??0),'kcj'=>(int)($t->kcj??0),
+                    'groups'=>(int)$groups->get($person->id,0),'pending'=>$pending,'attention'=>$attention,
+                    'combos'=>$combos,'subjects'=>$combos->unique('subject_id')->sortBy('subject_name')->values(),
+                    'locations'=>$combos->unique('location_id')->sortBy('location_name')->values(),
+                ]);
+            }
+        }
+        $stats=['staff'=>$rows->count(),'teaching'=>$rows->where('assignments','>',0)->count(),
+            'groups'=>$rows->sum('groups'),'pending'=>$rows->sum('pending')];
+        $status=$f['status']??'all';$sort=$f['sort']??'name';$search=trim($f['q']??'');
+        $terms=preg_split('/\s+/u',mb_strtolower($search),-1,PREG_SPLIT_NO_EMPTY);
+        $rows=$rows->filter(function($row)use($f,$status,$terms){
+            if ($status==='teaching' && !$row['assignments']) return false;
+            if ($status==='without' && (!$row['active'] || $row['assignments'])) return false;
+            if ($status==='inactive' && $row['active']) return false;
+            if ($status==='attention' && !$row['pending'] && !$row['attention']) return false;
+            if (isset($f['subject_id']) || isset($f['location_id'])) {
+                if (!$row['combos']->contains(fn($c)=>(!isset($f['subject_id'])||(int)$c->subject_id===(int)$f['subject_id']) && (!isset($f['location_id'])||(int)$c->location_id===(int)$f['location_id']))) return false;
+            }
+            $p=$row['person'];
+            $haystack=mb_strtolower($p->full_name.' '.$p->name.' '.$row['role'].' '.$row['subjects']->pluck('subject_name')->implode(' ').' '.$row['subjects']->pluck('discipline')->implode(' ').' '.$row['locations']->pluck('location_name')->implode(' '));
+            foreach ($terms as $term) if (!str_contains($haystack,$term)) return false;
+            return true;
+        });
+        if ($sort!=='name') $rows=$rows->sortByDesc($sort);
+        else $rows=$rows->sortBy(fn($row)=>!$row['active']?2:($row['assignments']?0:1));
+        $page=(int)($f['page']??1);
+        $rows=new \Illuminate\Pagination\LengthAwarePaginator($rows->forPage($page,50)->values(),$rows->count(),50,$page,['path'=>$r->url(),'query'=>$r->except('page')]);
+        return response()->view('students.staff-teaching-index',compact('layout','prefix','platform','school','schools','params','years','year','stats','rows','subjects','locations','f','status','sort','search'))
+            ->header('Cache-Control','private, no-store');
+    }
+
     public function show(Request $r,int $user)
     {
         $platform=$r->routeIs('platform.staff-teaching.*');
