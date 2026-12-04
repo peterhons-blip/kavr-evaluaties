@@ -5,7 +5,7 @@
 @php
     $assignmentParams=$params+['teacher_id'=>$person->id,'school_year'=>$year,'status'=>'active'];
     $groupParams=$params+['teacher_id'=>$person->id,'school_year'=>$year];
-    $back=$platform?route('platform.users.index',$params):route('school.members.index');
+    $back=route($prefix.'.staff-teaching.index',$params+($year?['school_year'=>$year]:[]));
 @endphp
 <div class="page-header"><h1>Lesopdracht</h1><p>{{ $person->full_name ?: $person->name }} · {{ $school->name }}</p></div>
 <div class="card stt-card">
@@ -15,7 +15,7 @@
             @if(\App\Support\TeachingAccess::canPreview(auth()->user(),$school,$platform) && \App\Support\TeachingAccess::eligible($person,$school))
                 <a class="btn" href="{{ route($prefix.'.teaching.preview',$params+['user'=>$person->id,'school_year'=>$year]) }}">Bekijken als leerkracht</a>
             @endif
-            <a class="btn btn-secondary" href="{{ $back }}">Terug naar personeelsleden</a>
+            <a class="btn btn-secondary" href="{{ $back }}">Terug naar lesopdrachten</a>
         </div>
     </div>
     @if(!$school->is_active || !$person->is_active || !$person->pivot->is_active || $person->pivot->dko3_hidden_at)
