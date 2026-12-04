@@ -88,6 +88,7 @@
                         ->filter(fn ($year) => ! $schoolYearFilter || $year->school_year === $schoolYearFilter)
                         ->flatMap(fn ($year) => $year->subjects)
                         ->flatMap(fn ($enrollment) => $enrollment->assignments)
+                        ->filter(fn ($assignment) => !$assignment->ended_at)
                         ->map(fn ($assignment) => $assignment->location?->name)
                         ->filter()->unique()->sort()->values();
                 @endphp
