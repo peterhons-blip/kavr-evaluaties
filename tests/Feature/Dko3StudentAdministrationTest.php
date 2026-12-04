@@ -95,7 +95,7 @@ class Dko3StudentAdministrationTest extends TestCase
         $school = $this->academy('A');
         $teacher = $this->member($school, 'teacher');
         $this->actingAs($teacher)->withSession(['active_school_id' => $school->id]);
-        $this->get(route('school.students.index'))->assertOk();
+        $this->get(route('school.students.index'))->assertRedirect(route('school.my-teaching.index',['view'=>'students']));
         $this->get(route('school.students.import'))->assertForbidden();
         $this->post(route('school.students.preview'), ['file' => $this->sampleCsv()])->assertForbidden();
         $this->post(route('school.students.store'), [
