@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{School,User,StudentSchoolYear};
-use App\Support\{AccessAudit,SchoolAccess,TeachingAccess,TeachingAssignments};
+use App\Support\{AccessAudit,SchoolAccess,TeachingAccess,TeachingAssignments,TeachingDelegations};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -45,13 +45,8 @@ class MyTeachingController extends Controller
         abort_if(($view==='students'&&!$canStudents)||($view==='groups'&&!$canGroups),403);
         $groupId=$filters['group_id']??null;
         abort_if($groupId && ($view!=='groups'||!$canGroups),403);
-        $base=TeachingAssignments::active(TeachingAssignments::base($school))->where('a.teacher_user_id',$person->id);
-        $groupBase=DB::table('lesson_groups as lg')
-            ->join('education_subjects as v',fn($j)=>$j->on('v.id','=','lg.education_subject_id')->on('v.school_id','=','lg.school_id'))
-            ->join('education_domains as d',fn($j)=>$j->on('d.id','=','v.education_domain_id')->on('d.school_id','=','lg.school_id'))
-            ->join('school_locations as l',fn($j)=>$j->on('l.id','=','lg.school_location_id')->on('l.school_id','=','lg.school_id'))
-            ->where('lg.school_id',$school->id)->where('lg.teacher_user_id',$person->id)->whereNull('lg.archived_at')
-            ->where('v.is_active',true)->where('v.evaluation_type','kcj')->where('d.is_active',true)->where('l.is_active',true);
+        $base=TeachingDelegations::personalAssignments($school,$person);
+        $groupBase=TeachingDelegations::personalGroups($school,$person);
         $years=collect();
         if ($canStudents) $years=(clone $base)->distinct()->pluck('y.school_year');
         if ($canGroups) $years=$years->merge((clone $groupBase)->distinct()->pluck('lg.school_year'));
@@ -61,7 +56,7 @@ class MyTeachingController extends Controller
         $year=$filters['school_year']??$years->first()??'';
         $base->where('y.school_year',$year);
         $groupBase->where('lg.school_year',$year);
-        $membership=TeachingAssignments::memberships($school)->where('a.teacher_user_id',$person->id)->where('y.school_year',$year);
+        $membership=TeachingDelegations::personalMemberships($school,$person)->where('y.school_year',$year);
         $counts=['students'=>null,'icj'=>null,'kcj'=>null,'groups'=>null,'ungrouped'=>null];
         if ($canStudents) {
             $counts['students']=(clone $base)->distinct()->count('s.id');
@@ -93,16 +88,19 @@ class MyTeachingController extends Controller
                 $like='%'.addcslashes($term,'%_\\').'%';
                 $query->where(fn($q)=>$q->where('s.first_name','like',$like)->orWhere('s.last_name','like',$like)->orWhere('v.name','like',$like)->orWhere('v.discipline','like',$like));
             }
-            $students=$query->select('a.id','a.grade_code','s.first_name','s.last_name','v.name as subject_name','v.discipline','v.evaluation_type','d.name as domain_name','l.name as location_name')
+            $students=$query->select('a.id','a.teacher_user_id','a.grade_code','s.first_name','s.last_name','v.name as subject_name','v.discipline','v.evaluation_type','d.name as domain_name','l.name as location_name')
                 ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('v.name')->orderBy('a.id')->paginate(50)->withQueryString();
             if ($canGroups) $groupLinks=(clone $membership)->whereIn('a.id',$students->pluck('id'))->get(['a.id as assignment_id','lg.id as group_id','lg.name as group_name'])->groupBy('assignment_id');
         }
+        $grants=TeachingDelegations::grants($school,$person)->where('td.school_year',$year)->get();
+        $groupGrants=$grants->whereNotNull('group_id')->keyBy('group_id');
+        $individualGrants=$grants->whereNotNull('assignment_id')->keyBy('assignment_id');
         $teachingMode=true;
         $teachingPerson=$person;
         $teachingPreview=$preview;
         $teachingRoute=$preview?($platform?'platform.teaching.preview':'school.teaching.preview'):'school.my-teaching.index';
         $teachingParams=$preview?(['user'=>$person->id]+($platform?['school_id'=>$school->id]:[])):[];
         $teachingBack=$preview?route(($platform?'platform':'school').'.staff-teaching.show',$teachingParams):route('dashboard');
-        return response()->view('school.my-teaching',compact('school','person','view','year','years','counts','groups','group','groupMembers','groupCounts','students','subjects','locations','groupLinks','canStudents','canGroups','filters','teachingMode','teachingPerson','teachingPreview','teachingRoute','teachingParams','teachingBack'))->header('Cache-Control','private, no-store');
+        return response()->view('school.my-teaching',compact('school','person','view','year','years','counts','groups','group','groupMembers','groupCounts','students','subjects','locations','groupLinks','groupGrants','individualGrants','canStudents','canGroups','filters','teachingMode','teachingPerson','teachingPreview','teachingRoute','teachingParams','teachingBack'))->header('Cache-Control','private, no-store');
     }
 }
