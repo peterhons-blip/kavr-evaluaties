@@ -15,6 +15,9 @@
             @if(\App\Support\TeachingAccess::canPreview(auth()->user(),$school,$platform) && \App\Support\TeachingAccess::eligible($person,$school))
                 <a class="btn" href="{{ route($prefix.'.teaching.preview',$params+['user'=>$person->id,'school_year'=>$year]) }}">Bekijken als leerkracht</a>
             @endif
+            @if($year && \App\Support\TeachingDelegations::canManage(auth()->user(),$school,$platform) && ($counts['icj'] || $counts['groups']))
+                <a class="btn btn-secondary" href="{{ route($prefix.'.delegations.create',$params+['school_year'=>$year,'original_user_id'=>$person->id]) }}">Vervanging / co-teaching</a>
+            @endif
             <a class="btn btn-secondary" href="{{ $back }}">Terug naar lesopdrachten</a>
         </div>
     </div>
