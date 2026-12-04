@@ -4,12 +4,15 @@
 @section('content')
 <div class="page-header"><h1>Lesgroepen</h1><p>Klassikale groepen (KCJ) · {{ $school->name }}</p></div>
 <div class="card lg-card">
-    <div class="lg-head"><div><h2>Bevestigde lesgroepen</h2><p>{{ $groups->total() }} groepen volgens de filters · {{ $unassigned }} nog niet ingedeelde vaktoewijzingen in dit schooljaar</p></div>
+    <div class="lg-head"><div><h2>Bevestigde lesgroepen</h2><p>{{ $groups->total() }} groepen volgens de filters · {{ $unassigned }} nog niet ingedeelde vaktoewijzingen volgens de gekozen leerkracht, vak, vestiging en schooljaar</p></div>
     @if($school->is_active)<a class="btn" href="{{ route($prefix.'create',$params+['school_year'=>$year]) }}">+ Lesgroep toevoegen</a>@endif</div>
     <form method="GET" action="{{ route($prefix.'index') }}" class="lg-fields">
         @if($platform)<label>Academie<select id="lg-school" name="school_id">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id===$school->id)>{{ $choice->name }}{{ $choice->is_active?'':' (inactief)' }}</option>@endforeach</select></label>@endif
         <label>Schooljaar<select name="school_year">@forelse($years as $choice)<option value="{{ $choice }}" @selected($choice===$year)>{{ $choice }}</option>@empty<option value="">Nog geen schooljaar</option>@endforelse</select></label>
         <label>Zoeken<input name="q" value="{{ $search }}" placeholder="Groep, vak, leerkracht, vestiging"></label>
+        <label>Leerkracht<select name="teacher_id"><option value="">Alle leerkrachten</option>@foreach($filterTeachers as $v)<option value="{{ $v->id }}" @selected((string)$teacherId===(string)$v->id)>{{ $v->full_name?:$v->name }}</option>@endforeach</select></label>
+        <label>Vak<select name="subject_id"><option value="">Alle vakken</option>@foreach($filterSubjects as $v)<option value="{{ $v->id }}" @selected((string)$subjectId===(string)$v->id)>{{ $v->name }}</option>@endforeach</select></label>
+        <label>Vestiging<select name="location_id"><option value="">Alle vestigingen</option>@foreach($filterLocations as $v)<option value="{{ $v->id }}" @selected((string)$locationId===(string)$v->id)>{{ $v->name }}</option>@endforeach</select></label>
         <label>Status<select name="status">@foreach(['active'=>'Actief','archived'=>'Gearchiveerd','all'=>'Alles'] as $value=>$label)<option value="{{ $value }}" @selected($status===$value)>{{ $label }}</option>@endforeach</select></label>
         <button class="btn btn-secondary" type="submit">Filteren</button>
     </form>
@@ -18,7 +21,7 @@
         <tr><td><a href="{{ route($prefix.'show',$params+['group'=>$g->id]) }}">{{ $g->name }}</a><small>{{ $g->school_year }}</small></td>
         <td>{{ $g->subject_name }}<small>{{ $g->domain_name }}</small></td><td>{{ $g->teacher_last?($g->teacher_last.', '.$g->teacher_first):'Niet beschikbaar' }}</td><td>{{ $g->location_name }}</td>
         <td>{{ [1=>'Maandag',2=>'Dinsdag',3=>'Woensdag',4=>'Donderdag',5=>'Vrijdag',6=>'Zaterdag',7=>'Zondag'][$g->weekday]??'Niet ingevuld' }}@if($g->starts_at)<small>{{ substr($g->starts_at,0,5) }} – {{ substr($g->ends_at,0,5) }}</small>@endif</td>
-        <td>{{ $counts->get($g->id,0) }}</td><td>{{ $g->archived_at?'Gearchiveerd':'Actief' }}</td></tr>
+        <td>{{ $g->archived_at?'—':$counts->get($g->id,0) }}@if(!$g->archived_at && $recorded->get($g->id,0)>$counts->get($g->id,0))<small class="lg-error">{{ $recorded->get($g->id,0)-$counts->get($g->id,0) }} te controleren</small>@endif</td><td>{{ $g->archived_at?'Gearchiveerd':'Actief' }}</td></tr>
     @empty<tr><td colspan="7" class="lg-empty">Nog geen bevestigde lesgroepen volgens deze filters.</td></tr>@endforelse
     </tbody></table></div>
     {{ $groups->links('vendor.pagination.artelynx') }}
