@@ -283,4 +283,35 @@ class LessonGroupManagementTest extends TestCase
         $this->actingAs($platform)->get(route('platform.data-quality.index',['school_id'=>$b['school']->id,'check'=>'ungrouped']))
             ->assertOk()->assertSee('Leerling DQ-B 0')->assertDontSee('Leerling DQ-A 0');
     }
+
+    public function test_admin_dashboard_education_summary_matches_active_assignments_and_school_scope(): void
+    {
+        $a=$this->fixture('DASH-A');$b=$this->fixture('DASH-B');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $g=$this->createGroup($a,'Atelier DASH-A');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $response=$this->get(route('dashboard'))->assertOk()->assertSee('Snelle gegevenscontrole')->assertSee('Vestiging DASH-A')->assertDontSee('Vestiging DASH-B');
+        $data=$response->viewData('education');
+        $this->assertSame('2026-2027',$data['year']);
+        $this->assertSame(3,$data['enrolled']);
+        $this->assertSame(3,$data['assignments']);
+        $this->assertSame(1,$data['icj']);
+        $this->assertSame(2,$data['kcj']);
+        $this->assertSame(1,$data['groups']);
+        $this->assertSame(1,$data['ungrouped']);
+        $this->assertSame(0,$data['empty_groups']);
+        $this->assertSame(3,(int)$data['domains']->first()->students);
+        $a['assignments'][2]->update(['ended_at'=>now()]);
+        $data=$this->get(route('dashboard'))->assertOk()->viewData('education');
+        $this->assertSame(2,$data['assignments']);
+        $this->assertSame(1,$data['no_assignment']);
+        $this->actingAs($a['teacher'])->get(route('dashboard'))->assertOk()->assertSee('Mijn onderwijs')->assertDontSee('Snelle gegevenscontrole');
+        $this->get(route('platform.dashboard'))->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.dashboard'))->assertOk()->assertSee('Technische werking')->assertSee('Academie DASH-A')->assertSee('Academie DASH-B');
+        $b['school']->update(['is_active'=>false]);
+        $response=$this->get(route('platform.dashboard'))->assertOk();
+        $this->assertSame(3,$response->viewData('stats')['students_active']);
+        $this->assertSame(1,$response->viewData('stats')['schools_active']);
+    }
 }
