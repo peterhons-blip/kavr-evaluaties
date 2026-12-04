@@ -249,6 +249,7 @@ class LessonGroupController extends Controller
             DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
             $g=$this->record($school,$group,true);abort_if($g->archived_at,409);
             DB::table('lesson_groups')->where('school_id',$school->id)->where('id',$group)->update(['archived_at'=>now(),'updated_at'=>now()]);
+            \App\Support\TeachingDelegations::revokeSource($school,'group_id',$group,'group_archived');
             AccessAudit::record('lesson_group.archived',$school,null,['group_id'=>$group]);
         });
         return $this->go($r,$school,$group,'Lesgroep gearchiveerd. De vaktoewijzingen en groepshistoriek blijven behouden.');
