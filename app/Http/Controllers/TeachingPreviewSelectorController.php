@@ -50,6 +50,21 @@ class TeachingPreviewSelectorController extends Controller
             abort(422,'Kies eerst een academie.');
         }
 
+        if ($preview && $request->expectsJson()) {
+            $roles=$school?$school->roles()->pluck('name','slug'):collect();
+            return response()->json([
+                'schools'=>$schools->map(fn($choice)=>['id'=>$choice->id,'name'=>$choice->name])->values(),
+                'school_id'=>$school?->id,
+                'teachers'=>$teachers->map(fn($person)=>[
+                    'id'=>$person->id,
+                    'name'=>trim($person->last_name.', '.$person->first_name,', ') ?: $person->name,
+                    'role'=>$roles->get($person->pivot->role,$person->pivot->role),
+                    'url'=>route($platform?'platform.teaching.preview':'school.teaching.preview',
+                        ['user'=>$person->id]+($platform?['school_id'=>$school->id]:[])),
+                ])->values(),
+            ])->header('Cache-Control','private, no-store');
+        }
+
         $layout=$platform?'layouts.platform':'layouts.school';
         $chooseRoute=($platform?'platform':'school').($preview?'.teaching.choose':'.staff-teaching.index');
         $back=$platform?route('platform.users.index',$school?['school_id'=>$school->id]:[]):route('school.members.index');
