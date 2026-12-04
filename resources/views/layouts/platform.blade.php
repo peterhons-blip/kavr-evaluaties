@@ -614,6 +614,9 @@
             <span class="nav-icon">♙</span>
             <span class="nav-text">Personeelsleden</span>
         </a>
+        <a href="{{ route('platform.staff-teaching.index') }}" class="nav-item {{ request()->routeIs('platform.staff-teaching.*') ? 'active' : '' }}">
+            <span class="nav-icon">▤</span><span class="nav-text">Lesopdrachten</span>
+        </a>
 
         <a href="{{ route('platform.students.index') }}"
            class="nav-item {{ request()->routeIs('platform.students.*') ? 'active' : '' }}">
@@ -731,6 +734,9 @@
         </div>
 
         <div class="topbar-right">
+            @if(auth()->user()?->is_active && auth()->user()->isPlatformAdmin())
+                <a class="top-action-btn" href="{{ route('platform.teaching.choose') }}"><span aria-hidden="true">♙</span> Inloggen als</a>
+            @endif
 
             <!-- OMGEVING WISSELEN -->
             <a href="{{ route('schools.select') }}"
