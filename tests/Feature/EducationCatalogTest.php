@@ -119,4 +119,21 @@ class EducationCatalogTest extends TestCase
             ->assertSeeInOrder([$active->name, $inactive->name.' (inactief)']);
     }
 
+
+    public function test_subject_code_is_hidden_but_preserved_when_editing(): void
+    {
+        $school=$this->school('CODE-A');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        $subject=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Piano',
+            'code'=>'EXISTING-CODE-123','evaluation_type'=>'icj','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->get(route('school.education.index',['view'=>'subjects']))->assertOk()
+            ->assertSee('Piano')->assertDontSee('DKO3-code')->assertDontSee('EXISTING-CODE-123')
+            ->assertSee('Vak verwijderen');
+        $this->put(route('school.education.subjects.update',['subject'=>$subject->id]),[
+            'name'=>'Piano aangepast','education_domain_id'=>$domain->id,'evaluation_type'=>'icj','is_active'=>'1',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('EXISTING-CODE-123',$subject->fresh()->code);
+    }
 }
