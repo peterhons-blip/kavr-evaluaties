@@ -620,8 +620,13 @@
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
         </a>
 
+        <a href="{{ route('platform.assignments.index', ['school_id'=>request('school_id')]) }}"
+           class="nav-item {{ request()->routeIs('platform.assignments.*') ? 'active' : '' }}">
+            <span class="nav-icon">▤</span><span class="nav-text">Vaktoewijzingen</span>
+        </a>
+
         <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}"
-           class="nav-item {{ request()->routeIs('platform.education.imports*') ? 'active' : '' }}">
+           class="nav-item {{ request()->routeIs('platform.education.imports*','platform.education.wizard.*') ? 'active' : '' }}">
             <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
         </a>
 
