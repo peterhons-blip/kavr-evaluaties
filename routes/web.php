@@ -9,6 +9,7 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectAssignmentController;
 use App\Http\Controllers\LessonGroupController;
 use App\Http\Controllers\StaffTeachingController;
+use App\Http\Controllers\MyTeachingController;
 use App\Http\Controllers\EducationCatalogController;
 use App\Http\Controllers\LearningGoalController;
 use App\Http\Controllers\Dko3EducationImportController;
@@ -134,6 +135,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/school/leerlingen', [StudentController::class, 'index'])->name('school.students.index');
         Route::get('/school/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('school.assignments.index');
         Route::get('/school/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('school.staff-teaching.show');
+        Route::get('/school/personeel/{user}/bekijken-als', [MyTeachingController::class, 'preview'])->whereNumber('user')->name('school.teaching.preview');
+        Route::get('/school/mijn-onderwijs', [MyTeachingController::class, 'index'])->name('school.my-teaching.index');
         Route::get('/school/lesgroepen', [LessonGroupController::class, 'index'])->name('school.lesson-groups.index');
         Route::get('/school/lesgroepen/nieuw', [LessonGroupController::class, 'create'])->name('school.lesson-groups.create');
         Route::post('/school/lesgroepen', [LessonGroupController::class, 'store'])->name('school.lesson-groups.store');
@@ -284,6 +287,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::get('/leerlingen', [StudentController::class, 'index'])->name('students.index');
         Route::get('/vaktoewijzingen', [SubjectAssignmentController::class, 'index'])->name('assignments.index');
         Route::get('/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('staff-teaching.show');
+        Route::get('/personeel/{user}/bekijken-als', [MyTeachingController::class, 'preview'])->whereNumber('user')->name('teaching.preview');
         Route::get('/lesgroepen', [LessonGroupController::class, 'index'])->name('lesson-groups.index');
         Route::get('/lesgroepen/nieuw', [LessonGroupController::class, 'create'])->name('lesson-groups.create');
         Route::post('/lesgroepen', [LessonGroupController::class, 'store'])->name('lesson-groups.store');
