@@ -24,24 +24,24 @@
         <div class="td-grid">
             <label class="td-field">Type<select name="kind"><option value="replacement" @selected(old('kind')==='replacement')>Vervanging</option><option value="co_teaching" @selected(old('kind')==='co_teaching')>Co-teaching</option></select></label>
             <label class="td-field">Extra leerkracht<select name="delegate_user_id" required><option value="">Kies leerkracht</option>@foreach($recipients as $p)<option value="{{ $p->id }}" @selected((string)old('delegate_user_id')===(string)$p->id)>{{ $p->full_name }}</option>@endforeach</select></label>
-            <label class="td-field">Lessen<select name="scope" id="td-scope"><option value="groups" @selected(old('scope',$f['assignment_id']??null?'assignments':'groups')==='groups')>KCJ — volledige lesgroepen</option><option value="assignments" @selected(old('scope',$f['assignment_id']??null?'assignments':'groups')==='assignments')>ICJ — individuele vaktoewijzingen</option></select></label>
+            <label class="td-field">Lessen<select name="scope" id="td-scope"><option value="groups" @selected(old('scope',isset($f['assignment_id'])?'assignments':'groups')==='groups')>KCJ — volledige lesgroepen</option><option value="assignments" @selected(old('scope',isset($f['assignment_id'])?'assignments':'groups')==='assignments')>ICJ — individuele vaktoewijzingen</option></select></label>
         </div>
         <p class="td-note">Bij co-teaching krijgen meerdere leerkrachten toegang tot dezelfde lessen. Bij vervanging is maximaal één vervanger tegelijk toegestaan per les. De oorspronkelijke leerkracht behoudt inzage. KCJ zonder bevestigde lesgroep moet eerst worden ingedeeld.</p>
         <div class="td-scopes" data-scope="groups">
             <label class="td-field">Lesgroepen zoeken<input type="search" class="td-search" placeholder="Groep, vak of vestiging"></label>
             <div class="td-choices">@forelse($groups as $g)
-                <label class="td-choice"><input type="checkbox" name="group_ids[]" value="{{ $g->id }}" @checked(in_array((string)$g->id,array_map('strval',old('group_ids',isset($f['group_id'])?[$f['group_id']]:[])),true))><span><strong>{{ $g->name }}</strong><small>{{ $g->subject_name }} · {{ $g->location_name }}</small></span></label>
+                <label class="td-choice"><input type="checkbox" name="group_ids[]" value="{{ $g->id }}" @checked(in_array((string)$g->id,array_map('strval',(array)old('group_ids',isset($f['group_id'])?[$f['group_id']]:[])),true))><span><strong>{{ $g->name }}</strong><small>{{ $g->subject_name }} · {{ $g->location_name }}</small></span></label>
             @empty<p>Geen actieve groepen.</p>@endforelse</div>
         </div>
         <div class="td-scopes" data-scope="assignments">
             <label class="td-field">Individuele lessen zoeken<input type="search" class="td-search" placeholder="Leerling, vak of vestiging"></label>
             <div class="td-choices">@forelse($assignments as $a)
-                <label class="td-choice"><input type="checkbox" name="assignment_ids[]" value="{{ $a->id }}" @checked(in_array((string)$a->id,array_map('strval',old('assignment_ids',isset($f['assignment_id'])?[$f['assignment_id']]:[])),true))><span><strong>{{ $a->last_name }}, {{ $a->first_name }}</strong><small>{{ $a->subject_name }}{{ $a->discipline?' · '.$a->discipline:'' }} · {{ $a->grade_code }} · {{ $a->location_name }}</small></span></label>
+                <label class="td-choice"><input type="checkbox" name="assignment_ids[]" value="{{ $a->id }}" @checked(in_array((string)$a->id,array_map('strval',(array)old('assignment_ids',isset($f['assignment_id'])?[$f['assignment_id']]:[])),true))><span><strong>{{ $a->last_name }}, {{ $a->first_name }}</strong><small>{{ $a->subject_name }}{{ $a->discipline?' · '.$a->discipline:'' }} · {{ $a->grade_code }} · {{ $a->location_name }}</small></span></label>
             @empty<p>Geen actieve individuele vaktoewijzingen.</p>@endforelse</div>
         </div>
         <h2>3. Periode en bevestiging</h2>
         <div class="td-grid">
-            <label class="td-field">Begindatum<input type="date" name="starts_on" value="{{ old('starts_on',\App\Support\TeachingDelegations::today()) }}" required></label>
+            <label class="td-field">Begindatum<input type="date" name="starts_on" value="{{ old('starts_on',max(\App\Support\TeachingDelegations::today(),substr($year,0,4).'-09-01')) }}" required></label>
             <label class="td-field">Einddatum (inclusief)<input type="date" name="ends_on" value="{{ old('ends_on',substr($year,5).'-08-31') }}" required></label>
         </div>
         <label class="td-confirm"><input type="checkbox" name="confirm" value="1" required> Ik bevestig de toegang voor deze leerkracht tot de geselecteerde lessen gedurende deze periode.</label>
