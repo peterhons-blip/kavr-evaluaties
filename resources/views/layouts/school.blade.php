@@ -151,8 +151,11 @@
 <body>
 @php
     // Active school is validated by middleware; each permission remains school-scoped.
-    $schoolCanViewStudents = \App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.view')
-        || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage');
+    $teachingMode=$teachingMode??false;
+    $teachingPreview=$teachingPreview??false;
+    $displayUser=$teachingMode?$teachingPerson:auth()->user();
+    $schoolCanViewStudents = \App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage');
+    $schoolCanTeach = !$teachingMode && \App\Support\TeachingAccess::eligible(auth()->user(),$school);
     $schoolCanViewUsers = \App\Support\SchoolAccess::allows(auth()->user(), $school, 'users.view')
         || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'users.manage');
     $schoolCanManageRoles = \App\Support\SchoolAccess::allows(auth()->user(), $school, 'roles.manage');
@@ -161,7 +164,7 @@
 @endphp
 <div class="shell">
     <aside class="sidebar">
-        <a class="sidebar-brand" href="{{ route('dashboard') }}" aria-label="Artelynx schooldashboard">
+        <a class="sidebar-brand" href="{{ $teachingMode?route($teachingRoute,$teachingParams):route('dashboard') }}" aria-label="Artelynx schooldashboard">
             @if (file_exists(public_path('images/artelynx-logo.webp')))
                 <img class="school-brand-logo" src="{{ asset('images/artelynx-logo.webp') }}" alt="Artelynx">
             @else
@@ -169,9 +172,22 @@
             @endif
         </a>
         <nav class="nav" aria-label="Schoolnavigatie">
+            @if($teachingMode)
+                <div class="nav-label">MIJN ONDERWIJS</div>
+                <a class="nav-link {{ $view==='overview'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year]) }}"><span class="nav-icon">⌂</span> Dashboard</a>
+                @if($canStudents)<a class="nav-link {{ $view==='students'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
+                @if($canGroups)<a class="nav-link {{ $view==='groups'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'groups']) }}"><span class="nav-icon">▦</span> Mijn lesgroepen</a>@endif
+                <span class="nav-disabled"><span class="nav-icon">✧</span> Evaluaties <span style="margin-left:auto;font-size:9px">BINNENKORT</span></span>
+                @if(!$teachingPreview && $schoolCanViewStudents)<a class="nav-link" href="{{ route('dashboard') }}"><span class="nav-icon">↩</span> Schoolbeheer</a>@endif
+            @else
             <div class="nav-label">ALGEMEEN</div>
             <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><span class="nav-icon">⌂</span> Dashboard</a>
             <span class="nav-disabled"><span class="nav-icon">✧</span> Evaluaties <span style="margin-left:auto;font-size:9px">BINNENKORT</span></span>
+            @if($schoolCanTeach)
+                <div class="nav-label">MIJN ONDERWIJS</div>
+                @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'students.view'))<a class="nav-link" href="{{ route('school.my-teaching.index',['view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
+                @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.view'))<a class="nav-link" href="{{ route('school.my-teaching.index',['view'=>'groups']) }}"><span class="nav-icon">▦</span> Mijn lesgroepen</a>@endif
+            @endif
             @if ($schoolCanViewStudents)
                 <a class="nav-link {{ request()->routeIs('school.students.*') ? 'active' : '' }}" href="{{ route('school.students.index') }}"><span class="nav-icon">♙</span> Leerlingen</a>
             @endif
@@ -228,6 +244,7 @@
                     <a class="nav-link {{ request()->routeIs('school.roles.*') ? 'active' : '' }}" href="{{ route('school.roles.index') }}"><span class="nav-icon">⚙</span> Rollen &amp; rechten</a>
                 @endif
             @endif
+            @endif
         </nav>
         <div class="nav-bottom">
             <div class="school-identity">
@@ -260,16 +277,22 @@
                 </div>
             </div>
             <div class="top-actions">
+                @if($teachingPreview)
+                    <a class="top-action-btn" href="{{ $teachingBack }}">↩ <span>Terug naar beheer</span></a>
+                @else
                 <a class="top-action-btn" href="{{ route('schools.select') }}">⇄ <span>Wissel omgeving</span></a>
                 <a class="top-action-btn" href="{{ route('profile.edit') }}">♙ <span>Mijn profiel</span></a>
-                <div class="profile" aria-label="Aangemelde gebruiker">
-                    <div class="profile-icon">{{ mb_strtoupper(mb_substr(auth()->user()->first_name ?: 'G',0,1)) }}</div>
-                    <div><span class="profile-name">{{ auth()->user()->full_name ?: auth()->user()->name }}</span><span class="profile-role">Aangemeld</span></div>
+                @endif
+                <div class="profile" aria-label="{{ $teachingPreview?'Bekeken leerkracht':'Aangemelde gebruiker' }}">
+                    <div class="profile-icon">{{ mb_strtoupper(mb_substr($displayUser->first_name ?: 'G',0,1)) }}</div>
+                    <div><span class="profile-name">{{ $displayUser->full_name ?: $displayUser->name }}</span><span class="profile-role">{{ $teachingPreview?'Voorbeeld':'Aangemeld' }}</span></div>
                 </div>
-                <form action="{{ route('logout') }}" method="POST">@csrf<button class="logout-btn" type="submit">Afmelden</button></form>
+                @unless($teachingPreview)<form action="{{ route('logout') }}" method="POST">@csrf<button class="logout-btn" type="submit">Afmelden</button></form>@endunless
             </div>
         </header>
-        <main class="content">@yield('content')</main>
+        <main class="content">
+            @if($teachingPreview)<div role="status" style="border:1px solid #e4c38a;background:#fff7e6;border-radius:9px;padding:12px 15px;margin-bottom:16px;color:#76511b;font-size:13px"><strong>Bekijken als {{ $displayUser->full_name ?: $displayUser->name }}</strong> · Alleen-lezen voorbeeld van Mijn onderwijs. Je blijft zelf aangemeld. <a style="color:inherit;font-weight:700" href="{{ $teachingBack }}">Voorbeeld afsluiten</a></div>@endif
+            @yield('content')</main>
     </div>
 </div>
 @stack('scripts')
