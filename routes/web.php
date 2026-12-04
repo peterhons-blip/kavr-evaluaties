@@ -206,40 +206,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
     ->name('platform.')
     ->group(function () {
 
-        Route::get('/', function () {
-
-            // Algemene platformstatistieken.
-            $stats = [
-                'schools_total' => \App\Models\School::count(),
-
-                'schools_active' => \App\Models\School::where(
-                    'is_active', true
-                )->count(),
-
-                'users_total' => \App\Models\User::count(),
-
-                'users_active' => \App\Models\User::where(
-                    'is_active', true
-                )->count(),
-
-                'locations_total' => \App\Models\SchoolLocation::count(),
-            ];
-
-            // De vijf meest recent toegevoegde scholen.
-            $recentSchools = \App\Models\School::query()
-                ->orderByDesc('is_active')
-                ->orderByDesc('created_at')
-                ->orderByDesc('id')
-                ->limit(5)
-                ->get();
-
-
-            return view('platform.dashboard', compact(
-                'stats',
-                'recentSchools'
-            ));
-
-        })->name('dashboard');
+        Route::get('/', \App\Http\Controllers\Platform\DashboardController::class)->name('dashboard');
 
 
         Route::get('/systeemprestaties', [\App\Http\Controllers\Platform\OperationsController::class, 'performance'])->name('operations.performance');
