@@ -24,6 +24,17 @@
         <p>Vak, leerkracht, schooljaar en vestiging bepalen welke vaktoewijzingen passen. Voor een andere combinatie maak je een nieuwe groep aan; oude gegevens blijven behouden.</p>
     @endif
 </div>
+@if(\App\Support\TeachingDelegations::canManage(auth()->user(),$school,$platform))
+<div class="card lg-card">
+    <div class="lg-head"><h2>Vervangingen en co-teaching</h2><div class="lg-head">
+        @if(!$g->archived_at && \App\Support\TeachingDelegations::groups($school)->where('lg.id',$g->id)->exists())
+            <a class="btn" href="{{ route(($platform?'platform':'school').'.delegations.create',$params+['school_year'=>$g->school_year,'group_id'=>$g->id]) }}">Extra leerkracht koppelen</a>
+        @endif
+        <a class="btn btn-secondary" href="{{ route(($platform?'platform':'school').'.delegations.index',$params+['school_year'=>$g->school_year,'group_id'=>$g->id]) }}">Koppelingen bekijken</a>
+    </div></div>
+    <p>Extra leerkrachten krijgen binnen hun periode toegang tot de actuele, passende leerlingen van deze lesgroep. De oorspronkelijke leerkracht blijft behouden.</p>
+</div>
+@endif
 <div class="card lg-card">
     <h2>Leerlingen in deze groep</h2>
     @php
