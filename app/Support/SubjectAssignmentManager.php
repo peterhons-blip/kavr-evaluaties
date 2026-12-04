@@ -27,6 +27,17 @@ final class SubjectAssignmentManager
         abort_unless((int)$assignment->school_id===(int)$school->id,404);
         if ($assignment->ended_at) $this->fail('Deze toewijzing is al beëindigd.');
         $assignment->update(['ended_at'=>now(),'manually_managed'=>true]);
+        // A terminated assignment can no longer confer membership. A replacement
+        // or explicit restoration is not automatically placed into a group.
+        $members=DB::table('lesson_group_members as gm')
+            ->join('lesson_groups as lg',fn($j)=>$j->on('lg.id','=','gm.lesson_group_id')->on('lg.school_id','=','gm.school_id'))
+            ->where('gm.school_id',$school->id)->where('gm.student_subject_assignment_id',$assignment->id)
+            ->whereNull('gm.ended_at')->whereNull('lg.archived_at')->get(['gm.id','gm.lesson_group_id']);
+        foreach($members as $member){
+            DB::table('lesson_group_members')->where('school_id',$school->id)->where('id',$member->id)->update(['ended_at'=>now(),'updated_at'=>now()]);
+            AccessAudit::record('lesson_group.member_ended',$school,null,['group_id'=>$member->lesson_group_id,'assignment_id'=>$assignment->id]);
+        }
+
         $this->event($school,$assignment,$replacement?'replaced':'ended',$replacement);
     }
 
