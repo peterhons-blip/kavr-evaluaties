@@ -37,6 +37,9 @@
         <a href="{{ route($prefix.'.assignments.index',$assignmentParams+['type'=>'kcj']) }}"><small>Klassikale toewijzingen (KCJ)</small><strong>{{ $counts['kcj'] }}</strong></a>
         <a href="{{ route($prefix.'.lesson-groups.index',$groupParams) }}"><small>Lesgroepen</small><strong>{{ $counts['groups'] }}</strong></a>
     </div>
+    @if($year && \App\Support\TeachingDelegations::canManage(auth()->user(),$school,$platform))
+    <div class="stt-check" style="margin-bottom:12px"><h3>Vervangingen en co-teaching</h3><p>De bovenstaande cijfers tellen de oorspronkelijke lesopdracht. Extra, tijdsgebonden lesbevoegdheden staan afzonderlijk in het overzicht.</p><a class="btn btn-secondary" href="{{ route($prefix.'.delegations.index',$params+['school_year'=>$year,'person_id'=>$person->id]) }}">Inkomende en uitgaande leskoppelingen</a></div>
+    @endif
     <div class="stt-check">
         <h3>Controle vaktoewijzingen en lesgroepen</h3>
         @if($counts['ungrouped'] || $counts['attention'] || $counts['invalid_memberships'] || $counts['multiple_groups'])
