@@ -150,3 +150,7 @@ De beheerbibliotheek bestaat in beide omgevingen (platform/school): `LearningGoa
 ## DKO3-vakkenwizard (3 december 2026)
 
 Zie PROJECT_CONTEXT.md > DKO3-vakkenwizard. Gebruik de gedeelde wizard in beide beheeromgevingen. Nieuwe stamgegevens per bevestigde stap; leerlingtoewijzingen uitsluitend in de eindtransactie. Concepten versleuteld en gebonden aan school/eigenaar, revisiecontrole, school- en objectscoping. Geen persoonsaliases tussen imports zonder stabiele ID, geen afgeleide studierichting zonder bevestiging of unieke passende vakaanbieding. Behoud parallelle graden en alle historische toewijzingen; vóór evaluatierechten gewijzigde leerkrachttoewijzingen verzoenen. Geen leerlingdata in Git. Tests: Dko3SubjectImportWizardTest.
+
+## Vaktoewijzingen beheren (4 december 2026)
+
+Zie PROJECT_CONTEXT.md > Beheer vaktoewijzingen. Bewaar oude assignment-tuples via ended_at en append-only events; nooit hard deleten of stilzwijgend herstellen via import. Nieuwe DKO3-combinaties bij manueel beheerde leerlingen alleen na extra bevestiging. Schoolbreed beheer vereist students.manage én groups.manage of school.settings. Latere docent- en evaluatietoegang moet ended_at IS NULL expliciet controleren. Test de lifecycle en tenantisolatie met SubjectAssignmentOverviewTest.
