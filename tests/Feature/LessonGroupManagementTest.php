@@ -118,4 +118,59 @@ class LessonGroupManagementTest extends TestCase
         $b['school']->users()->attach($a['teacher']->id,['role'=>'teacher','is_active'=>true]);
         $this->get(route('platform.staff-teaching.show',['user'=>$a['teacher']->id]))->assertOk()->assertSee('Kies een academie');
     }
+
+    public function test_my_teaching_and_preview_are_scoped_to_teacher_and_school(): void
+    {
+        $a=$this->fixture('MY-A');$b=$this->fixture('MY-B');
+        $other=User::factory()->create(['first_name'=>'Andere','last_name'=>'Docent','is_active'=>true,'is_platform_admin'=>false]);
+        $a['school']->users()->attach($other->id,['role'=>'teacher','is_active'=>true]);
+        $a['assignments'][1]->update(['teacher_user_id'=>$other->id]);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $g=$this->createGroup($a,'Mijn atelier');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $otherGroup=$this->createGroup(array_replace($a,['teacher'=>$other]),'Ander atelier');
+        $this->post(route('school.lesson-groups.roster',['group'=>$otherGroup]),['assignment_ids'=>[$a['assignments'][1]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $mine=route('school.my-teaching.index',['view'=>'students']);
+        $preview=route('school.teaching.preview',['user'=>$a['teacher']->id,'view'=>'students']);
+        $this->get(route('school.staff-teaching.show',['user'=>$a['teacher']->id]))->assertOk()->assertSee('Bekijken als leerkracht');
+        $this->get($preview)->assertOk()->assertSee('Bekijken als')->assertSee('Leerling MY-A 0')->assertSee('Leerling MY-A 2')
+            ->assertDontSee('Leerling MY-A 1')->assertDontSee('Leerling MY-B 0');
+        $this->assertAuthenticatedAs($a['admin']);
+        $this->assertDatabaseHas('access_audit_events',['actor_id'=>$a['admin']->id,'subject_user_id'=>$a['teacher']->id,'school_id'=>$a['school']->id,'action'=>'teaching.preview.viewed']);
+        $this->get(route('school.teaching.preview',['user'=>$b['teacher']->id]))->assertNotFound();
+        $this->get(route('school.teaching.preview',['user'=>$a['teacher']->id,'view'=>'groups','group_id'=>$otherGroup]))->assertNotFound();
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get(route('dashboard'))->assertOk()->assertSee('Mijn onderwijs')->assertSee('Mijn atelier')->assertDontSee('Ander atelier');
+        $this->get($mine)->assertOk()->assertSee('Leerling MY-A 0')->assertSee('Leerling MY-A 2')->assertDontSee('Leerling MY-A 1')->assertDontSee('Leerling MY-B 0');
+        $this->get(route('school.my-teaching.index',['view'=>'students','teacher_id'=>$other->id,'school_id'=>$b['school']->id]))
+            ->assertOk()->assertDontSee('Leerling MY-A 1')->assertDontSee('Leerling MY-B 0');
+        $this->get(route('school.my-teaching.index',['view'=>'groups','group_id'=>$g]))->assertOk()->assertSee('Leerling MY-A 0')->assertDontSee('Leerling MY-A 1');
+        $this->get(route('school.my-teaching.index',['view'=>'groups','group_id'=>$otherGroup]))->assertNotFound();
+        $this->get($preview)->assertForbidden();
+        $this->get(route('school.students.index'))->assertRedirect($mine);
+        $this->get(route('school.assignments.index'))->assertForbidden();
+        $a['assignments'][2]->update(['ended_at'=>now()]);
+        $this->get($mine)->assertOk()->assertDontSee('Leerling MY-A 2');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.teaching.preview',['user'=>$a['teacher']->id,'school_id'=>$a['school']->id,'view'=>'students']))
+            ->assertOk()->assertSee('Leerling MY-A 0')->assertDontSee('Leerling MY-A 1');
+        $this->assertAuthenticatedAs($platform);
+        $this->get(route('platform.teaching.preview',['user'=>$a['teacher']->id,'school_id'=>$b['school']->id]))->assertNotFound();
+    }
+
+    public function test_teacher_preview_respects_individual_rights_and_inactive_memberships(): void
+    {
+        $a=$this->fixture('MY-C');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $url=route('school.teaching.preview',['user'=>$a['teacher']->id]);
+        DB::table('school_user_permissions')->insert([
+            'school_id'=>$a['school']->id,'user_id'=>$a['teacher']->id,'permission'=>'students.view','allowed'=>false,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $this->get($url)->assertOk()->assertDontSee('Mijn leerlingen')->assertDontSee('Unieke leerlingen');
+        $this->get(route('school.teaching.preview',['user'=>$a['teacher']->id,'view'=>'students']))->assertForbidden();
+        $a['school']->users()->updateExistingPivot($a['teacher']->id,['is_active'=>false]);
+        $this->get($url)->assertForbidden();
+        $a['school']->users()->updateExistingPivot($a['teacher']->id,['is_active'=>true,'dko3_hidden_at'=>now()]);
+        $this->get($url)->assertForbidden();
+    }
 }
