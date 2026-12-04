@@ -551,6 +551,7 @@
         }
     </style>
 
+    @include('partials.teaching-preview-dropdown-styles')
     @stack('styles')
 </head>
 
@@ -735,7 +736,7 @@
 
         <div class="topbar-right">
             @if(auth()->user()?->is_active && auth()->user()->isPlatformAdmin())
-                <a class="top-action-btn" href="{{ route('platform.teaching.choose') }}"><span aria-hidden="true">♙</span> Inloggen als</a>
+                @include('partials.teaching-preview-dropdown',['previewChooseRoute'=>'platform.teaching.choose','previewSchoolId'=>null])
             @endif
 
             <!-- OMGEVING WISSELEN -->
