@@ -4,7 +4,7 @@ namespace App\Http\Controllers\School;
 
 use App\Http\Controllers\Controller;
 use App\Models\School;
-use App\Support\SchoolAccess;
+use App\Support\{SchoolAccess,SchoolDashboardSummary};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -29,12 +29,20 @@ class DashboardController extends Controller
             \App\Support\TeachingAccess::eligible($request->user(),$school)) {
             return app(\App\Http\Controllers\MyTeachingController::class)->index($request);
         }
+        $canManageEducation=$canViewStudents && (SchoolAccess::allows($request->user(),$school,'groups.manage') || SchoolAccess::allows($request->user(),$school,'school.settings'));
+        $canViewCatalog=SchoolAccess::allows($request->user(),$school,'groups.view') || SchoolAccess::allows($request->user(),$school,'school.settings');
+        $education=$canManageEducation?app(SchoolDashboardSummary::class)->education($school):null;
+        $catalog=$canViewCatalog?[
+            'subjects'=>DB::table('education_subjects')->where('school_id',$school->id)->where('is_active',true)->count(),
+            'goals'=>DB::table('learning_goals as g')->join('core_competencies as c',fn($j)=>$j->on('c.id','=','g.core_competency_id')->on('c.school_id','=','g.school_id'))->where('g.school_id',$school->id)->where('g.is_active',true)->where('c.is_active',true)->count(),
+        ]:null;
+        $activeMembers=$canViewUsers?$school->users()->where('users.is_active',true)->wherePivot('is_active',true)->wherePivotNull('dko3_hidden_at')->count():null;
         // Tellingsquery los van de Eloquent pivot. Dit vermijdt ambiguiteit
         // bij joins en houdt de schoolgrens expliciet.
-        $school->users_count = DB::table('school_user')
+        $school->users_count = $canViewUsers ? DB::table('school_user')
             ->where('school_id', $school->id)
             ->whereNull('dko3_hidden_at')
-            ->count();
+            ->count() : null;
 
         $school->students_count = $canViewStudents
             ? $school->students()->where('is_active', true)->count()
@@ -63,7 +71,7 @@ class DashboardController extends Controller
             : collect();
 
         return view('dashboard', compact(
-            'school', 'canViewUsers', 'canViewStudents', 'canManageStudents', 'canManageSettings', 'canManageRoles', 'recentMembers', 'recentEvents'
+            'school', 'canViewUsers', 'canViewStudents', 'canManageStudents', 'canManageSettings', 'canManageRoles', 'recentMembers', 'recentEvents', 'canManageEducation','canViewCatalog','education','catalog','activeMembers'
         ));
     }
 }
