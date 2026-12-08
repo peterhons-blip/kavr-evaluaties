@@ -82,6 +82,11 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->assertSame('only',$draft->fresh()->payload['maps'][3][$gradeKey]);
         $this->assertDatabaseCount('education_grade_years',0);
         $this->assertSame(4,$draft->fresh()->stage);
+        $this->assertDatabaseCount('education_subject_grade_years',0);
+        \Illuminate\Support\Facades\DB::table('education_subject_grade_years')->insert([
+            ['school_id'=>$school->id,'education_subject_id'=>$subject->id,'grade_code'=>'2.2','is_active'=>true,'created_at'=>now(),'updated_at'=>now()],
+            ['school_id'=>$school->id,'education_subject_id'=>$subject->id,'grade_code'=>'2.1','is_active'=>false,'created_at'=>now(),'updated_at'=>now()],
+        ]);
         $this->get(route('school.education.wizard.index'))->assertOk()->assertSee('Verdergaan');
         $this->submit($draft,4);
         $this->submit($draft,5);
@@ -92,6 +97,9 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->assertSame(1,$plan['counts']['assignments']);
         $this->assertSame(1,$plan['counts']['domains']);
         $this->assertSame(0,$plan['counts']['programs']);
+        $this->assertSame(0,$plan['counts']['subject_years_added']);
+        $this->assertSame(1,$plan['counts']['subject_years_reactivated']);
+        $this->assertDatabaseHas('education_subject_grade_years',['education_subject_id'=>$subject->id,'grade_code'=>'2.1','is_active'=>false]);
         $this->post(route('school.education.wizard.commit',['draft'=>$draft->id]),[
             'revision'=>$draft->fresh()->revision,'plan_hash'=>str_repeat('0',64),'confirm'=>'1',
         ])->assertSessionHasErrors('wizard');
@@ -104,6 +112,8 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->assertDatabaseCount('student_program_enrollments',0);
         $enrollment=StudentSubjectEnrollment::where('student_school_year_id',$sy->id)->firstOrFail();
         $this->assertDatabaseHas('student_subject_assignments',['student_subject_enrollment_id'=>$enrollment->id,'teacher_user_id'=>$teacher->id,'school_location_id'=>$location->id,'grade_code'=>'2.1']);
+        $this->assertDatabaseHas('education_subject_grade_years',['school_id'=>$school->id,'education_subject_id'=>$subject->id,'grade_code'=>'2.1','is_active'=>true]);
+        $this->assertDatabaseHas('education_subject_grade_years',['school_id'=>$school->id,'education_subject_id'=>$subject->id,'grade_code'=>'2.2','is_active'=>true]);
         $this->assertSame('committed',$draft->fresh()->status);
         $this->assertNull($draft->fresh()->payload);
 
@@ -116,8 +126,11 @@ class Dko3SubjectImportWizardTest extends TestCase
         $plan=$this->get(route('school.education.wizard.show',['draft'=>$again->id]))->assertOk()->viewData('plan');
         $this->assertSame(0,$plan['counts']['assignments']);
         $this->assertSame(1,$plan['counts']['existing_assignments']);
+        $this->assertSame(0,$plan['counts']['subject_years_added']);
+        $this->assertSame(0,$plan['counts']['subject_years_reactivated']);
         $this->post(route('school.education.wizard.commit',['draft'=>$again->id]),['revision'=>$again->fresh()->revision,'plan_hash'=>$plan['hash'],'confirm'=>'1'])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('student_subject_assignments',1);
+        $this->assertDatabaseCount('education_subject_grade_years',2);
     }
 
     public function test_cancellation_keeps_confirmed_master_data_and_rejects_foreign_choices_and_drafts(): void
