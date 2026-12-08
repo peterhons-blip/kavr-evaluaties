@@ -170,3 +170,7 @@ Zie PROJECT_CONTEXT.md > Gegevenscontrole. SchoolDataQuality gebruikt de canonie
 ## Vervangingen en co-teaching (4 december 2026)
 
 Zie PROJECT_CONTEXT.md > Vervangingen en co-teaching. Gebruik TeachingDelegations::personalAssignments/personalGroups/personalMemberships voor persoonlijke onderwijsobjecten; altijd actuele bron, passende groepsleden, school, datums, ontvanger en effectieve rechten. Geen oorspronkelijke assignment-duplicaten, geen rolverhoging of kettingdelegatie. Schoollock in transacties bij grant/overlap/intrekken en bronbeëindiging. Gebruik extra bevoegdheid niet als automatisch recht op vertrouwelijke evaluaties; toekomstige evaluaties vereisen eigen autorisatie en expliciete verantwoordelijkheid/indiener. Vervanging behoudt voorlopig oorspronkelijke inzage. Preview blijft read-only. Tests LessonGroupManagementTest.
+
+## Correctie foutieve vakimport (8 december 2026)
+
+Expliciete, bevestigde definitieve verwijdering van een foutieve vakinschrijving is een uitzondering op de gewone lifecycle (afsluiten). Gebruik StudentController::destroySubjectEnrollment met schoollock, tenant-scoping en behoud van overige lesobjecten. Geen automatische deletions bij import. Toekomstige evaluatiegegevens moeten verwijdering blokkeren via expliciete guard en restrictieve FK. DKO3 dubbele namen: uitsluitend unieke actuele lescombinatie binnen hetzelfde schooljaar herkennen, nooit naam-only alias; meerdere identieke regels of kandidaten blijven handmatig. Zie PROJECT_CONTEXT.md.
