@@ -136,4 +136,29 @@ class EducationCatalogTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame('EXISTING-CODE-123',$subject->fresh()->code);
     }
+
+    public function test_subject_grade_years_can_be_configured_without_programs(): void
+    {
+        $school=$this->school('SY-A');$other=$this->school('SY-B');
+        $admin=$this->member($school,'school_admin');$teacher=$this->member($school,'teacher');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        \App\Models\EducationDomainGrade::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'grade_code'=>'2','label'=>'Tweede graad','years_youth'=>4,'years_adult'=>3,'is_active'=>true]);
+        $subject=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Piano','evaluation_type'=>'icj','is_active'=>true]);
+        $foreignDomain=EducationDomain::create(['school_id'=>$other->id,'name'=>'Beeld','is_active'=>true]);
+        $foreign=EducationSubject::create(['school_id'=>$other->id,'education_domain_id'=>$foreignDomain->id,'name'=>'Ander vak','evaluation_type'=>'kcj','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->get(route('school.education.programs',['section'=>'subject-years']))->assertOk()->assertSee('Leerjaren per vak')->assertSee('Piano')->assertDontSee('Ander vak');
+        $url=route('school.education.subject-years.save',['subject'=>$subject->id]);
+        $this->put($url,['codes'=>['2.1','2.3'],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('education_subject_grade_years',['school_id'=>$school->id,'education_subject_id'=>$subject->id,'grade_code'=>'2.3','is_active'=>true]);
+        $this->put($url,['codes'=>['2.1'],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('education_subject_grade_years',['education_subject_id'=>$subject->id,'grade_code'=>'2.3','is_active'=>false]);
+        $this->put($url,['codes'=>['2.5'],'confirm'=>'1'])->assertSessionHasErrors('codes');
+        $this->put(route('school.education.subject-years.save',['subject'=>$foreign->id]),['codes'=>['2.1'],'confirm'=>'1'])->assertNotFound();
+        $this->assertDatabaseCount('education_programs',0);
+        $this->actingAs($teacher)->put($url,['codes'=>['2.2'],'confirm'=>'1'])->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->put(route('platform.education.subject-years.save',['subject'=>$subject->id,'school_id'=>$school->id]),['codes'=>['2.2'],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $this->put(route('platform.education.subject-years.save',['subject'=>$subject->id,'school_id'=>$other->id]),['codes'=>['2.2'],'confirm'=>'1'])->assertNotFound();
+    }
 }
