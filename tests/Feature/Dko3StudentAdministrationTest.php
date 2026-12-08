@@ -235,4 +235,44 @@ class Dko3StudentAdministrationTest extends TestCase
         $this->assertSame(100,$response->viewData('students')->perPage());
         $this->assertSame([$a->id,$b->id],$getIds($this->get(route('platform.students.index',['school_id'=>$school->id,'domain_ids'=>[$music->id,$art->id]]))));
     }
+
+    public function test_student_subject_section_supports_add_close_and_permanent_correction(): void
+    {
+        $school=$this->academy('DOSSIER-SUBJECTS');
+        $other=$this->academy('DOSSIER-OTHER');
+        $admin=$this->member($school,'school_admin');
+        $teacher=$this->member($school,'teacher');
+        $student=Student::create(['school_id'=>$school->id,'dko3_stamnummer'=>'00001','first_name'=>'Anna','last_name'=>'Test','is_active'=>true]);
+        $year=\App\Models\StudentSchoolYear::create(['school_id'=>$school->id,'student_id'=>$student->id,'school_year'=>'2026-2027','status'=>'enrolled']);
+        $domain=\App\Models\EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        \App\Models\EducationDomainGrade::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'grade_code'=>'2','label'=>'Graad 2','years_youth'=>4,'years_adult'=>3,'is_active'=>true]);
+        $subject=\App\Models\EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Piano','evaluation_type'=>'icj','is_active'=>true]);
+        $location=\App\Models\SchoolLocation::create(['school_id'=>$school->id,'name'=>'Vestiging A','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $url=route('school.students.subjects.store',['student'=>$student->id]);
+        $data=['student_school_year_id'=>$year->id,'education_subject_id'=>$subject->id,'teacher_id'=>$teacher->id,'location_id'=>$location->id,'grade_code'=>'2.1'];
+        $this->post($url,$data)->assertSessionHasNoErrors();
+        $e=\App\Models\StudentSubjectEnrollment::where('student_school_year_id',$year->id)->firstOrFail();
+        $a=$e->assignments()->firstOrFail();
+        $this->post($url,$data)->assertSessionHasErrors('assignment');
+        $this->get(route('school.students.edit',['student'=>$student->id]))->assertOk()->assertSee('Vak toevoegen')->assertSee('Verwijderen')->assertSee('Afsluiten');
+        $this->put(route('school.students.subjects.update',['enrollment'=>$e->id]),['is_active'=>0])->assertSessionHasNoErrors();
+        $this->assertNotNull($a->fresh()->ended_at);
+        $this->assertFalse($e->fresh()->is_active);
+        $this->put(route('school.students.subjects.update',['enrollment'=>$e->id]),['is_active'=>1])->assertSessionHasNoErrors();
+        $this->assertNotNull($a->fresh()->ended_at);
+        $this->post($url,$data+['restore_ended'=>1])->assertSessionHasNoErrors();
+        $this->assertNull($a->fresh()->ended_at);
+        $delete=route('school.students.subjects.destroy',['enrollment'=>$e->id]);
+        $this->delete($delete)->assertSessionHasErrors('confirm_delete');
+        $this->actingAs($this->member($other,'school_admin'))->withSession(['active_school_id'=>$other->id])->delete($delete,['confirm_delete'=>1])->assertNotFound();
+        $this->actingAs($teacher)->withSession(['active_school_id'=>$school->id])->delete($delete,['confirm_delete'=>1])->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->delete(route('platform.students.subjects.destroy',['school_id'=>$school->id,'enrollment'=>$e->id]),['confirm_delete'=>1])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('student_subject_enrollments',['id'=>$e->id]);
+        $this->assertDatabaseMissing('student_subject_assignments',['id'=>$a->id]);
+        $this->assertDatabaseMissing('student_subject_assignment_events',['assignment_id'=>$a->id]);
+        $this->assertDatabaseHas('education_subjects',['id'=>$subject->id]);
+        $this->assertDatabaseHas('students',['id'=>$student->id]);
+    }
 }
