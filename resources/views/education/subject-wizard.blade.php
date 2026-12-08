@@ -40,6 +40,9 @@
         <h2>{{ $steps[$step] }} controleren</h2>
         @php
             $matched = array_filter($groups,fn ($g)=>$g['target']!==null);
+            $remembered = array_filter($matched,fn($g)=>!empty($g['remembered']));
+            // All contextually recognized names must remain visible and correctable.
+            $otherMatched = array_diff_key($matched,$remembered);
         @endphp
         <div class="wiz-stats">
             <div><small>Te controleren waarden</small><strong>{{ count($groups) }}</strong></div>
@@ -50,7 +53,8 @@
         @if($step===1)<p>Gebruik bestaande vestigingen. Ontbrekende vestigingen kunnen met hun naam worden aangemaakt; adresgegevens vul je indien nodig later aan in Vestigingsplaatsen.</p>@endif
         @if($step===2)<p>Maak alleen ontbrekende vakken aan en kies zelf het juiste domein en ICJ/KCJ. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>@endif
         @if($step===3)<p>Geldige leerjaarcodes uit DKO3 worden automatisch herkend. Je hoeft geen studierichting te kiezen. Controleer alleen ontbrekende of ongeldige graden en bevestig het overzicht om verder te gaan.</p>@endif
-        @if(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk getoond. Ontbrekende of inactieve dossiers moeten eerst via de gewone beheerpagina worden gecontroleerd; er worden geen personen op basis van naam alleen aangemaakt.</p>@endif
+        @if(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk gecontroleerd. @if($step===5) Een unieke bestaande actieve koppeling voor hetzelfde vak, leerjaar, leerkracht, vestiging en schooljaar wordt herkend. Controleer deze hieronder; bij twijfel blijft een keuze verplicht. @endif Ontbrekende of inactieve dossiers moeten eerst via het gewone beheer worden gecontroleerd.</p>@endif
+        @if($step===5 && $remembered)<p class="wiz-green">{{ count($remembered) }} eerder gekoppelde lescombinaties bij leerlingen met dezelfde naam herkend.</p>@endif
         @if($step===1)
             <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.schools.locations.index':'school.locations.index',$platform?['school'=>$school->id]:[]) }}">Vestigingsplaatsen beheren ↗</a>
         @elseif($step===2)
@@ -190,11 +194,11 @@
             @endforeach
             @endif
             @if($step!==3 && $matched)
-            <details class="wiz-matched"><summary>Herkende of bevestigde koppelingen ({{ count($matched) }})</summary>
+            <details class="wiz-matched" @if($remembered) open @endif><summary>Herkende of bevestigde koppelingen ({{ count($matched) }})</summary>
                 <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>DKO3</th><th>Artelynx</th><th>Regels</th><th>Actie</th></tr></thead><tbody>
-                @foreach(array_slice($matched,0,100) as $g)<tr><td>{{ $g['name'] }}</td><td class="wiz-green">{{ $wizard->label($step,$g,$catalog) }}</td><td>{{ count($g['lines']) }}</td><td><button class="wiz-link-button" type="submit" name="reset_key" value="{{ $g['key'] }}" formaction="{{ route($routePrefix.'resetChoice',$params+['draft'=>$draft->id]) }}" formnovalidate>Wijzigen</button></td></tr>@endforeach
+                @foreach($remembered+array_slice($otherMatched,0,100,true) as $g)<tr><td>{{ $g['name'] }}@if(!empty($g['remembered']))<small>{{ $g['row']['subject'] }} · {{ $g['row']['grade'] }} · {{ $g['row']['teacher'] }} · {{ $g['row']['location'] }}</small>@endif</td><td class="wiz-green">{{ $wizard->label($step,$g,$catalog) }}@if(!empty($g['remembered']))<small>Eerder gekoppeld</small>@endif</td><td>{{ count($g['lines']) }}</td><td><button class="wiz-link-button" type="submit" name="reset_key" value="{{ $g['key'] }}" formaction="{{ route($routePrefix.'resetChoice',$params+['draft'=>$draft->id]) }}" formnovalidate>Wijzigen</button></td></tr>@endforeach
                 </tbody></table></div>
-                @if(count($matched)>100)<p>Eerste 100 van {{ count($matched) }} gekoppelde waarden getoond.</p>@endif
+                @if(count($otherMatched)>100)<p>Alle eerder herkende dubbele namen en de eerste 100 overige gekoppelde waarden worden getoond.</p>@endif
             </details>
             @endif
             <div class="wiz-footer">
