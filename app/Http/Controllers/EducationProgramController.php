@@ -12,6 +12,9 @@ use App\Models\EducationSubjectOffering;
 use App\Models\School;
 use App\Support\AccessAudit;
 use App\Support\SchoolAccess;
+use App\Support\SubjectGradeYears;
+use App\Support\TeachingAssignments;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -67,7 +70,7 @@ class EducationProgramController extends Controller
         $school = $this->school($request);
         $platform = $this->platform($request);
         $section = $request->validate([
-            'section' => ['nullable', Rule::in(['all', 'grades', 'programs', 'options', 'years', 'offerings'])],
+            'section' => ['nullable', Rule::in(['all', 'grades', 'programs', 'options', 'years', 'offerings', 'subject-years'])],
         ])['section'] ?? 'all';
         if ($section === 'offerings') {
             $section = 'programs';
@@ -77,12 +80,25 @@ class EducationProgramController extends Controller
         $showPrograms = in_array($section, ['all','programs'], true);
         $showYears = in_array($section, ['all','years'], true);
         $showOptions = in_array($section, ['all','options'], true);
+        $showSubjectYears = in_array($section,['all','subject-years'],true);
+        $subjectYears=[];
+        if ($showSubjectYears) {
+            $gradeConfigs=EducationDomainGrade::where('school_id',$school->id)->orderBy('grade_code')->get()->groupBy('education_domain_id');
+            $configured=DB::table('education_subject_grade_years')->where('school_id',$school->id)->orderBy('grade_code')->get()->groupBy('education_subject_id');
+            $observedYear=DB::table('student_school_years')->where('school_id',$school->id)->max('school_year');
+            $observed=$observedYear?TeachingAssignments::active(TeachingAssignments::base($school))->where('y.school_year',$observedYear)
+                ->whereNotNull('a.grade_code')->groupBy('v.id','a.grade_code')->selectRaw('v.id as subject_id, a.grade_code, COUNT(*) as n')->get()->groupBy('subject_id'):collect();
+            $subjectYears=[
+                'subjects'=>EducationSubject::where('school_id',$school->id)->with('domain')->orderByDesc('is_active')->orderBy('name')->orderBy('discipline')->get(),
+                'gradeConfigs'=>$gradeConfigs,'configured'=>$configured,'observedYear'=>$observedYear,'observed'=>$observed,
+            ];
+        }
         $relations = ['domain','options'];
         if ($showPrograms || $showYears) $relations[] = 'gradeYears.option';
         if ($showPrograms) $relations[] = 'gradeYears.offerings.subject';
         return view('education.programs', [
             'layout' => $platform ? 'layouts.platform' : 'layouts.school',
-            'school' => $school, 'platform' => $platform, 'section' => $section,
+            'school' => $school, 'platform' => $platform, 'section' => $section, 'subjectYears'=>$subjectYears,
             'schools' => $platform ? School::orderByDesc('is_active')->orderBy('name')->get() : collect(),
             'domains' => EducationDomain::where('school_id', $school->id)->orderBy('name')->get(),
             'domainGrades' => $showGrades ? EducationDomainGrade::where('school_id', $school->id)->orderBy('grade_code')->get()->groupBy('education_domain_id') : collect(),
@@ -91,6 +107,33 @@ class EducationProgramController extends Controller
             'canManage' => $platform || SchoolAccess::allows($request->user(), $school, 'groups.manage')
                 || SchoolAccess::allows($request->user(), $school, 'school.settings'),
         ]);
+    }
+
+    public function saveSubjectYears(Request $r,EducationSubject $subject): RedirectResponse
+    {
+        if ($this->platform($r)) $r->validate(['school_id'=>['required','integer','min:1']]);
+        $school=$this->school($r,true);
+        abort_unless((int)$subject->school_id===(int)$school->id,404);
+        abort_unless($school->is_active,403);
+        if (!$this->platform($r) && $r->filled('school_id')) abort_unless((int)$r->input('school_id')===(int)$school->id,404);
+        $data=$r->validate(['codes'=>['nullable','array','max:54'],'codes.*'=>['required','string','distinct','regex:/^[1-4CS]\.[1-9]$/D'],'confirm'=>['required','accepted']]);
+        $codes=$data['codes']??[];
+        DB::transaction(function()use($school,$subject,$codes){
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $subject=EducationSubject::where('school_id',$school->id)->findOrFail($subject->id);
+            $allowed=SubjectGradeYears::codes(EducationDomainGrade::where('school_id',$school->id)->where('education_domain_id',$subject->education_domain_id)->get());
+            if (array_diff($codes,$allowed)) throw ValidationException::withMessages(['codes'=>'Een gekozen leerjaar valt buiten de actieve graden van dit domein. Controleer eerst Graden.']);
+            $existing=DB::table('education_subject_grade_years')->where('school_id',$school->id)->where('education_subject_id',$subject->id);
+            (clone $existing)->whereNotIn('grade_code',$codes)->where('is_active',true)->update(['is_active'=>false,'updated_at'=>now()]);
+            foreach($codes as $code) {
+                $identity=['school_id'=>$school->id,'education_subject_id'=>$subject->id,'grade_code'=>$code];
+                if (DB::table('education_subject_grade_years')->where($identity)->exists())
+                    DB::table('education_subject_grade_years')->where($identity)->update(['is_active'=>true,'updated_at'=>now()]);
+                else DB::table('education_subject_grade_years')->insert($identity+['is_active'=>true,'created_at'=>now(),'updated_at'=>now()]);
+            }
+            AccessAudit::record('education.subject_years.saved',$school,null,['subject_id'=>$subject->id,'count'=>count($codes)]);
+        });
+        return redirect()->to(route($this->platform($r)?'platform.education.programs':'school.education.programs',($this->platform($r)?['school_id'=>$school->id]:[])+['section'=>'subject-years']).'#subject-year-'.$subject->id)->with('success','Leerjaren per vak opgeslagen.');
     }
 
     public function saveDomainGrade(Request $r): RedirectResponse
