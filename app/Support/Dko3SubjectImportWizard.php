@@ -36,7 +36,7 @@ final class Dko3SubjectImportWizard
         $allStudents=Student::withTrashed()->where('school_id',$school->id)->orderBy('last_name')->orderBy('first_name')->get();
         $students=$allStudents->filter(fn ($s)=>$s->is_active && !$s->trashed())->keyBy('id');
         $aliases=DB::table('dko3_subject_import_aliases')->where('school_id',$school->id)->get()->keyBy(fn ($a)=>$a->kind.'|'.$a->source_hash);
-        return compact('domains','locations','subjects','grades','programs','options','years','offerings','teachers','allTeachers','allStudents','students','aliases');
+        return compact('school','domains','locations','subjects','grades','programs','options','years','offerings','teachers','allTeachers','allStudents','students','aliases');
     }
 
     private function yearLabel($year,array $cat): string
@@ -62,7 +62,55 @@ final class Dko3SubjectImportWizard
         return $study <= $max;
     }
 
-    /** Group source values; ambiguous people are deliberately handled per row. */
+    /** Reuse a uniquely matching existing lesson in the same year, never a name-only alias.
+     * If identical source rows or multiple candidate dossiers match, require manual review.
+     */
+    private function rememberedStudents(array $payload,array $cat,string $year,$byName): array
+    {
+        $ambiguous=$byName->filter(fn($matches)=>$matches->count()>1);
+        if ($ambiguous->isEmpty()) return [];
+        $candidateIds=$ambiguous->flatten(1)->pluck('id')->unique()->values();
+        $school=$cat['school'];
+        $teacherByLine=[];
+        foreach ($this->groups(4,$payload,$cat,$year) as $group) {
+            $stored=$payload['maps'][4][$group['key']]??null;
+            if ($stored!==null && $this->validTarget(4,$group,(string)$stored,$cat))
+                foreach ($group['lines'] as $line) $teacherByLine[$line]=(int)$stored;
+        }
+        $tuple=fn($subject,$teacher,$location,$grade)=>implode('|',[(int)$subject,(int)$teacher,(int)$location,strtoupper($grade)]);
+        $source=[];$counts=[];
+        foreach($payload['rows'] as $row){
+            $name=self::norm($row['student']);
+            if (!$ambiguous->has($name)) continue;
+            $subject=$payload['maps'][2][$this->key(self::norm($row['subject']))]??null;
+            $location=$payload['maps'][1][$this->key(self::norm($row['location']))]??null;
+            $teacher=$teacherByLine[$row['line']]??null;
+            if (!$subject || !$location || !$teacher || !$cat['subjects']->has((int)$subject) || !$cat['locations']->has((int)$location)
+                || !preg_match('/^[1-4CS]\.[1-9]$/iD',$row['grade'])) continue;
+            $key=$name.'|'.$tuple($subject,$teacher,$location,$row['grade']);
+            $source[$row['line']]=$key;
+            $counts[$key]=($counts[$key]??0)+1;
+        }
+        if (!$source) return [];
+        $base=TeachingAssignments::base($school)->where('y.school_year',$year)->whereIn('s.id',$candidateIds);
+        $active=TeachingAssignments::active(clone $base)->pluck('a.id')->flip();
+        $matches=[];
+        foreach($base->get(['a.id','s.id as student_id','s.first_name','s.last_name','v.id as subject_id',
+            'a.teacher_user_id','a.school_location_id','a.grade_code']) as $row){
+            $key=self::norm($row->last_name.', '.$row->first_name).'|'.$tuple($row->subject_id,$row->teacher_user_id,$row->school_location_id,$row->grade_code);
+            $matches[$key][$row->student_id]=($matches[$key][$row->student_id]??false)||$active->has($row->id);
+        }
+        $result=[];
+        foreach($source as $line=>$key){
+            $candidates=$matches[$key]??[];
+            if ($counts[$key]!==1 || count($candidates)!==1 || !reset($candidates)) continue;
+            $id=array_key_first($candidates);
+            if ($cat['students']->has($id)) $result[$line]=(string)$id;
+        }
+        return $result;
+    }
+
+    /** Group source values; ambiguous people are handled per row, with contextual reuse of prior lessons. */
     public function groups(int $stage,array $payload,array $cat,string $year): array
     {
         $field=match($stage){1=>'location',2=>'subject',3=>'grade',4=>'teacher',5=>'student'};
@@ -74,6 +122,7 @@ final class Dko3SubjectImportWizard
             5=>$cat['allStudents']->groupBy(fn ($v)=>self::norm($v->last_name.', '.$v->first_name)),
             default=>collect(),
         };
+        $remembered=$stage===5?$this->rememberedStudents($payload,$cat,$year,$byName):[];
         $groups=[];
         foreach ($payload['rows'] as $row) {
             $name=$row[$field];
@@ -151,11 +200,15 @@ final class Dko3SubjectImportWizard
                 }
                 if (in_array($stage,[4,5],true) && $matches->count()>1) {
                     $g['candidateIds']=$matches->filter(fn ($m)=>$models->has($m->id))->pluck('id')->map(fn ($id)=>(string)$id)->all();
+                    if ($stage===5 && isset($remembered[$row['line']]) && in_array($remembered[$row['line']],$g['candidateIds'],true)) {
+                        $g['target']=$remembered[$row['line']];$g['remembered']=true;
+                    }
                 }
             }
             if ($g['target']!==null) $g['automatic']=true;
             if (isset($stored[$key])) {
                 $choice=(string)$stored[$key];
+                if ($choice!==($g['target']??null)) unset($g['remembered']);
                 if ($stage===3 && $choice==='' && isset($g['choices']['only'])) {
                     $g['target']='only'; $g['automatic']=true;
                 } elseif ($this->validTarget($stage,$g,$choice,$cat)) {
