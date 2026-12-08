@@ -161,4 +161,46 @@ class EducationCatalogTest extends TestCase
         $this->actingAs($platform)->put(route('platform.education.subject-years.save',['subject'=>$subject->id,'school_id'=>$school->id]),['codes'=>['2.2'],'confirm'=>'1'])->assertSessionHasNoErrors();
         $this->put(route('platform.education.subject-years.save',['subject'=>$subject->id,'school_id'=>$other->id]),['codes'=>['2.2'],'confirm'=>'1'])->assertNotFound();
     }
+
+    public function test_subject_year_matrix_only_updates_selected_cells_and_respects_school_scope(): void
+    {
+        $school=$this->school('MATRIX-A');$other=$this->school('MATRIX-B');
+        $admin=$this->member($school,'school_admin');$teacher=$this->member($school,'teacher');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        foreach(['2','3'] as $grade) \App\Models\EducationDomainGrade::create([
+            'school_id'=>$school->id,'education_domain_id'=>$domain->id,'grade_code'=>$grade,
+            'label'=>'Graad '.$grade,'years_youth'=>3,'years_adult'=>2,'is_active'=>true,
+        ]);
+        $piano=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Piano','evaluation_type'=>'icj','is_active'=>true]);
+        $guitar=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Gitaar','evaluation_type'=>'icj','is_active'=>true]);
+        $foreignDomain=EducationDomain::create(['school_id'=>$other->id,'name'=>'Beeld','is_active'=>true]);
+        $foreign=EducationSubject::create(['school_id'=>$other->id,'education_domain_id'=>$foreignDomain->id,'name'=>'Ander vak','evaluation_type'=>'kcj','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $old=fn($subject,$codes)=>$this->put(route('school.education.subject-years.save',['subject'=>$subject->id]),['codes'=>$codes,'confirm'=>'1'])->assertSessionHasNoErrors();
+        $old($piano,['2.1','3.1']);$old($guitar,['2.2']);
+        $this->get(route('school.education.programs',['section'=>'subject-years']))
+            ->assertOk()->assertSee('sy-matrix',false)->assertSee('Piano')->assertSee('Gitaar')->assertSee('2.3')->assertDontSee('Ander vak');
+        $url=route('school.education.subject-years.matrix');
+        $cell=fn($subject,$code,$before,$active)=>['subject_id'=>$subject->id,'code'=>$code,'before'=>$before,'active'=>$active];
+        $payload=[$cell($piano,'2.1',true,false),$cell($guitar,'2.1',false,true)];
+        $this->post($url,['changes'=>json_encode($payload),'matrix_domain'=>$domain->id,'matrix_grade'=>'2'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('school.education.programs',['section'=>'subject-years','matrix_domain'=>$domain->id,'matrix_grade'=>'2']).'#subject-years');
+        $this->assertDatabaseHas('education_subject_grade_years',['education_subject_id'=>$piano->id,'grade_code'=>'2.1','is_active'=>false]);
+        $this->assertDatabaseHas('education_subject_grade_years',['education_subject_id'=>$piano->id,'grade_code'=>'3.1','is_active'=>true]);
+        $this->assertDatabaseHas('education_subject_grade_years',['education_subject_id'=>$guitar->id,'grade_code'=>'2.2','is_active'=>true]);
+        $this->assertDatabaseHas('education_subject_grade_years',['education_subject_id'=>$guitar->id,'grade_code'=>'2.1','is_active'=>true]);
+        $this->post($url,['changes'=>json_encode($payload)])->assertSessionHasNoErrors();
+        $new=$cell($piano,'2.3',false,true);
+        $this->post($url,['changes'=>json_encode([$new,$cell($guitar,'2.9',false,true)])])->assertSessionHasErrors('changes');
+        $this->assertDatabaseMissing('education_subject_grade_years',['education_subject_id'=>$piano->id,'grade_code'=>'2.3']);
+        $this->post($url,['changes'=>json_encode([$new,$new])])->assertSessionHasErrors('changes');
+        $this->post($url,['changes'=>json_encode([$new,$cell($foreign,'2.1',false,true)])])->assertNotFound();
+        $this->assertDatabaseMissing('education_subject_grade_years',['education_subject_id'=>$piano->id,'grade_code'=>'2.3']);
+        $this->actingAs($teacher)->post($url,['changes'=>json_encode([$new])])->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->post(route('platform.education.subject-years.matrix'),['changes'=>json_encode([$new])])->assertSessionHasErrors('school_id');
+        $this->post(route('platform.education.subject-years.matrix',['school_id'=>$other->id]),['changes'=>json_encode([$new])])->assertNotFound();
+        $this->post(route('platform.education.subject-years.matrix',['school_id'=>$school->id]),['changes'=>json_encode([$new])])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('education_subject_grade_years',['education_subject_id'=>$piano->id,'grade_code'=>'2.3','is_active'=>true]);
+    }
 }
