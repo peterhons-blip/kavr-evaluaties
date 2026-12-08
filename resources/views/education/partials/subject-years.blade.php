@@ -39,7 +39,8 @@
                             </fieldset>
                         @empty<p>Geen actieve graden ingesteld voor dit domein. Stel eerst de graden in.</p>@endforelse
                         </div>
-                        <label class="sy-confirm"><input type="checkbox" name="confirm" value="1" required> Ik bevestig de gekozen leerjaren voor dit vak.</label>
+                        <input type="hidden" name="confirm" value="1">
+                        @if($observed->intersect($available)->isNotEmpty())<button type="button" class="btn btn-secondary sy-copy" data-codes="{{ $observed->intersect($available)->implode(',') }}">Gekende leerjaren aanvinken</button>@endif
                         <button class="btn btn-secondary" type="submit">Leerjaren opslaan</button>
                     </form>
                 @else<p>De ingestelde leerjaren staan hierboven. Je kunt ze niet wijzigen.</p>@endif
@@ -47,7 +48,7 @@
         </details>
     @empty<p>Nog geen vakken beschikbaar.</p>@endforelse
     </div>
-    <p class="ed-help">Studierichtingen en hun leerjaren blijven optioneel beschikbaar voor academies die hun opleidingsprogramma’s verder willen detailleren. Bestaande vaktoewijzingen worden niet gewijzigd.</p>
+    <p class="ed-help">Bestaande vaktoewijzingen worden niet gewijzigd. <a href="{{ route($platform?'platform.education.programs':'school.education.programs',($platform?['school_id'=>$school->id]:[])+['section'=>'programs']) }}">Studierichtingen (optioneel)</a> · <a href="{{ route($platform?'platform.education.programs':'school.education.programs',($platform?['school_id'=>$school->id]:[])+['section'=>'years']) }}">Leerjaren per studierichting (optioneel)</a></p>
 </div>
 @push('styles')
 <style>
@@ -62,6 +63,7 @@ if(!search)return;
 const rows=[...document.querySelectorAll('.sy-row')];
 function filter(){let n=0;const terms=search.value.toLowerCase().trim().split(/\s+/);for(const row of rows){row.hidden=!(terms.every(t=>row.dataset.search.toLowerCase().includes(t))&&(!domain.value||row.dataset.domain===domain.value)&&(!status.value||row.dataset.status===status.value));if(!row.hidden)n++;}count.textContent=n+' vakken';}
 search.addEventListener('input',filter);domain.addEventListener('change',filter);status.addEventListener('change',filter);filter();
+document.querySelectorAll('.sy-copy').forEach(button=>button.addEventListener('click',()=>{const codes=button.dataset.codes.split(',');button.form.querySelectorAll('input[name="codes[]"]').forEach(input=>{if(codes.includes(input.value))input.checked=true;});}));
 const hash=location.hash;if(hash.startsWith('#subject-year-')){const row=document.getElementById(hash.slice(1));if(row)row.open=true;}
 })();
 </script>
