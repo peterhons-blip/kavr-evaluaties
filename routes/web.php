@@ -117,6 +117,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/school/onderwijsaanbod/vakprogramma', [EducationProgramController::class, 'storeOffering'])->name('school.education.offerings.store');
         Route::put('/school/onderwijsaanbod/vakprogramma/{offering}', [EducationProgramController::class, 'updateOffering'])->name('school.education.offerings.update');
         Route::post('/school/onderwijsaanbod/leerjaren', [EducationProgramController::class, 'storeGradeYear'])->name('school.education.years.store');
+        Route::put('/school/onderwijsaanbod/leerjaren-per-vak/{subject}', [EducationProgramController::class, 'saveSubjectYears'])->name('school.education.subject-years.save');
         Route::put('/school/onderwijsaanbod/leerjaren/{gradeYear}', [EducationProgramController::class, 'updateGradeYear'])->name('school.education.years.update');
 
         Route::get('/school/onderwijsaanbod/import', [Dko3EducationImportController::class, 'form'])->name('school.education.imports');
@@ -244,6 +245,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::post('/onderwijsaanbod/vakprogramma', [EducationProgramController::class, 'storeOffering'])->name('education.offerings.store');
         Route::put('/onderwijsaanbod/vakprogramma/{offering}', [EducationProgramController::class, 'updateOffering'])->name('education.offerings.update');
         Route::post('/onderwijsaanbod/leerjaren', [EducationProgramController::class, 'storeGradeYear'])->name('education.years.store');
+        Route::put('/onderwijsaanbod/leerjaren-per-vak/{subject}', [EducationProgramController::class, 'saveSubjectYears'])->name('education.subject-years.save');
         Route::put('/onderwijsaanbod/leerjaren/{gradeYear}', [EducationProgramController::class, 'updateGradeYear'])->name('education.years.update');
 
         Route::get('/onderwijsaanbod/import', [Dko3EducationImportController::class, 'form'])->name('education.imports');
