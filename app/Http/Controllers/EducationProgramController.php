@@ -85,7 +85,8 @@ class EducationProgramController extends Controller
         if ($showSubjectYears) {
             $gradeConfigs=EducationDomainGrade::where('school_id',$school->id)->orderBy('grade_code')->get()->groupBy('education_domain_id');
             $configured=DB::table('education_subject_grade_years')->where('school_id',$school->id)->orderBy('grade_code')->get()->groupBy('education_subject_id');
-            $observedYear=DB::table('student_school_years')->where('school_id',$school->id)->max('school_year');
+            $canObserve=$platform || SchoolAccess::allows($request->user(),$school,'students.manage');
+            $observedYear=$canObserve?DB::table('student_school_years')->where('school_id',$school->id)->max('school_year'):null;
             $observed=$observedYear?TeachingAssignments::active(TeachingAssignments::base($school))->where('y.school_year',$observedYear)
                 ->whereNotNull('a.grade_code')->groupBy('v.id','a.grade_code')->selectRaw('v.id as subject_id, a.grade_code, COUNT(*) as n')->get()->groupBy('subject_id'):collect();
             $subjectYears=[
