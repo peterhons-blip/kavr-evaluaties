@@ -381,6 +381,7 @@ class EducationCatalogController extends Controller
                 $dependencies = [
                     'leerlinginschrijvingen' => DB::table('student_subject_enrollments')->where('school_id', $school->id)->where('education_subject_id', $subject->id)->exists(),
                     'vakkenaanbod' => DB::table('education_subject_offerings')->where('school_id', $school->id)->where('education_subject_id', $subject->id)->exists(),
+                    'leerjaren per vak' => DB::table('education_subject_grade_years')->where('school_id', $school->id)->where('education_subject_id', $subject->id)->exists(),
                 ];
                 $used = array_keys(array_filter($dependencies));
                 if ($used) {
