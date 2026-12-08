@@ -74,8 +74,13 @@ class Dko3SubjectImportWizardTest extends TestCase
             'revision'=>$draft->fresh()->revision,'kind'=>'grade','domain_id'=>$domain->id,'grade_code'=>'2','years_youth'=>4,
         ])->assertSessionHasNoErrors();
         $gradeKey=array_key_first($this->wizardGroups($draft,$school,3));
-        $this->submit($draft,3,[$gradeKey=>['choice'=>'new:'.$program->id.':0']]);
-        $gradeYear=EducationGradeYear::where('school_id',$school->id)->where('code','2.1')->firstOrFail();
+        $this->assertSame('only',$this->wizardGroups($draft,$school,3)[$gradeKey]['target']);
+        $this->get(route('school.education.wizard.show',['draft'=>$draft->id]))
+            ->assertOk()->assertSee('Leerjaren per vak in dit bestand')->assertSee('2.1')
+            ->assertDontSee('Te bevestigen koppelingen')->assertDontSee('Leerjaar of traject');
+        $this->submit($draft,3);
+        $this->assertSame('only',$draft->fresh()->payload['maps'][3][$gradeKey]);
+        $this->assertDatabaseCount('education_grade_years',0);
         $this->assertSame(4,$draft->fresh()->stage);
         $this->get(route('school.education.wizard.index'))->assertOk()->assertSee('Verdergaan');
         $this->submit($draft,4);
@@ -86,7 +91,7 @@ class Dko3SubjectImportWizardTest extends TestCase
         $plan=$review->viewData('plan');
         $this->assertSame(1,$plan['counts']['assignments']);
         $this->assertSame(1,$plan['counts']['domains']);
-        $this->assertSame(1,$plan['counts']['programs']);
+        $this->assertSame(0,$plan['counts']['programs']);
         $this->post(route('school.education.wizard.commit',['draft'=>$draft->id]),[
             'revision'=>$draft->fresh()->revision,'plan_hash'=>str_repeat('0',64),'confirm'=>'1',
         ])->assertSessionHasErrors('wizard');
@@ -96,7 +101,7 @@ class Dko3SubjectImportWizardTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect(route('school.education.wizard.index'));
         $sy=StudentSchoolYear::where('student_id',$student->id)->firstOrFail();
         $this->assertDatabaseHas('student_domain_enrollments',['student_school_year_id'=>$sy->id,'education_domain_id'=>$domain->id]);
-        $this->assertDatabaseHas('student_program_enrollments',['student_school_year_id'=>$sy->id,'education_grade_year_id'=>$gradeYear->id]);
+        $this->assertDatabaseCount('student_program_enrollments',0);
         $enrollment=StudentSubjectEnrollment::where('student_school_year_id',$sy->id)->firstOrFail();
         $this->assertDatabaseHas('student_subject_assignments',['student_subject_enrollment_id'=>$enrollment->id,'teacher_user_id'=>$teacher->id,'school_location_id'=>$location->id,'grade_code'=>'2.1']);
         $this->assertSame('committed',$draft->fresh()->status);
@@ -106,8 +111,7 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->post(route('school.education.wizard.start'),['file'=>$this->file(),'school_year'=>'2026-2027'])->assertRedirect();
         $again=Dko3SubjectImportDraft::where('status','draft')->firstOrFail();
         $this->submit($again,1);$this->submit($again,2);
-        $key=array_key_first($this->wizardGroups($again,$school,3));
-        $this->submit($again,3,[$key=>['choice'=>'year:'.$gradeYear->id]]);
+        $this->submit($again,3);
         $this->submit($again,4);$this->submit($again,5);
         $plan=$this->get(route('school.education.wizard.show',['draft'=>$again->id]))->assertOk()->viewData('plan');
         $this->assertSame(0,$plan['counts']['assignments']);
@@ -161,5 +165,52 @@ class Dko3SubjectImportWizardTest extends TestCase
             $this->assertEqualsCanonicalizing([(string)$one->id,(string)$two->id],$g['candidateIds']);
         }
         $this->get(route('platform.education.wizard.show',['school_id'=>$other->id,'draft'=>$draft->id]))->assertNotFound();
+    }
+
+    public function test_grade_step_recognizes_valid_codes_and_preserves_old_confirmed_trajectories(): void
+    {
+        $school=$this->academy('WIZ-GRADE');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        $config=EducationDomainGrade::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'grade_code'=>'2','label'=>'Graad 2','years_youth'=>4,'years_adult'=>3,'is_active'=>true]);
+        $program=EducationProgram::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Muziek klassiek','kind'=>'regular','audience'=>'both','is_active'=>true]);
+        $oldYear=EducationGradeYear::create(['school_id'=>$school->id,'education_program_id'=>$program->id,'code'=>'2.1','grade'=>'2','study_year'=>1,'is_active'=>true]);
+        $piano=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Piano','evaluation_type'=>'icj','is_active'=>true]);
+        SchoolLocation::create(['school_id'=>$school->id,'name'=>'Vestiging A','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $rows="Test, Anna;Piano;2.1;Vestiging A;Docent, Robin\nTest, Anna;Piano;S.2;Vestiging A;Docent, Robin";
+        $this->post(route('school.education.wizard.start'),['file'=>$this->file($rows),'school_year'=>'2026-2027'])->assertRedirect();
+        $draft=Dko3SubjectImportDraft::firstOrFail();
+        $this->submit($draft,1);$this->submit($draft,2);
+        $groups=$this->wizardGroups($draft,$school,3);
+        $valid=collect($groups)->firstWhere('gradeCode','2.1');
+        $blocked=collect($groups)->firstWhere('gradeCode','S.2');
+        $this->assertSame('only',$valid['target']);
+        $this->assertNotNull($blocked['blocked']);
+        $this->submit($draft,3);
+        $this->assertSame(3,$draft->fresh()->stage);
+        // Existing draft with an explicitly confirmed trajectory is retained.
+        $payload=$draft->fresh()->payload;
+        $payload['maps'][3][$valid['key']]='year:'.$oldYear->id;
+        $draft->fresh()->update(['payload'=>$payload]);
+        $this->assertSame('year:'.$oldYear->id,$this->wizardGroups($draft,$school,3)[$valid['key']]['target']);
+        $this->post(route('school.education.wizard.createMaster',['draft'=>$draft->id]),[
+            'revision'=>$draft->fresh()->revision,'kind'=>'grade','domain_id'=>$domain->id,'grade_code'=>'S','years_adult'=>2,
+        ])->assertSessionHasNoErrors();
+        $this->submit($draft,3);
+        $this->assertSame(4,$draft->fresh()->stage);
+        $this->assertSame('year:'.$oldYear->id,$draft->fresh()->payload['maps'][3][$valid['key']]);
+        $this->assertSame('only',$draft->fresh()->payload['maps'][3][$blocked['key']]);
+        $this->assertDatabaseCount('student_subject_assignments',0);
+        $this->assertDatabaseCount('education_subject_grade_years',0);
+        // A stale old trajectory still requires a conscious confirmation.
+        $oldYear->update(['is_active'=>false]);
+        $this->get(route('school.education.wizard.show',['draft'=>$draft->id,'step'=>3]))
+            ->assertOk()->assertSee('eerder gekozen trajectkoppelingen')->assertSee('Geldige leerjaarcodes gebruiken en verder');
+        $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),[
+            'step'=>3,'revision'=>$draft->fresh()->revision,'grade_only_all'=>'1',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('only',$draft->fresh()->payload['maps'][3][$valid['key']]);
+        $this->assertSame(4,$draft->fresh()->stage);
     }
 }
