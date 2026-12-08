@@ -294,6 +294,21 @@ final class Dko3SubjectImportWizard
     }
 
     /** Count real additions using the current database; never infer deletions from a partial file. */
+    /** Additive subject-year configuration for rows actually processed by the final import. */
+    private function subjectYearChanges(School $school,array $rows): array
+    {
+        $pairs=collect($rows)->map(fn($row)=>[
+            'education_subject_id'=>(int)$row['subject_id'],'grade_code'=>strtoupper($row['grade_code']),
+        ])->unique(fn($pair)=>$pair['education_subject_id'].'|'.$pair['grade_code'])->values();
+        if ($pairs->isEmpty()) return [];
+        $existing=DB::table('education_subject_grade_years')->where('school_id',$school->id)
+            ->whereIn('education_subject_id',$pairs->pluck('education_subject_id')->unique())
+            ->get()->keyBy(fn($record)=>$record->education_subject_id.'|'.$record->grade_code);
+        return $pairs->filter(fn($pair)=>!($existing->get($pair['education_subject_id'].'|'.$pair['grade_code'])->is_active??false))
+            ->map(fn($pair)=>$pair+['reactivate'=>$existing->has($pair['education_subject_id'].'|'.$pair['grade_code'])])
+            ->values()->all();
+    }
+
     public function plan(School $school,string $year,array $rows): array
     {
         $sy=StudentSchoolYear::where('school_id',$school->id)->where('school_year',$year)->get()->keyBy('student_id');
@@ -351,8 +366,11 @@ final class Dko3SubjectImportWizard
         }
         $counts['existing_not_in_file']=$assignments->filter(fn ($a)=>!$a->ended_at && !isset($matched[$a->id]))->count();
         $counts['manual_conflicts']=count($manualConflicts);
+        $subjectYears=$this->subjectYearChanges($school,array_values(array_filter($rows,fn($row)=>!in_array($row['source_line'],$protectedRows,true))));
+        $counts['subject_years_added']=count(array_filter($subjectYears,fn($pair)=>!$pair['reactivate']));
+        $counts['subject_years_reactivated']=count(array_filter($subjectYears,fn($pair)=>$pair['reactivate']));
         $issues=array_values(array_unique($issues));
-        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts],JSON_THROW_ON_ERROR))];
+        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts,$subjectYears],JSON_THROW_ON_ERROR))];
     }
 
     public function commit(School $school,string $year,array $rows): void
@@ -381,5 +399,14 @@ final class Dko3SubjectImportWizard
             StudentSubjectAssignment::firstOrCreate(['student_subject_enrollment_id'=>$enrollment->id,'teacher_user_id'=>$r['teacher_id'],'school_location_id'=>$r['location_id'],'grade_code'=>$r['grade_code']],['school_id'=>$school->id]);
             $assignments[$ak]=true;
         }
+        // Caller holds the school lock and final-import transaction; no changes during the wizard.
+        $changes=$this->subjectYearChanges($school,$rows);
+        $updates=array_map(fn($pair)=>[
+            'school_id'=>$school->id,'education_subject_id'=>$pair['education_subject_id'],
+            'grade_code'=>$pair['grade_code'],'is_active'=>true,'created_at'=>now(),'updated_at'=>now(),
+        ],$changes);
+        foreach (array_chunk($updates,200) as $chunk)
+            DB::table('education_subject_grade_years')->upsert($chunk,['school_id','education_subject_id','grade_code'],['is_active','updated_at']);
+        if ($updates) AccessAudit::record('education.subject_years.imported',$school,null,['school_year'=>$year,'count'=>count($updates)]);
     }
 }
