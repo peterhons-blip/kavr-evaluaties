@@ -224,6 +224,9 @@
                 <div><small>Nieuwe schooljaarinschrijvingen</small><strong>{{ $counts['school_years'] }}</strong></div>
                 <div><small>Nieuwe trajectinschrijvingen</small><strong>{{ $counts['programs'] }}</strong></div>
             </div>
+            <div class="wiz-notice"><strong>Leerjaren per vak automatisch aanvullen</strong>
+                <p>{{ $counts['subject_years_added'] }} nieuwe en {{ $counts['subject_years_reactivated'] }} eerder uitgevinkte leerjaarkoppelingen worden aangevinkt bij de definitieve import. Andere leerjaren blijven ongewijzigd. Overgeslagen beëindigde toewijzingen tellen niet mee.</p>
+            </div>
             @if($counts['without_program'])<p>{{ $counts['without_program'] }} exportregels worden rechtstreeks met hun leerjaarcode gekoppeld, zonder verplichte studierichting.</p>@endif
             @if($counts['inactive_domains'] || $counts['inactive_programs'])<p class="wiz-orange">{{ $counts['inactive_domains'] }} domeininschrijvingen en {{ $counts['inactive_programs'] }} trajectinschrijvingen worden opnieuw actief gezet.</p>@endif
             @if($counts['ended_skipped'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['ended_skipped'] }} beëindigde toewijzingen uit DKO3 worden overgeslagen.</strong><p>Herstel deze uitsluitend via Vaktoewijzingen als je ze opnieuw actief wilt maken.</p></div>@endif
