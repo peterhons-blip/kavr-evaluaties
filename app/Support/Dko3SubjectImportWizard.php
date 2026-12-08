@@ -77,7 +77,7 @@ final class Dko3SubjectImportWizard
             if ($stored!==null && $this->validTarget(4,$group,(string)$stored,$cat))
                 foreach ($group['lines'] as $line) $teacherByLine[$line]=(int)$stored;
         }
-        $tuple=fn($subject,$teacher,$location,$grade)=>implode('|',[(int)$subject,(int)$teacher,(int)$location,strtoupper($grade)]);
+        $tuple=fn($subject,$teacher,$location,$grade)=>implode('|',[(int)$subject,(int)$teacher,(int)$location,strtoupper((string)$grade)]);
         $source=[];$counts=[];
         foreach($payload['rows'] as $row){
             $name=self::norm($row['student']);
@@ -380,12 +380,12 @@ final class Dko3SubjectImportWizard
             $key=$student.'|'.$r['subject_id'];
             $subject=$sid?$subjects->get($sid.'|'.$r['subject_id']):null;
             $tail=$r['teacher_id'].'|'.$r['location_id'].'|'.$r['grade_code'];
-            $identity=$key.'|'.$tail;
+            $assignmentIdentity=$key.'|'.$tail;
             $existing=$subject?$assignments->get($subject->id.'|'.$tail):null;
             if ($existing?->ended_at) {
                 $rowStates[$r['source_line']]='ended';
                 $protectedRows[]=$r['source_line'];
-                if (!isset($seen['assignments'][$identity])) {$counts['ended_skipped']++;$seen['assignments'][$identity]=true;}
+                if (!isset($seen['assignments'][$assignmentIdentity])) {$counts['ended_skipped']++;$seen['assignments'][$assignmentIdentity]=true;}
                 continue;
             }
             if (!$existing && $sid && $managedYears->has($sid)) {
@@ -412,8 +412,8 @@ final class Dko3SubjectImportWizard
                     elseif (!$record->is_active) $counts['inactive_programs']++;
                 }
             } else $counts['without_program']++;
-            if (isset($seen['assignments'][$identity])) { $rowStates[$r['source_line']]='duplicate'; continue; }
-            $seen['assignments'][$identity]=true;
+            if (isset($seen['assignments'][$assignmentIdentity])) { $rowStates[$r['source_line']]='duplicate'; continue; }
+            $seen['assignments'][$assignmentIdentity]=true;
             if ($existing) { $counts['existing_assignments']++;$matched[$existing->id]=true;$rowStates[$r['source_line']]='existing'; }
             else { $counts['assignments']++;$rowStates[$r['source_line']]=in_array($r['source_line'],$manualConflicts,true)?'conflict':'new'; }
         }
