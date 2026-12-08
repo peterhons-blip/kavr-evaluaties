@@ -110,6 +110,69 @@ class EducationProgramController extends Controller
         ]);
     }
 
+    /** Save only explicitly changed cells; hidden rows and other grades are never replaced. */
+    public function saveSubjectYearMatrix(Request $r): RedirectResponse
+    {
+        if ($this->platform($r)) $r->validate(['school_id'=>['required','integer','min:1']]);
+        $school=$this->school($r,true);
+        abort_unless($school->is_active,403);
+        if (!$this->platform($r) && $r->filled('school_id')) abort_unless((int)$r->input('school_id')===(int)$school->id,404);
+        $data=$r->validate([
+            'changes'=>['required','string','max:1000000','json'],
+            'matrix_domain'=>['nullable','integer','min:1'],
+            'matrix_grade'=>['nullable','regex:/^[1-4CS]$/D'],
+        ]);
+        $changes=json_decode($data['changes'],true);
+        $validated=validator(['cells'=>$changes],[
+            'cells'=>['required','array','list','max:10000'],
+            'cells.*'=>['required','array:subject_id,code,before,active'],
+            'cells.*.subject_id'=>['required','integer','min:1'],
+            'cells.*.code'=>['required','string','regex:/^[1-4CS]\.[1-9]$/D'],
+            'cells.*.before'=>['required','boolean'],
+            'cells.*.active'=>['required','boolean'],
+        ])->validate()['cells'];
+        $keys=collect($validated)->map(fn($cell)=>(int)$cell['subject_id'].'|'.$cell['code']);
+        if ($keys->unique()->count()!==count($validated))
+            throw ValidationException::withMessages(['changes'=>'Een leerjaar is meerdere keren opgenomen. Vernieuw de pagina.']);
+        $changed=DB::transaction(function()use($school,$validated){
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $ids=collect($validated)->pluck('subject_id')->map(fn($id)=>(int)$id)->unique()->values();
+            $subjects=EducationSubject::where('school_id',$school->id)->whereIn('id',$ids)->get()->keyBy('id');
+            abort_unless($subjects->count()===$ids->count(),404);
+            $domains=EducationDomain::where('school_id',$school->id)->where('is_active',true)->pluck('id')->flip();
+            $allowed=EducationDomainGrade::where('school_id',$school->id)->get()->groupBy('education_domain_id')
+                ->map(fn($grades)=>SubjectGradeYears::codes($grades));
+            $existing=DB::table('education_subject_grade_years')->where('school_id',$school->id)->whereIn('education_subject_id',$ids)
+                ->get()->keyBy(fn($row)=>$row->education_subject_id.'|'.$row->grade_code);
+            $updates=[];
+            foreach($validated as $cell){
+                $subject=$subjects->get((int)$cell['subject_id']);
+                $code=$cell['code'];$active=(bool)$cell['active'];
+                if (!$subject->is_active || !$domains->has($subject->education_domain_id) ||
+                    !in_array($code,$allowed->get($subject->education_domain_id,[]),true))
+                    throw ValidationException::withMessages(['changes'=>'Een gewijzigd vak of leerjaar is niet meer actief of valt buiten de domeingraden. Vernieuw de pagina.']);
+                $record=$existing->get($subject->id.'|'.$code);
+                $current=(bool)($record->is_active??false);
+                if ($current===$active) continue;
+                if ($current!==(bool)$cell['before'])
+                    throw ValidationException::withMessages(['changes'=>'De instellingen zijn intussen gewijzigd. Vernieuw de pagina en controleer je selectie.']);
+                $updates[]=['school_id'=>$school->id,'education_subject_id'=>$subject->id,'grade_code'=>$code,
+                    'is_active'=>$active,'created_at'=>now(),'updated_at'=>now()];
+            }
+            if ($updates) {
+                foreach(array_chunk($updates,200) as $chunk)
+                    DB::table('education_subject_grade_years')->upsert($chunk,['school_id','education_subject_id','grade_code'],['is_active','updated_at']);
+                AccessAudit::record('education.subject_years.matrix_saved',$school,null,['count'=>count($updates)]);
+            }
+            return count($updates);
+        });
+        $params=($this->platform($r)?['school_id'=>$school->id]:[])+['section'=>'subject-years'];
+        if (!empty($data['matrix_domain'])) $params['matrix_domain']=$data['matrix_domain'];
+        if (!empty($data['matrix_grade'])) $params['matrix_grade']=$data['matrix_grade'];
+        return redirect()->to(route($this->platform($r)?'platform.education.programs':'school.education.programs',$params).'#subject-years')
+            ->with('success',$changed.' leerjaarkoppeling(en) bijgewerkt.');
+    }
+
     public function saveSubjectYears(Request $r,EducationSubject $subject): RedirectResponse
     {
         if ($this->platform($r)) $r->validate(['school_id'=>['required','integer','min:1']]);
