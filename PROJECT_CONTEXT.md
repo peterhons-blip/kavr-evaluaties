@@ -354,3 +354,7 @@ De uitklapbare vakkenlijst is vervangen door een matrix in dezelfde beheerpagina
 ### Vereenvoudigde DKO3-import, stap 3 (8 december 2026)
 
 Geldige leerjaarcodes uit de export krijgen automatisch de keuze `only`, zonder verplichte studierichting. Een bestaande unieke passende vakaanbieding blijft bruikbaar als traject; eerder bevestigde geldige trajectkeuzes in concepten blijven behouden. Verouderde trajectkeuzes kunnen na expliciete bevestiging terugvallen op de geldige graadcode. Ongeldige domeingraden blijven blokkeren; ontbrekende graden expliciet aanmaken. Stap 3 toont een compacte tabel per vak met geldige en te corrigeren codes, geen individuele trajectkeuzekaarten. Geen automatische wijziging van leerjaren-per-vak of leerlinggegevens tijdens de stap. Finale import, rechten, conceptrevisies en eindcontrole blijven intact. Geen migratie. Tests Dko3SubjectImportWizardTest.
+
+### Leerjaren per vak automatisch aanvullen bij import (8 december 2026)
+
+De definitieve DKO3-vakkenwizard vult de matrix additief aan met unieke vak-leerjaarcombinaties uit daadwerkelijk verwerkte regels, binnen dezelfde transactie en schoollock. Nieuwe combinaties worden aangemaakt, eerder uitgevinkte opnieuw geactiveerd; niet-vermelde leerjaren blijven ongewijzigd. Overgeslagen beëindigde assignments tellen niet mee. Eindcontrole toont aantallen nieuwe/heractiveerde combinaties en neemt de wijzigingen op in de planhash. Conceptstappen veranderen de matrix niet. Geen migratie. Tests Dko3SubjectImportWizardTest.
