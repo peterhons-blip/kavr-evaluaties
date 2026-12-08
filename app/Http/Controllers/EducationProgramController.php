@@ -168,7 +168,7 @@ class EducationProgramController extends Controller
         });
         $params=($this->platform($r)?['school_id'=>$school->id]:[])+['section'=>'subject-years'];
         if (!empty($data['matrix_domain'])) $params['matrix_domain']=$data['matrix_domain'];
-        if (!empty($data['matrix_grade'])) $params['matrix_grade']=$data['matrix_grade'];
+        if (array_key_exists('matrix_grade',$data)) $params['matrix_grade']=$data['matrix_grade']??'all';
         return redirect()->to(route($this->platform($r)?'platform.education.programs':'school.education.programs',$params).'#subject-years')
             ->with('success',$changed.' leerjaarkoppeling(en) bijgewerkt.');
     }
