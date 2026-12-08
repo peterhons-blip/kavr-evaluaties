@@ -97,6 +97,9 @@ final class Dko3SubjectImportWizard
                 $subject=$cat['subjects']->get($subjectId);
                 $grade=strtoupper($row['grade']);
                 $g['name']=$row['subject'].' · '.$grade;
+                $g['subjectName']=$subject?->name.($subject?->discipline?' · '.$subject->discipline:'');
+                $g['subjectId']=$subjectId;
+                $g['gradeCode']=$grade;
                 if (!$subject || !preg_match('/^([1-4CS])\.([1-9])$/D',$grade,$m)) {
                     $g['blocked']='Vak of graadcode is ongeldig; controleer de vorige stap.';
                 } else {
@@ -110,7 +113,9 @@ final class Dko3SubjectImportWizard
                     if (!$this->gradeAllowed($config,null,$study)) {
                         $g['blocked']='Graad '.$grade.' valt buiten de actieve graadinstellingen van '.$g['domain'].'. Voeg de graad toe of corrigeer de trajectlengte in Graden en leerjaren.';
                     } else {
-                        $g['choices']['only']='Alleen graadcode koppelen (studierichting onbekend)';
+                        $g['choices']['only']='Leerjaar '.$grade;
+                        // A valid source code is sufficient. No study programme is required.
+                        $g['target']='only';
                         $validYears=$cat['years']->filter(function ($y) use ($cat,$subject,$grade,$config,$study) {
                             $p=$cat['programs']->get($y->education_program_id);
                             return $p->education_domain_id==$subject->education_domain_id && $this->programKindAllowed($p,$grade[0]) && strtoupper($y->code)===$grade
@@ -151,7 +156,9 @@ final class Dko3SubjectImportWizard
             if ($g['target']!==null) $g['automatic']=true;
             if (isset($stored[$key])) {
                 $choice=(string)$stored[$key];
-                if ($this->validTarget($stage,$g,$choice,$cat)) {
+                if ($stage===3 && $choice==='' && isset($g['choices']['only'])) {
+                    $g['target']='only'; $g['automatic']=true;
+                } elseif ($this->validTarget($stage,$g,$choice,$cat)) {
                     $g['target']=$choice; $g['automatic']=false;
                 } else {
                     $g['target']=null; $g['automatic']=false;
