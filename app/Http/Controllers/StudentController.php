@@ -398,11 +398,13 @@ class StudentController extends Controller
                 $record=StudentSubjectEnrollment::where('school_id',$school->id)->lockForUpdate()->findOrFail($enrollment->id);
                 $year=StudentSchoolYear::where('school_id',$school->id)->findOrFail($record->student_school_year_id);
                 $ids=StudentSubjectAssignment::where('school_id',$school->id)->where('student_subject_enrollment_id',$record->id)->lockForUpdate()->pluck('id');
-                // Protect already used lesson objects and cross-assignment history.
-                if (DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('student_subject_assignment_id',$ids)->exists() ||
-                    DB::table('teaching_delegations')->where('school_id',$school->id)->whereIn('assignment_id',$ids)->exists() ||
-                    DB::table('student_subject_assignment_events')->where('school_id',$school->id)->whereIn('related_assignment_id',$ids)->whereNotIn('assignment_id',$ids)->exists())
-                    throw ValidationException::withMessages(['assignment'=>'Dit vak heeft gekoppelde lesgroepen, vervangingen of andere wijzigingshistoriek. Sluit het vak af in plaats van het definitief te verwijderen.']);
+                // Never break the history of a separate, valid assignment.
+                if (DB::table('student_subject_assignment_events')->where('school_id',$school->id)->whereIn('related_assignment_id',$ids)->whereNotIn('assignment_id',$ids)->exists())
+                    throw ValidationException::withMessages(['assignment'=>'Een andere vaktoewijzing verwijst naar deze historiek. Sluit het vak af in plaats van het definitief te verwijderen.']);
+                // Remove only dependent links of the erroneous assignments, not groups or other pupils.
+                // Future evaluation data must use restricted foreign keys and an explicit deletion guard.
+                DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('student_subject_assignment_id',$ids)->delete();
+                DB::table('teaching_delegations')->where('school_id',$school->id)->whereIn('assignment_id',$ids)->delete();
                 DB::table('student_subject_assignment_events')->where('school_id',$school->id)->whereIn('assignment_id',$ids)->delete();
                 StudentSubjectAssignment::where('school_id',$school->id)->whereIn('id',$ids)->delete();
                 $record->delete();
