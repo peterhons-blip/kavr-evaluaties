@@ -428,4 +428,24 @@ class LessonGroupManagementTest extends TestCase
         $this->post(route('platform.delegations.store'),$base+['scope'=>'groups','group_ids'=>[$g]])->assertSessionHasErrors('school_id');
         $this->travelBack();
     }
+
+    public function test_lesson_group_sorting_defaults_to_subject_and_supports_counts(): void
+    {
+        $a=$this->fixture('SORT-LG');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $one=$this->createGroup($a,'AAA groep');
+        $two=$this->createGroup($a,'ZZZ groep');
+        $subject=EducationSubject::create(['school_id'=>$a['school']->id,'education_domain_id'=>$a['subject']->education_domain_id,'name'=>'Atelier','evaluation_type'=>'kcj','is_active'=>true]);
+        DB::table('lesson_groups')->where('id',$two)->update(['education_subject_id'=>$subject->id]);
+        $this->post(route('school.lesson-groups.roster',['group'=>$one]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
+        $ids=fn($params)=>$this->get(route('school.lesson-groups.index',$params))->assertOk()->viewData('groups')->pluck('id')->all();
+        $this->assertSame([$two,$one],$ids([]));
+        $this->assertSame([$one,$two],$ids(['sort'=>'name','direction'=>'asc']));
+        $this->assertSame([$one,$two],$ids(['sort'=>'count','direction'=>'desc']));
+        $this->assertSame([$two,$one],$ids(['sort'=>'count','direction'=>'asc']));
+        $this->assertSame([$one],$ids(['sort'=>'count','subject_id'=>$a['subject']->id]));
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.lesson-groups.index',['school_id'=>$a['school']->id,'sort'=>'subject','direction'=>'desc']))
+            ->assertOk()->assertSeeInOrder(['AAA groep','ZZZ groep']);
+    }
 }
