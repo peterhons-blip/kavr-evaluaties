@@ -651,7 +651,8 @@
         @endforeach
         @foreach([
             'grades'=>['Graden','▦'],
-            'programs'=>['Studierichtingen','♧'],
+            'subject-years'=>['Leerjaren per vak','▤'],
+                    'programs'=>['Studierichtingen (optioneel)','♧'],
             'options'=>['Opties','⌘'],
             'years'=>['Leerjaren per studierichting','▤'],
         ] as $key=>$nav)
