@@ -184,7 +184,7 @@ form.addEventListener('submit',e=>{
 });
 window.addEventListener('beforeunload',e=>{if(changes.size&&!submitting){e.preventDefault();e.returnValue='';}});
 const preferred=@json(old('matrix_grade',request('matrix_grade')));
-updateGrades(preferred===null?undefined:preferred);
+updateGrades(preferred==='all'?'':(preferred===null?undefined:preferred));
 const previous=@json(old('changes',''));
 if(typeof previous==='string'&&previous){
     try{
