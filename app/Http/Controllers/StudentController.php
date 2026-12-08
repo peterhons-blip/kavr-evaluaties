@@ -14,6 +14,10 @@ use App\Models\SchoolLocation;
 use App\Support\AccessAudit;
 use App\Support\Dko3StudentSpreadsheet;
 use App\Support\SchoolAccess;
+use App\Support\SubjectAssignmentManager;
+use App\Support\SubjectGradeYears;
+use App\Models\StudentSubjectAssignment;
+use App\Models\EducationDomainGrade;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -259,13 +263,27 @@ class StudentController extends Controller
             ->with(['programs.gradeYear.program.domain', 'programs.gradeYear.option',
                 'subjects.subject.domain', 'subjects.assignments.teacher', 'subjects.assignments.location'])]);
         $subjects = EducationSubject::where('school_id', $school->id)
-            ->where('is_active', true)->with('domain')->orderBy('name')->get();
+            ->where('is_active', true)->whereHas('domain',fn($q)=>$q->where('school_id',$school->id)->where('is_active',true))
+            ->with('domain')->orderBy('name')->get();
+        $canManageAssignments=$this->canManageAssignments($request,$school);
+        $teachers=$canManageAssignments?$school->users()->where('users.is_active',true)->wherePivot('is_active',true)
+            ->wherePivotNull('dko3_hidden_at')->orderBy('last_name')->orderBy('first_name')->get():collect();
+        $locations=$canManageAssignments?SchoolLocation::where('school_id',$school->id)->where('is_active',true)->orderBy('name')->get():collect();
+        $domainCodes=EducationDomainGrade::where('school_id',$school->id)->get()->groupBy('education_domain_id')
+            ->map(fn($grades)=>SubjectGradeYears::codes($grades));
+        $configuredCodes=DB::table('education_subject_grade_years')->where('school_id',$school->id)->where('is_active',true)
+            ->get()->groupBy('education_subject_id');
+        $subjectCodes=$subjects->mapWithKeys(fn($s)=>[$s->id=>[
+            'available'=>$domainCodes->get($s->education_domain_id,[]),
+            'configured'=>$configuredCodes->get($s->id,collect())->pluck('grade_code')->all(),
+        ]])->all();
         $gradeYears = EducationGradeYear::where('school_id', $school->id)
             ->with(['program.domain', 'option'])->orderBy('code')->get();
         return view('students.form', $this->base($request, $school) + [
             'student' => $student,
             'gradeYears' => $gradeYears,
             'subjects' => $subjects,
+            'canManageAssignments'=>$canManageAssignments,'teachers'=>$teachers,'locations'=>$locations,'subjectCodes'=>$subjectCodes,
         ]);
     }
 
@@ -279,47 +297,125 @@ class StudentController extends Controller
             ->with('success', 'Leerling bijgewerkt.');
     }
 
-    /** Schoolgebonden handmatige vakinschrijving naast de DKO3-import. */
-    public function storeSubjectEnrollment(Request $request, Student $student): RedirectResponse
+    private function canManageAssignments(Request $request,School $school): bool
     {
-        $school = $this->school($request, 'students.manage');
-        abort_unless((int) $student->school_id === (int) $school->id, 404);
-        $data = $request->validate([
-            'student_school_year_id' => ['required','integer'],
-            'education_subject_id' => ['required','integer'],
-        ]);
-        $schoolYear = StudentSchoolYear::where('school_id', $school->id)
-            ->where('student_id', $student->id)->findOrFail($data['student_school_year_id']);
-        $subject = EducationSubject::where('school_id', $school->id)
-            ->where('is_active', true)->findOrFail($data['education_subject_id']);
-        $enrollment = StudentSubjectEnrollment::firstOrCreate([
-            'student_school_year_id' => $schoolYear->id,
-            'education_subject_id' => $subject->id,
-        ], ['school_id' => $school->id, 'is_active' => true]);
-        if (! $enrollment->is_active) $enrollment->update(['is_active' => true]);
-        AccessAudit::record('student.subject_enrollment.saved', $school, null, [
-            'student_id' => $student->id, 'enrollment_id' => $enrollment->id,
-        ]);
-        return redirect()->route($this->routeName($request, 'edit'),
-            $this->params($request, $school, ['student' => $student->id]))
-            ->with('success', 'Vakinschrijving opgeslagen.');
+        return $school->is_active && ($this->isPlatform($request) ||
+            SchoolAccess::allows($request->user(),$school,'groups.manage') ||
+            SchoolAccess::allows($request->user(),$school,'school.settings'));
     }
 
-    /** Afsluiten zonder verlies van DKO3- of leerlinghistoriek. */
-    public function updateSubjectEnrollment(Request $request, StudentSubjectEnrollment $enrollment): RedirectResponse
+    private function subjectWriteSchool(Request $request): School
     {
-        $school = $this->school($request, 'students.manage');
-        abort_unless((int) $enrollment->school_id === (int) $school->id, 404);
-        $year = StudentSchoolYear::where('school_id', $school->id)
-            ->findOrFail($enrollment->student_school_year_id);
-        $data = $request->validate(['is_active' => ['required','boolean']]);
-        $enrollment->update(['is_active' => (bool) $data['is_active']]);
-        AccessAudit::record('student.subject_enrollment.updated', $school, null, [
-            'student_id' => $year->student_id, 'enrollment_id' => $enrollment->id,
+        if ($this->isPlatform($request)) $request->validate(['school_id'=>['required','integer','min:1']]);
+        $school=$this->school($request,'students.manage');
+        abort_unless($school->is_active,403);
+        if (!$this->isPlatform($request) && $request->filled('school_id')) abort_unless((int)$request->input('school_id')===(int)$school->id,404);
+        return $school;
+    }
+
+    private function subjectReturn(Request $request,School $school,int $studentId,string $message): RedirectResponse
+    {
+        return redirect()->to(route($this->routeName($request,'edit'),$this->params($request,$school,['student'=>$studentId])).'#sf-vakinschrijvingen')
+            ->with('success',$message);
+    }
+
+    /** Add a subject, optionally with a complete lesson assignment. */
+    public function storeSubjectEnrollment(Request $request, Student $student, SubjectAssignmentManager $manager): RedirectResponse
+    {
+        $school=$this->subjectWriteSchool($request);
+        abort_unless((int)$student->school_id===(int)$school->id,404);
+        $data=$request->validate([
+            'student_school_year_id'=>['required','integer','min:1'],
+            'education_subject_id'=>['required','integer','min:1'],
+            'teacher_id'=>['nullable','required_with:location_id,grade_code','integer','min:1'],
+            'location_id'=>['nullable','required_with:teacher_id,grade_code','integer','min:1'],
+            'grade_code'=>['nullable','required_with:teacher_id,location_id','regex:/^[1-4CS]\.[1-9]$/iD'],
+            'restore_ended'=>['nullable','boolean'],
         ]);
-        return redirect()->route($this->routeName($request, 'edit'),
-            $this->params($request, $school, ['student' => $year->student_id]))
-            ->with('success', 'Vakinschrijving bijgewerkt.');
+        $complete=!empty($data['teacher_id']);
+        if ($complete) abort_unless($this->canManageAssignments($request,$school),403);
+        DB::transaction(function()use($school,$student,$data,$complete,$manager){
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            Student::where('school_id',$school->id)->where('is_active',true)->findOrFail($student->id);
+            $year=StudentSchoolYear::where('school_id',$school->id)->where('student_id',$student->id)->findOrFail($data['student_school_year_id']);
+            if ($year->status!=='enrolled') throw ValidationException::withMessages(['assignment'=>'Het schooljaar is afgesloten.']);
+            $subject=EducationSubject::where('school_id',$school->id)->where('is_active',true)
+                ->whereHas('domain',fn($q)=>$q->where('school_id',$school->id)->where('is_active',true))->findOrFail($data['education_subject_id']);
+            $enrollment=StudentSubjectEnrollment::where('school_id',$school->id)->where('student_school_year_id',$year->id)
+                ->where('education_subject_id',$subject->id)->first();
+            if ($enrollment && !$enrollment->is_active) throw ValidationException::withMessages(['assignment'=>'Dit vak is afgesloten. Heropen het eerst bewust in het leerlingendossier.']);
+            if ($complete) {
+                $manager->save($school,$data+['subject_id'=>$subject->id]);
+            } else {
+                if ($enrollment) throw ValidationException::withMessages(['assignment'=>'Dit vak is al gekoppeld. Voeg eventueel volledige lesgegevens toe.']);
+                $enrollment=StudentSubjectEnrollment::create(['school_id'=>$school->id,'student_school_year_id'=>$year->id,
+                    'education_subject_id'=>$subject->id,'is_active'=>true]);
+                AccessAudit::record('student.subject_enrollment.saved',$school,null,['student_id'=>$student->id,'enrollment_id'=>$enrollment->id]);
+            }
+        });
+        return $this->subjectReturn($request,$school,$student->id,$complete?'Vaktoewijzing toegevoegd.':'Vak toegevoegd.');
+    }
+
+    /** Closing ends all current lesson assignments; reopening never restores them silently. */
+    public function updateSubjectEnrollment(Request $request, StudentSubjectEnrollment $enrollment, SubjectAssignmentManager $manager): RedirectResponse
+    {
+        $school=$this->subjectWriteSchool($request);
+        abort_unless((int)$enrollment->school_id===(int)$school->id,404);
+        $data=$request->validate(['is_active'=>['required','boolean']]);
+        $year=DB::transaction(function()use($request,$school,$enrollment,$data,$manager){
+            DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+            $record=StudentSubjectEnrollment::where('school_id',$school->id)->lockForUpdate()->findOrFail($enrollment->id);
+            $year=StudentSchoolYear::where('school_id',$school->id)->findOrFail($record->student_school_year_id);
+            $assignments=StudentSubjectAssignment::where('school_id',$school->id)->where('student_subject_enrollment_id',$record->id)->get();
+            if ($assignments->isNotEmpty()) abort_unless($this->canManageAssignments($request,$school),403);
+            if ($data['is_active']) {
+                Student::where('school_id',$school->id)->where('is_active',true)->findOrFail($year->student_id);
+                if ($year->status!=='enrolled') throw ValidationException::withMessages(['assignment'=>'Het schooljaar is afgesloten.']);
+                EducationSubject::where('school_id',$school->id)->where('is_active',true)
+                    ->whereHas('domain',fn($q)=>$q->where('school_id',$school->id)->where('is_active',true))->findOrFail($record->education_subject_id);
+                // Old inactive enrollments may still have live-looking assignments. Do not silently restore those.
+                if (!$record->is_active) foreach($assignments->whereNull('ended_at') as $assignment) $manager->end($school,$assignment);
+            } else {
+                foreach($assignments->whereNull('ended_at') as $assignment) $manager->end($school,$assignment);
+            }
+            $record->update(['is_active'=>(bool)$data['is_active']]);
+            AccessAudit::record('student.subject_enrollment.updated',$school,null,['student_id'=>$year->student_id,'enrollment_id'=>$record->id]);
+            return $year;
+        });
+        return $this->subjectReturn($request,$school,$year->student_id,$data['is_active']?'Vak heropend. Lesgegevens voeg je bewust opnieuw toe.':'Vak afgesloten. De historiek blijft behouden.');
+    }
+
+    /** Explicit correction of an erroneous import, not an ordinary termination. */
+    public function destroySubjectEnrollment(Request $request, StudentSubjectEnrollment $enrollment): RedirectResponse
+    {
+        $school=$this->subjectWriteSchool($request);
+        abort_unless((int)$enrollment->school_id===(int)$school->id,404);
+        abort_unless($this->canManageAssignments($request,$school),403);
+        $request->validate(['confirm_delete'=>['required','accepted']]);
+        try {
+            $year=DB::transaction(function()use($school,$enrollment){
+                DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
+                $record=StudentSubjectEnrollment::where('school_id',$school->id)->lockForUpdate()->findOrFail($enrollment->id);
+                $year=StudentSchoolYear::where('school_id',$school->id)->findOrFail($record->student_school_year_id);
+                $ids=StudentSubjectAssignment::where('school_id',$school->id)->where('student_subject_enrollment_id',$record->id)->lockForUpdate()->pluck('id');
+                // Protect already used lesson objects and cross-assignment history.
+                if (DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('student_subject_assignment_id',$ids)->exists() ||
+                    DB::table('teaching_delegations')->where('school_id',$school->id)->whereIn('assignment_id',$ids)->exists() ||
+                    DB::table('student_subject_assignment_events')->where('school_id',$school->id)->whereIn('related_assignment_id',$ids)->whereNotIn('assignment_id',$ids)->exists())
+                    throw ValidationException::withMessages(['assignment'=>'Dit vak heeft gekoppelde lesgroepen, vervangingen of andere wijzigingshistoriek. Sluit het vak af in plaats van het definitief te verwijderen.']);
+                DB::table('student_subject_assignment_events')->where('school_id',$school->id)->whereIn('assignment_id',$ids)->delete();
+                StudentSubjectAssignment::where('school_id',$school->id)->whereIn('id',$ids)->delete();
+                $record->delete();
+                // Technical audit only; no removed lesson data or pupil identity in the event.
+                AccessAudit::record('student.subject_enrollment.deleted',$school,null,['assignment_count'=>$ids->count()]);
+                return $year;
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (in_array((string)$e->getCode(),['23000','23503'],true))
+                throw ValidationException::withMessages(['assignment'=>'Dit vak heeft afhankelijke gegevens en kan niet definitief worden verwijderd. Sluit het vak af.']);
+            throw $e;
+        }
+        return $this->subjectReturn($request,$school,$year->student_id,'Foutieve vakinschrijving definitief verwijderd.');
     }
 
     /**
