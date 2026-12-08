@@ -17,6 +17,7 @@ final class SchoolDataQuality
         'invalid_memberships'=>['Ongeldige groepslidmaatschappen','error','lidmaatschappen','Actieve groepsleden waarvan de vaktoewijzing niet meer actief of passend is bij de groep.'],
         'multiple_groups'=>['Vaktoewijzingen in meerdere lesgroepen','error','toewijzingen','Eenzelfde actuele KCJ-toewijzing zit in meer dan één actieve, passende groep.'],
         'grade'=>['Onbekende of ongeldige graad / leerjaar','warning','toewijzingen','Actieve toewijzingen zonder geldige graadcode in de actieve domeinstructuur.'],
+        'subject_grade'=>['Leerjaar niet ingesteld bij vak','warning','toewijzingen','Actieve vaktoewijzingen met een leerjaar dat niet in de bevestigde vakconfiguratie staat. Nog niet ingestelde vakken worden niet als fout aangemerkt.'],
         'goals'=>['Vak- en graadcombinaties zonder leerdoelen','warning','combinaties','Gebruikte vakken en graden waarvoor geen actief toepasselijk leerdoel met actieve kerncompetentie bestaat. Algemene doelen tellen mee.'],
         'parallel'=>['Meerdere leskoppelingen voor hetzelfde vak en leerjaar','info','combinaties','Kan bijvoorbeeld co-teaching of een vervanging zijn. Controleer of dit bewust is; verschillende graden of specialisatie worden niet als dubbel beschouwd.'],
     ];
@@ -93,6 +94,7 @@ final class SchoolDataQuality
             ->join('core_competencies as competency',fn($j)=>$j->on('competency.id','=','goal.core_competency_id')->on('competency.school_id','=','goal.school_id'))
             ->where('goal.school_id',$id)->where('goal.is_active',true)->where('competency.is_active',true)
             ->distinct()->get(['goal.education_domain_id','goal.education_subject_id','goal.grade_code','goal.evaluation_type']);
+        $subjectYears=DB::table('education_subject_grade_years')->where('school_id',$id)->get()->groupBy('education_subject_id');
         $combinations=[];
         foreach ($active as $a) {
             $links=$validByAssignment->get($a->id,collect());
@@ -105,6 +107,9 @@ final class SchoolDataQuality
                 $results['grade'][]=$assignmentRow($a,'Controleer Graden en leerjaren');
                 continue;
             }
+            $configured=$subjectYears->get($a->subject_id,collect());
+            if ($configured->isNotEmpty() && !$configured->contains(fn($record)=>$record->is_active && $record->grade_code===$code))
+                $results['subject_grade'][]=$assignmentRow($a,'Leerjaar niet ingesteld bij dit vak');
             $key=$a->subject_id.'|'.$parts[1].'|'.$a->evaluation_type;
             if (!isset($combinations[$key])) $combinations[$key]=['a'=>$a,'grade'=>$parts[1],'count'=>0];
             $combinations[$key]['count']++;
