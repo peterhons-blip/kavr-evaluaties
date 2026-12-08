@@ -219,9 +219,7 @@
                 @foreach([
                     'grades'=>['Graden','▦'],
                     'subject-years'=>['Leerjaren per vak','▤'],
-                    'programs'=>['Studierichtingen (optioneel)','♧'],
                     'options'=>['Opties','⌘'],
-                    'years'=>['Leerjaren per studierichting','▤'],
                         ] as $key=>$nav)
                     <a class="nav-link {{ request()->routeIs('school.education.programs') && request('section','all')===$key ? 'active' : '' }}"
                        href="{{ route('school.education.programs', ['section'=>$key]) }}"
@@ -235,6 +233,14 @@
                 <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
                 <a class="nav-link {{ request()->routeIs('school.education.goals*') || request()->routeIs('school.education.competencies.*') ? 'active' : '' }}"
                    href="{{ route('school.education.goals') }}"><span class="nav-icon">◎</span> Kerncompetenties en leerdoelen</a>
+                <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
+                @foreach(['programs'=>['Studierichtingen (optioneel)','♧'],'years'=>['Leerjaren per studierichting','▤']] as $key=>$nav)
+                    <a class="nav-link {{ request()->routeIs('school.education.programs') && request('section','all')===$key ? 'active' : '' }}"
+                       href="{{ route('school.education.programs', ['section'=>$key]) }}"
+                       @if(request()->routeIs('school.education.programs') && request('section','all')===$key) aria-current="page" @endif>
+                       <span class="nav-icon">{{ $nav[1] }}</span> {{ $nav[0] }}
+                    </a>
+                @endforeach
             @endif
 
             @if ($schoolCanViewUsers || $schoolCanManageRoles || $schoolCanManageSettings)
