@@ -14,6 +14,13 @@
 </form>
 @endif
 
+@if(in_array($section,['all','subject-years'],true))
+    @include('education.partials.subject-years')
+@endif
+@if(in_array($section,['grades','years'],true))
+    <div class="ed-links"><a class="btn btn-secondary" href="{{ route($platform?'platform.education.programs':'school.education.programs',($platform?['school_id'=>$school->id]:[])+['section'=>'subject-years']) }}">Leerjaren per vak →</a></div>
+@endif
+
 @if(in_array($section, ['all','grades'], true))
 <div class="card ed-section" id="ed-grades">
 <h2>Graden</h2>
@@ -183,7 +190,7 @@
 @endif
 
 @if(in_array($section, ['all','years'], true))
-<details class="card ed-section" id="leerjaren" @if($section==='years') open @endif><summary><span class="ed-summary"><strong>Leerjaren per studierichting</strong><small>Leg vast welke leerjaren bij een studierichting of optie horen, bijvoorbeeld 3.2, 4.1, C.1 of S.2.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
+<details class="card ed-section" id="leerjaren" @if($section==='years') open @endif><summary><span class="ed-summary"><strong>Leerjaren per studierichting</strong><small>Optionele verdere indeling van opleidingen. Voor evaluaties kan je rechtstreeks leerjaren per vak instellen.</small></span><span class="ed-chevron" aria-hidden="true">⌄</span></summary>
 <div class="ed-inner"><p class="ed-help"><strong>Waarvoor dient dit?</strong> Koppel een graad en leerjaar aan de juiste studierichting. De code <strong>3.2</strong> betekent derde graad, tweede leerjaar; <strong>S.1</strong> is het eerste jaar van een specialisatietraject. De bovenliggende domeininstellingen bepalen voorlopig de toegelaten aantallen leerjaren; die kunnen later per studierichting verfijnd worden.</p>
 @if($canManage)<form class="ed-form ed-year-create" method="POST" action="{{ route($platform ? 'platform.education.years.store' : 'school.education.years.store', $platform ? ['school_id'=>$school->id] : []) }}">@csrf
 <label>Opleiding<select name="education_program_id" id="ep-year-program" required><option value="">Kies opleiding</option>@foreach($programs as $program)<option value="{{ $program->id }}">{{ $program->name }}</option>@endforeach</select></label>
