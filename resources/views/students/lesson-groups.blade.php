@@ -2,11 +2,15 @@
 @section('title','Lesgroepen')
 @section('page-title','Lesgroepen')
 @section('content')
+@php
+    $sortUrl=fn($key)=>route($prefix.'index',array_merge(request()->except('page','sort','direction'),$params,['sort'=>$key,'direction'=>$sort===$key&&$direction==='asc'?'desc':'asc']));
+@endphp
 <div class="page-header"><h1>Lesgroepen</h1><p>Klassikale groepen (KCJ) · {{ $school->name }}</p></div>
 <div class="card lg-card">
     <div class="lg-head"><div><h2>Bevestigde lesgroepen</h2><p>{{ $groups->total() }} groepen volgens de filters · {{ $unassigned }} nog niet ingedeelde vaktoewijzingen volgens de gekozen leerkracht, vak, vestiging en schooljaar</p></div>
     @if($school->is_active)<a class="btn" href="{{ route($prefix.'create',$params+['school_year'=>$year]) }}">+ Lesgroep toevoegen</a>@endif</div>
     <form method="GET" action="{{ route($prefix.'index') }}" class="lg-fields">
+        <input type="hidden" name="sort" value="{{ $sort }}"><input type="hidden" name="direction" value="{{ $direction }}">
         @if($platform)<label>Academie<select id="lg-school" name="school_id">@foreach($schools as $choice)<option value="{{ $choice->id }}" @selected($choice->id===$school->id)>{{ $choice->name }}{{ $choice->is_active?'':' (inactief)' }}</option>@endforeach</select></label>@endif
         <label>Schooljaar<select name="school_year">@forelse($years as $choice)<option value="{{ $choice }}" @selected($choice===$year)>{{ $choice }}</option>@empty<option value="">Nog geen schooljaar</option>@endforelse</select></label>
         <label>Zoeken<input name="q" value="{{ $search }}" placeholder="Groep, vak, leerkracht, vestiging"></label>
@@ -16,7 +20,9 @@
         <label>Status<select name="status">@foreach(['active'=>'Actief','archived'=>'Gearchiveerd','all'=>'Alles'] as $value=>$label)<option value="{{ $value }}" @selected($status===$value)>{{ $label }}</option>@endforeach</select></label>
         <button class="btn btn-secondary" type="submit">Filteren</button>
     </form>
-    <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Groep</th><th>Vak / domein</th><th>Leerkracht</th><th>Vestiging</th><th>Lesmoment</th><th>Actuele toewijzingen</th><th>Status</th></tr></thead><tbody>
+    <div class="lg-scroll"><table class="lg-table"><thead><tr>@foreach(['name'=>'Groep','subject'=>'Vak / domein','teacher'=>'Leerkracht','location'=>'Vestiging','moment'=>'Lesmoment','count'=>'Actuele toewijzingen','status'=>'Status'] as $key=>$label)
+        <th scope="col" @if($sort===$key) aria-sort="{{ $direction==='asc'?'ascending':'descending' }}" @endif><a class="lg-sort {{ $sort===$key?'lg-sorted':'' }}" href="{{ $sortUrl($key) }}">{{ $label }} <span aria-hidden="true">{{ $sort===$key?($direction==='asc'?'↑':'↓'):'↕' }}</span></a></th>
+    @endforeach</tr></thead><tbody>
     @forelse($groups as $g)
         <tr><td><a href="{{ route($prefix.'show',$params+['group'=>$g->id]) }}">{{ $g->name }}</a><small>{{ $g->school_year }}</small></td>
         <td>{{ $g->subject_name }}<small>{{ $g->domain_name }}</small></td><td>{{ $g->teacher_last?($g->teacher_last.', '.$g->teacher_first):'Niet beschikbaar' }}</td><td>{{ $g->location_name }}</td>
@@ -30,7 +36,9 @@
     <h2>Groepsvoorstellen uit vaktoewijzingen</h2>
     @if($blocked)<p class="lg-error">{{ $blocked }} nog niet correct ingedeelde vaktoewijzingen hebben een niet-passend bestaand groepslidmaatschap. Controleer en corrigeer eerst de oude groep; daarna worden ze beschikbaar als voorstel.</p>@endif
     <p>Deze {{ $proposals->count() }} combinaties zijn geen officiële DKO3-groepen. Bevestig zelf de samenstelling. Meerdere groepen per combinatie en gemengde graden zijn mogelijk.</p>
-    <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Vak / domein</th><th>Leerkracht</th><th>Vestiging</th><th>Niet ingedeelde toewijzingen</th><th></th></tr></thead><tbody>
+    <div class="lg-scroll"><table class="lg-table"><thead><tr>@foreach(['subject'=>'Vak / domein','teacher'=>'Leerkracht','location'=>'Vestiging','count'=>'Niet ingedeelde toewijzingen'] as $key=>$label)
+        <th scope="col" @if($sort===$key) aria-sort="{{ $direction==='asc'?'ascending':'descending' }}" @endif><a class="lg-sort {{ $sort===$key?'lg-sorted':'' }}" href="{{ $sortUrl($key) }}">{{ $label }} <span aria-hidden="true">{{ $sort===$key?($direction==='asc'?'↑':'↓'):'↕' }}</span></a></th>
+    @endforeach<th></th></tr></thead><tbody>
     @forelse($proposals as $p)
         <tr><td>{{ $p->subject_name }}<small>{{ $p->domain_name }} · {{ $p->school_year }}</small></td><td>{{ $p->teacher_last }}, {{ $p->teacher_first }}</td><td>{{ $p->location_name }}</td><td>{{ $p->n }}</td>
         <td>@if($school->is_active)<a href="{{ route($prefix.'create',$params+['school_year'=>$p->school_year,'education_subject_id'=>$p->subject_id,'teacher_user_id'=>$p->teacher_user_id,'school_location_id'=>$p->school_location_id,'name'=>$p->subject_name.' – '.$p->location_name]) }}">Groep voorbereiden</a>@endif</td></tr>
@@ -38,6 +46,9 @@
     </tbody></table></div>
 </div>
 @include('students.lesson-group-styles')
+@push('styles')
+<style>.lg-table th .lg-sort{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:5px}.lg-table th .lg-sort:hover,.lg-table th .lg-sorted{color:#187f83}.lg-sort span{font-size:12px;opacity:.65}.lg-sorted span{opacity:1}</style>
+@endpush
 @endsection
 @push('scripts')
 <script>
