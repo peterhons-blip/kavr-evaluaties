@@ -119,6 +119,7 @@ class LessonGroupController extends Controller
         $groups=$q->orderBy('g.name')->orderBy('g.id')->paginate(50)->withQueryString();
         $counts=TeachingAssignments::memberships($school)->whereIn('lg.id',$groups->pluck('id'))
             ->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(*) as n')->pluck('n','group_id');
+        $sourceLessons=DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$year)->whereIn('id',$groups->pluck('dko3_lesson_id')->filter())->get()->keyBy('id');
         $recorded=DB::table('lesson_group_members')->where('school_id',$school->id)
             ->whereIn('lesson_group_id',$groups->pluck('id'))->whereNull('ended_at')
             ->groupBy('lesson_group_id')->selectRaw('lesson_group_id, COUNT(*) as n')->pluck('n','lesson_group_id');
@@ -143,7 +144,7 @@ class LessonGroupController extends Controller
             ->count('a.id');
         $blocked=max(0,$pending-$unassigned);
         $schools=$base['platform']?School::orderByDesc('is_active')->orderBy('name')->get():collect();
-        return response()->view('students.lesson-groups', $base+compact('groups','counts','recorded','proposals','unassigned','blocked','years','year','status','search','schools','teacherId','subjectId','locationId','filterTeachers','filterSubjects','filterLocations','sort','direction'))
+        return response()->view('students.lesson-groups', $base+compact('groups','counts','recorded','proposals','unassigned','blocked','years','year','status','search','schools','teacherId','subjectId','locationId','filterTeachers','filterSubjects','filterLocations','sort','direction','sourceLessons'))
             ->header('Cache-Control','private, no-store');
     }
 
@@ -201,6 +202,7 @@ class LessonGroupController extends Controller
     public function show(Request $r,int $group)
     {
         $school=$this->school($r);$base=$this->base($r,$school);$g=$this->record($school,$group);
+        $sourceLesson=$g->dko3_lesson_id?DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$g->school_year)->where('id',$g->dko3_lesson_id)->first():null;
         $subject=EducationSubject::where('school_id',$school->id)->findOrFail($g->education_subject_id);
         $location=SchoolLocation::where('school_id',$school->id)->findOrFail($g->school_location_id);
         $teacher=$school->users()->where('users.id',$g->teacher_user_id)->first();
@@ -215,7 +217,7 @@ class LessonGroupController extends Controller
             ->orderBy('s.last_name')->orderBy('s.first_name')
             ->get(['gm.*','a.grade_code','a.ended_at as assignment_ended','s.last_name','s.first_name','s.dko3_stamnummer']);
         $selected=$members->whereNull('ended_at')->pluck('student_subject_assignment_id')->map(fn($id)=>(int)$id)->all();
-        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected'))->header('Cache-Control','private, no-store');
+        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson'))->header('Cache-Control','private, no-store');
     }
 
     public function update(Request $r,int $group)
