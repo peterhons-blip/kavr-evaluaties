@@ -163,10 +163,11 @@ class StaffTeachingController extends Controller
         $members=(clone $membership)->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(*) as n')->pluck('n','group_id');
         $recorded=DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('lesson_group_id',$groups->pluck('id'))->whereNull('ended_at')
             ->groupBy('lesson_group_id')->selectRaw('lesson_group_id, COUNT(*) as n')->pluck('n','lesson_group_id');
+        $lessonSchedule=\App\Support\Dko3LessonSynchronizer::timetable(\App\Support\Dko3LessonSynchronizer::lessonRows($active));
         $counts['groups']=$groups->count();
         $counts['invalid_memberships']=max(0,$recorded->sum()-$members->sum());
         $counts['multiple_groups']=(clone $membership)->select('a.id')->groupBy('a.id')->havingRaw('COUNT(*) > 1')->get()->count();
-        return response()->view('students.staff-teaching',compact('layout','platform','prefix','person','school','schools','params','years','year','counts','combinations','pending','groups','members','recorded'))
+        return response()->view('students.staff-teaching',compact('layout','platform','prefix','person','school','schools','params','years','year','counts','combinations','pending','groups','members','recorded','lessonSchedule'))
             ->header('Cache-Control','private, no-store');
     }
 }
