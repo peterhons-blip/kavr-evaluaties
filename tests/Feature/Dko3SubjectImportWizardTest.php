@@ -325,6 +325,14 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->assertDatabaseCount('lesson_group_members',3);
         $this->assertDatabaseHas('dko3_lessons',['school_id'=>$school->id,'source_id'=>'500','schedule'=>'vr  18:45-19:45 en 20:00-22:00 (wekelijks)']);
         $this->get(route('school.lesson-groups.index'))->assertOk()->assertSee('18:45-19:45 en 20:00-22:00');
+        $this->get(route('school.students.edit',['student'=>$one->id]))->assertOk()->assertSee('18:45-19:45 en 20:00-22:00');
+        $this->get(route('school.staff-teaching.show',['user'=>$teacher->id]))->assertOk()->assertSee('Lesrooster uit DKO3')->assertSee('18:45-19:45 en 20:00-22:00');
+        $this->actingAs($teacher)->withSession(['active_school_id'=>$school->id])
+            ->get(route('school.my-teaching.index'))->assertOk()->assertSee('Lesrooster uit DKO3')->assertSee('18:45-19:45 en 20:00-22:00');
+        $this->get(route('school.my-teaching.index',['view'=>'students']))->assertOk()->assertSee('18:45-19:45 en 20:00-22:00');
+        $unrelated=$this->member($school,'teacher');
+        $this->actingAs($unrelated)->withSession(['active_school_id'=>$school->id])
+            ->get(route('school.my-teaching.index'))->assertOk()->assertDontSee('18:45-19:45 en 20:00-22:00');
         $this->assertNull(\App\Support\Dko3LessonSynchronizer::singleMeeting('volgende les: za 19/12 19:30-21:30')['weekday']);
     }
 }
