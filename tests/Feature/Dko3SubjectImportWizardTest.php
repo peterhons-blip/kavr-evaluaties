@@ -266,4 +266,65 @@ class Dko3SubjectImportWizardTest extends TestCase
         $groups=$this->wizardGroups($again,$school,5);
         $this->assertNull($groups[array_key_first($groups)]['target']);
     }
+
+    public function test_new_worklists_use_person_ids_and_import_real_lessons_with_mixed_years_and_subjects(): void
+    {
+        $school=$this->academy('WORKLIST');
+        $admin=$this->member($school,'school_admin');
+        $teacher=$this->member($school,'teacher',['first_name'=>'Robin','last_name'=>'Docent']);
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        EducationDomainGrade::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'grade_code'=>'2','label'=>'Graad 2','years_youth'=>4,'years_adult'=>3,'is_active'=>true]);
+        $subject=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Muziekleer','evaluation_type'=>'kcj','is_active'=>true]);
+        $other=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Muziekatelier','evaluation_type'=>'kcj','is_active'=>true]);
+        $location=SchoolLocation::create(['school_id'=>$school->id,'name'=>'Vestiging A','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $file=UploadedFile::fake()->createWithContent('leerlingen.csv',"stamnummer;naam;voornaam;roepnaam;persoonid;domein\n00011;Test;Anna;An;101;Muziek\n00012;Test;Anna;Anna;102;Muziek\n");
+        $this->post(route('school.students.preview'),['file'=>$file,'school_year'=>'2026-2027'])->assertOk();
+        $this->post(route('school.students.commit'),['token'=>session('student_import_token'),'confirm'=>'1'])->assertSessionHasNoErrors();
+        $one=Student::where('school_id',$school->id)->where('dko3_stamnummer','00011')->firstOrFail();
+        $two=Student::where('school_id',$school->id)->where('dko3_stamnummer','00012')->firstOrFail();
+        $this->assertSame('101',$one->dko3_person_id);
+        $this->assertSame('An',$one->preferred_name);
+        $makeFile=function($schedule='wo 15:15-17:15 (wekelijks)'){
+            $header='stamnummer;naam;voornaam;persoonid;domein;vaknaam;vakofficilenaam;vakcode;graadleerjaar;lesid;vestigingsplaats;benamingles;lokaal;lesmomenten;klasleerkracht;alleleerkrachtenzonderinterims;alleleerkrachtenmetinterims';
+            $rows=[
+                "00011;Test;Anna;101;Muziek;Muziekleer;Muziekleer;00000101;2.1;500;Vestiging A;Gemengde groep;L1;$schedule;Docent, Robin;Docent, Robin;Docent, Robin",
+                "00012;Test;Anna;102;Muziek;Muziekleer;Muziekleer;00000101;2.2;500;Vestiging A;Gemengde groep;L1;$schedule;Docent, Robin;Docent, Robin;Docent, Robin",
+                "00011;Test;Anna;101;Muziek;Muziekatelier;Muziekatelier;00000102;2.1;500;Vestiging A;Gemengde groep;L1;$schedule;Docent, Robin;Docent, Robin;Docent, Robin",
+            ];
+            return UploadedFile::fake()->createWithContent('lessen.csv',$header."\n".implode("\n",$rows)."\n");
+        };
+        $import=function($schedule=null) use($makeFile,$school){
+            $file=$schedule===null?$makeFile():$makeFile($schedule);
+            $this->post(route('school.education.wizard.start'),['file'=>$file,'school_year'=>'2026-2027'])->assertSessionHasNoErrors();
+            $draft=Dko3SubjectImportDraft::where('status','draft')->firstOrFail();
+            foreach([1,2,3,4,5] as $step)$this->submit($draft,$step);
+            $this->assertSame(6,$draft->fresh()->stage);
+            $review=$this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('DKO3-lessen en lesgroepen');
+            $plan=$review->viewData('plan');
+            $this->assertSame([],$plan['issues']);
+            $this->post(route('school.education.wizard.commit',['draft'=>$draft->id]),['revision'=>$draft->fresh()->revision,'plan_hash'=>$plan['hash'],'confirm'=>'1'])->assertSessionHasNoErrors();
+            return $plan;
+        };
+        $plan=$import();
+        $this->assertSame(1,$plan['counts']['lessons_new']);
+        $this->assertSame(2,$plan['counts']['lesson_groups_new']);
+        $this->assertSame(3,$plan['counts']['lesson_members_new']);
+        $this->assertDatabaseCount('dko3_lessons',1);
+        $this->assertDatabaseCount('dko3_lesson_assignments',3);
+        $this->assertDatabaseCount('lesson_groups',2);
+        $this->assertDatabaseCount('lesson_group_members',3);
+        $this->assertDatabaseCount('student_subject_assignments',3);
+        $this->assertDatabaseHas('lesson_groups',['education_subject_id'=>$subject->id,'weekday'=>3,'starts_at'=>'15:15:00','ends_at'=>'17:15:00']);
+        $this->assertDatabaseHas('student_subject_enrollments',['student_school_year_id'=>StudentSchoolYear::where('student_id',$two->id)->value('id'),'education_subject_id'=>$subject->id,'grade'=>'2.2']);
+        $plan=$import('vr  18:45-19:45 en 20:00-22:00 (wekelijks)');
+        $this->assertSame(1,$plan['counts']['lessons_updated']);
+        $this->assertSame(0,$plan['counts']['lesson_groups_new']);
+        $this->assertSame(0,$plan['counts']['lesson_members_new']);
+        $this->assertDatabaseCount('lesson_groups',2);
+        $this->assertDatabaseCount('lesson_group_members',3);
+        $this->assertDatabaseHas('dko3_lessons',['school_id'=>$school->id,'source_id'=>'500','schedule'=>'vr  18:45-19:45 en 20:00-22:00 (wekelijks)']);
+        $this->get(route('school.lesson-groups.index'))->assertOk()->assertSee('18:45-19:45 en 20:00-22:00');
+        $this->assertNull(\App\Support\Dko3LessonSynchronizer::singleMeeting('volgende les: za 19/12 19:30-21:30')['weekday']);
+    }
 }
