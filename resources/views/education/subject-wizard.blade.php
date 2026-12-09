@@ -15,7 +15,7 @@
     </section>
     @endif
     <section class="card wiz-card">
-        <h2>Nieuwe import starten</h2><p>Gebruik DKO3 → Lijsten → Alle vakken. Verwachte kolommen: leerling, vak, graad, vestigingsplaats, leerkracht.</p>
+        <h2>Nieuwe import starten</h2><p>Gebruik de DKO3-werklijst Artelynx – Lessen met één lijn per les. Importeer eerst de leerlingenwerklijst. De oude Alle vakken-export blijft ondersteund.</p>
         <form class="wiz-upload" method="POST" action="{{ route($routePrefix.'start',$params) }}" enctype="multipart/form-data">
             @csrf
             <label>Schooljaar<input name="school_year" required pattern="20[0-9]{2}-20[0-9]{2}" value="{{ old('school_year','2026-2027') }}"></label>
@@ -23,7 +23,7 @@
             <button type="submit" class="btn">Bestand controleren</button>
         </form>
     </section>
-    <section class="card wiz-card"><h2>Hoe werkt de wizard?</h2><div class="wiz-flow">@foreach($steps as $number=>$title)<span>{{ $number }}. {{ $title }}</span>@endforeach</div><p>Bevestigde nieuwe vestigingen, vakken en leerjaren worden per stap aangemaakt. Leerlinginschrijvingen en leerkrachttoewijzingen worden pas bij de eindbevestiging opgeslagen. Annuleren laat reeds aangemaakte stamgegevens behouden.</p><p>De export bevat geen stamnummers, klasnummers of studierichtingen. Dubbelzinnige personen en trajecten worden daarom niet blind gekoppeld.</p></section>
+    <section class="card wiz-card"><h2>Hoe werkt de wizard?</h2><div class="wiz-flow">@foreach($steps as $number=>$title)<span>{{ $number }}. {{ $title }}</span>@endforeach</div><p>Bevestigde nieuwe vestigingen, vakken en leerjaren worden per stap aangemaakt. Leerlinginschrijvingen en leerkrachttoewijzingen worden pas bij de eindbevestiging opgeslagen. Annuleren laat reeds aangemaakte stamgegevens behouden.</p><p>De nieuwe werklijst gebruikt stamnummer én persoon-ID, vakcode en les-ID. Lesmomenten en lokalen worden bewaard. Lesgroepen worden bij de eindbevestiging gekoppeld; afwijkende bestaande groepsindelingen vragen controle.</p></section>
 @else
     <section class="card wiz-card">
         <div class="wiz-head"><div><h2>Import {{ $draft->school_year }}</h2><p>{{ number_format($rowCount,0,',','.') }} exportregels · stap {{ $step }} van {{ count($steps) }}</p></div><a class="btn btn-secondary" href="{{ route($routePrefix.'index',$params) }}">Opslaan en later verder</a></div>
@@ -155,6 +155,7 @@
                             <select name="answers[{{ $key }}][choice]" class="wiz-choice">
                                 <option value="">Maak een keuze…</option>
                                 @foreach($catalog[$step===1?'locations':'subjects'] as $model)
+                                @continue(isset($g['candidateIds']) && !in_array((string)$model->id,$g['candidateIds'],true))
                                 <option value="{{ $model->id }}" @selected(old('answers.'.$key.'.choice')==(string)$model->id)>{{ $step===2?$catalog['domains']->get($model->education_domain_id)->name.' · ':'' }}{{ $model->name }}{{ $step===2 && $model->discipline?' · '.$model->discipline:'' }}{{ $step===2?' · '.strtoupper($model->evaluation_type):'' }}</option>
                                 @endforeach
                                 @if($step===2 || $canCreateLocations)<option value="create" @selected(old('answers.'.$key.'.choice')==='create')>Nieuw {{ $step===1?'vestigingsplaats':'vak' }} aanmaken</option>@endif
@@ -163,7 +164,7 @@
                         <div class="wiz-create">
                             <label>Naam<input name="answers[{{ $key }}][name]" maxlength="{{ $step===1?150:200 }}" value="{{ old('answers.'.$key.'.name',$g['name']) }}"></label>
                             @if($step===2)
-                            <label>Domein<select name="answers[{{ $key }}][domain]"><option value="">Kies domein</option>@foreach($catalog['domains'] as $domain)<option value="{{ $domain->id }}" @selected(old('answers.'.$key.'.domain')==$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
+                            <label>Domein<select name="answers[{{ $key }}][domain]"><option value="">Kies domein</option>@foreach($catalog['domains'] as $domain)<option value="{{ $domain->id }}" @selected(old('answers.'.$key.'.domain',isset($g['row']['domain']) && \App\Support\Dko3SubjectImportWizard::norm($domain->name)===\App\Support\Dko3SubjectImportWizard::norm($g['row']['domain'])?$domain->id:null)==$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
                             <label>Evaluatievorm<select name="answers[{{ $key }}][type]"><option value="">Kies ICJ/KCJ</option><option value="icj" @selected(old('answers.'.$key.'.type')==='icj')>ICJ</option><option value="kcj" @selected(old('answers.'.$key.'.type')==='kcj')>KCJ</option></select></label>
                             <label>Discipline (optioneel)<input name="answers[{{ $key }}][discipline]" maxlength="120" value="{{ old('answers.'.$key.'.discipline') }}"></label>
                             @endif
@@ -228,6 +229,17 @@
                 <div><small>Nieuwe schooljaarinschrijvingen</small><strong>{{ $counts['school_years'] }}</strong></div>
                 <div><small>Nieuwe trajectinschrijvingen</small><strong>{{ $counts['programs'] }}</strong></div>
             </div>
+            @if(($counts['lessons_new']??0)+($counts['lessons_updated']??0)+($counts['lesson_groups_new']??0)+($counts['lesson_groups_existing']??0)+($counts['lesson_groups_adopted']??0)+($counts['lesson_groups_review']??0)>0)
+                <div class="wiz-notice"><strong>DKO3-lessen en lesgroepen</strong>
+                    <p>{{ $counts['lessons_new'] }} nieuwe lessen · {{ $counts['lessons_updated'] }} gewijzigde bronlessen · {{ $counts['lesson_groups_new'] }} nieuwe KCJ-groepen · {{ $counts['lesson_groups_existing'] }} bestaande gekoppelde groepen · {{ $counts['lesson_groups_adopted'] }} exact overeenkomende bestaande groepen · {{ $counts['lesson_members_new'] }} nieuwe groepsleden.</p>
+                    <p>Les-ID, roostertekst, lokaal en leerkrachten worden bewaard. Een les met meerdere vakken krijgt afzonderlijke vakgebonden evaluatiegroepen. Ontbrekende groepsleden in de export worden niet automatisch verwijderd ({{ $counts['lesson_members_preserved'] }} behouden).</p>
+                    @if($plan['lessonWarnings']??[])
+                        <details open><summary>{{ count($plan['lessonWarnings']) }} groepsindelingen te controleren</summary>
+                            @foreach($plan['lessonWarnings'] as $warning)<p class="wiz-orange">{{ $warning }}</p>@endforeach
+                        </details>
+                    @endif
+                </div>
+            @endif
             <div class="wiz-notice"><strong>Leerjaren per vak automatisch aanvullen</strong>
                 <p>{{ $counts['subject_years_added'] }} nieuwe en {{ $counts['subject_years_reactivated'] }} eerder uitgevinkte leerjaarkoppelingen worden aangevinkt bij de definitieve import. Andere leerjaren blijven ongewijzigd. Overgeslagen beëindigde toewijzingen tellen niet mee.</p>
             </div>
@@ -250,7 +262,7 @@
                         $state=$plan['rowStates'][$row['source_line']]??'existing';
                     @endphp
                     <tr><td>{{ $row['source_line'] }}</td><td>{{ $student->last_name }}, {{ $student->first_name }}<small>{{ $student->dko3_stamnummer }}</small></td>
-                    <td>{{ $subject->name }}<small>{{ $catalog['domains']->get($row['domain_id'])->name }} · {{ strtoupper($subject->evaluation_type) }}</small></td>
+                    <td>{{ $subject->name }}<small>{{ $catalog['domains']->get($row['domain_id'])->name }} · {{ strtoupper($subject->evaluation_type) }}</small>@if(isset($row['source']))<small>Les {{ $row['source']['lesson_id'] }} · {{ $row['source']['schedule'] }}{{ $row['source']['room']?' · '.$row['source']['room']:'' }}</small>@endif</td>
                     <td>{{ $row['grade_code'] }}<small>{{ $program?$program->name.($option?' · '.$option->name:''):'Rechtstreekse leerjaarkoppeling' }}</small></td>
                     <td>{{ $teacher->last_name }}, {{ $teacher->first_name }}</td><td>{{ $catalog['locations']->get($row['location_id'])->name }}</td>
                     <td class="{{ $state==='new'?'wiz-green':'' }}">{{ ['new'=>'Toevoegen','existing'=>'Bestaand','duplicate'=>'Dubbel in bestand','ended'=>'Beëindigd · overslaan','conflict'=>'Nieuwe combinatie · controleren'][$state] }}</td></tr>
