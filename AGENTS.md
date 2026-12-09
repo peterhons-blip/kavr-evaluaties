@@ -174,3 +174,7 @@ Zie PROJECT_CONTEXT.md > Vervangingen en co-teaching. Gebruik TeachingDelegation
 ## Correctie foutieve vakimport (8 december 2026)
 
 Expliciete, bevestigde definitieve verwijdering van een foutieve vakinschrijving is een uitzondering op de gewone lifecycle (afsluiten). Gebruik StudentController::destroySubjectEnrollment met schoollock, tenant-scoping en behoud van overige lesobjecten. Geen automatische deletions bij import. Toekomstige evaluatiegegevens moeten verwijdering blokkeren via expliciete guard en restrictieve FK. DKO3 dubbele namen: uitsluitend unieke actuele lescombinatie binnen hetzelfde schooljaar herkennen, nooit naam-only alias; meerdere identieke regels of kandidaten blijven handmatig. Zie PROJECT_CONTEXT.md.
+
+## DKO3-werklijsten (9 december 2026)
+
+Zie PROJECT_CONTEXT.md > DKO3-werklijsten. Twee exports na personeelsimport; nieuwe leslijst strikt stamnummer + persoon-ID, vakcode + school, bronles-ID + schooljaar. `Dko3LessonSynchronizer` houdt echte bronlessen apart van vakgebonden KCJ-evaluatiegroepen. Bij gemengde vakken bronles niet dupliceren; behoud individuele leerjaarcode. Geen impliciete verplaatsing/verwijdering van eerdere groepsleden of automatische toegang op basis van vrije tekst met leerkrachten/interims. Bewaar origineel lesmoment, projecteer alleen enkelvoudig wekelijks moment. Lesroosters lezen via actieve schoolgebonden en geautoriseerde assignmentquery; toekomstige evaluaties blijven assignmentgebonden. Geen persoonsgegevens in fixtures/Git. Tests Dko3SubjectImportWizardTest.
