@@ -51,9 +51,16 @@
             <div><small>Geblokkeerd</small><strong class="{{ count($blocked)?'wiz-red':'' }}">{{ count($blocked) }}</strong></div>
         </div>
         @if($step===1)<p>Gebruik bestaande vestigingen. Ontbrekende vestigingen kunnen met hun naam worden aangemaakt; adresgegevens vul je indien nodig later aan in Vestigingsplaatsen.</p>@endif
-        @if($step===2)<p>Maak alleen ontbrekende vakken aan en kies zelf het juiste domein en ICJ/KCJ. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>@endif
+        @if($step===2)<p>Maak alleen ontbrekende vakken aan. Bij de nieuwe werklijst worden het domein en de aanbevolen evaluatievorm uit de officiële vaknaam voorgesteld. Controleer deze; bestaande evaluatievormen worden niet stilzwijgend aangepast. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>
+            @php $typeMismatches=collect($groups)->filter(fn($g)=>$g['typeMismatch']??false); @endphp
+            @if($typeMismatches->isNotEmpty())
+                <details class="wiz-notice" open><summary>{{ $typeMismatches->count() }} bestaande vakken met afwijkende evaluatievorm</summary>
+                    @foreach($typeMismatches as $g)<p class="wiz-orange">{{ $g['name'] }} · {{ $g['row']['official_subject'] }} · voorgesteld: {{ strtoupper($g['suggestedType']) }} · bestaande koppeling: {{ $wizard->label(2,$g,$catalog) }}. Controleer het vakbeheer indien nodig.</p>@endforeach
+                </details>
+            @endif
+        @endif
         @if($step===3)<p>Geldige leerjaarcodes uit DKO3 worden automatisch herkend. Je hoeft geen studierichting te kiezen. Controleer alleen ontbrekende of ongeldige graden en bevestig het overzicht om verder te gaan.</p>@endif
-        @if(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk gecontroleerd. @if($step===5) Een unieke bestaande actieve koppeling voor hetzelfde vak, leerjaar, leerkracht, vestiging en schooljaar wordt herkend. Controleer deze hieronder; bij twijfel blijft een keuze verplicht. @endif Ontbrekende of inactieve dossiers moeten eerst via het gewone beheer worden gecontroleerd.</p>@endif
+        @if($step===5 && isset($draft->payload['rows'][0]['number']))<p>Leerlingen worden uitsluitend gekoppeld op stamnummer én persoon-ID. Ontbrekende of afwijkende dossiers moet je eerst via de leerlingenwerklijst bijwerken.</p>@elseif(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk gecontroleerd. @if($step===5) Een unieke bestaande actieve koppeling voor hetzelfde vak, leerjaar, leerkracht, vestiging en schooljaar wordt herkend. Controleer deze hieronder; bij twijfel blijft een keuze verplicht. @endif Ontbrekende of inactieve dossiers moeten eerst via het gewone beheer worden gecontroleerd.</p>@endif
         @if($step===5 && $remembered)<p class="wiz-green">{{ count($remembered) }} eerder gekoppelde lescombinaties bij leerlingen met dezelfde naam herkend.</p>@endif
         @if($step===1)
             <a class="wiz-link" target="_blank" rel="noopener" href="{{ route($platform?'platform.schools.locations.index':'school.locations.index',$platform?['school'=>$school->id]:[]) }}">Vestigingsplaatsen beheren ↗</a>
@@ -165,7 +172,7 @@
                             <label>Naam<input name="answers[{{ $key }}][name]" maxlength="{{ $step===1?150:200 }}" value="{{ old('answers.'.$key.'.name',$g['name']) }}"></label>
                             @if($step===2)
                             <label>Domein<select name="answers[{{ $key }}][domain]"><option value="">Kies domein</option>@foreach($catalog['domains'] as $domain)<option value="{{ $domain->id }}" @selected(old('answers.'.$key.'.domain',isset($g['row']['domain']) && \App\Support\Dko3SubjectImportWizard::norm($domain->name)===\App\Support\Dko3SubjectImportWizard::norm($g['row']['domain'])?$domain->id:null)==$domain->id)>{{ $domain->name }}</option>@endforeach</select></label>
-                            <label>Evaluatievorm<select name="answers[{{ $key }}][type]"><option value="">Kies ICJ/KCJ</option><option value="icj" @selected(old('answers.'.$key.'.type')==='icj')>ICJ</option><option value="kcj" @selected(old('answers.'.$key.'.type')==='kcj')>KCJ</option></select></label>
+                            <label>Evaluatievorm<select name="answers[{{ $key }}][type]"><option value="">Kies ICJ/KCJ</option><option value="icj" @selected(old('answers.'.$key.'.type',$g['suggestedType']??'')==='icj')>ICJ</option><option value="kcj" @selected(old('answers.'.$key.'.type',$g['suggestedType']??'')==='kcj')>KCJ</option></select></label>
                             <label>Discipline (optioneel)<input name="answers[{{ $key }}][discipline]" maxlength="120" value="{{ old('answers.'.$key.'.discipline') }}"></label>
                             @endif
                         </div>
