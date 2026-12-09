@@ -53,6 +53,7 @@
         <p class="stt-muted">ICJ-leerlingen hebben geen lesgroep nodig. KCJ-toewijzingen mogen tijdelijk nog niet ingedeeld zijn; bevestig de echte groepen voordat klassikaal geëvalueerd wordt.</p>
     </div>
 </div>
+@include('students.partials.dko3-timetable')
 <div class="card stt-card">
     <div class="stt-head"><h2>Vakken en vestigingen</h2><a class="btn btn-secondary" href="{{ route($prefix.'.assignments.index',$assignmentParams) }}">Alle actieve vaktoewijzingen</a></div>
     <div class="stt-scroll"><table class="stt-table"><thead><tr><th>Vak / domein</th><th>Vestiging</th><th>Type</th><th>Leerlingen</th><th>Toewijzingen</th><th>Groepsindeling</th></tr></thead><tbody>
