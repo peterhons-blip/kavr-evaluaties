@@ -32,13 +32,12 @@ final class Dko3LessonSynchronizer
         $subjects=DB::table('education_subjects')->where('school_id',$school->id)->whereIn('id',array_unique(array_column($rows,'subject_id')))->get()->keyBy('id');
         $assignments=TeachingAssignments::base($school)->where('y.school_year',$year)->get(['a.id','a.ended_at','s.id as student_id','v.id as subject_id','a.teacher_user_id','a.school_location_id','a.grade_code'])
             ->keyBy(fn($a)=>$this->identity($a->student_id,$a->subject_id,$a->teacher_user_id,$a->school_location_id,$a->grade_code));
-        $existing=DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$year)->get()->keyBy('source_id');
+        $existing=DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$year)->orderBy('id')->get()->keyBy('source_id');
         $groups=DB::table('lesson_groups')->where('school_id',$school->id)->where('school_year',$year)->orderBy('id')->get()->keyBy('id');
         $members=DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('lesson_group_id',$groups->keys())->orderBy('id')->get();
         $byGroup=$members->groupBy('lesson_group_id');
         $byAssignment=$members->whereNull('ended_at')->groupBy('student_subject_assignment_id');
         $sourceLinks=DB::table('dko3_lesson_assignments')->where('school_id',$school->id)->whereIn('dko3_lesson_id',$existing->pluck('id'))->orderBy('id')->get();
-        $linksBySource=$sourceLinks->groupBy('dko3_lesson_id');
         $assignmentSources=[];
         foreach($rows as $r){
             $s=$r['source'];$id=$s['lesson_id'];$subject=$subjects->get($r['subject_id']);
@@ -104,11 +103,12 @@ final class Dko3LessonSynchronizer
         $plan=$this->plan($school,$year,$rows);
         if ($plan['issues']) throw ValidationException::withMessages(['wizard'=>implode(' ',$plan['issues'])]);
         if (!$plan['sources']) return;
-        $sources=[];
+        $sources=[];$previousSources=[];
         foreach($plan['sources'] as $sourceId=>$meta){
             $key=['school_id'=>$school->id,'school_year'=>$year,'source_id'=>(string)$sourceId];
             $old=DB::table('dko3_lessons')->where($key)->first();
             if ($old) {
+                $previousSources[$sourceId]=$old;
                 if (collect($meta)->contains(fn($value,$k)=>(string)$old->$k!==(string)$value))
                     DB::table('dko3_lessons')->where($key)->update($meta+['updated_at'=>now()]);
                 $sources[$sourceId]=$old->id;
@@ -139,7 +139,14 @@ final class Dko3LessonSynchronizer
                 // Preserve manually maintained name and meeting details when adopting an exact roster.
                 DB::table('lesson_groups')->where('school_id',$school->id)->where('id',$id)->update(['dko3_lesson_id'=>$sourceId,'updated_at'=>now()]);
             } else {
-                // Existing local groups remain editable. Source schedule is separately visible and current.
+                // Refresh imported legacy timing only if nobody has manually changed it.
+                $previous=$previousSources[$g['source_id']]??null;
+                $record=DB::table('lesson_groups')->where('school_id',$school->id)->where('id',$id)->first();
+                if ($previous && $record) {
+                    $before=self::singleMeeting($previous->schedule);
+                    if (collect($before)->every(fn($value,$key)=>(string)$record->$key===(string)$value))
+                        DB::table('lesson_groups')->where('school_id',$school->id)->where('id',$id)->update($meeting+['updated_at'=>now()]);
+                }
             }
             $existingMembers=DB::table('lesson_group_members')->where('school_id',$school->id)->where('lesson_group_id',$id)->pluck('student_subject_assignment_id')->flip();
             $new=[];
