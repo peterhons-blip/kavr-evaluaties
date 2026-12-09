@@ -5,6 +5,16 @@
 <div class="page-header"><h1>{{ $g->name }}</h1><p>{{ $g->school_year }} · {{ $subject->name }} · {{ $teacher?->full_name??'Leerkracht niet beschikbaar' }} · {{ $location->name }}</p></div>
 @if(session('success'))<div class="card lg-success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="card lg-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+@if($sourceLesson)
+<div class="card lg-card">
+    <h2>DKO3-bronles</h2>
+    <p>Les-ID {{ $sourceLesson->source_id }}@if($sourceLesson->name) · {{ $sourceLesson->name }}@endif</p>
+    <p><strong>Lesmomenten:</strong> {{ $sourceLesson->schedule }} @if($sourceLesson->room) · <strong>Lokaal:</strong> {{ $sourceLesson->room }} @endif</p>
+    @if($sourceLesson->teachers_regular)<p><strong>Leerkrachten zonder interims:</strong> {{ $sourceLesson->teachers_regular }}</p>@endif
+    @if($sourceLesson->teachers_current)<p><strong>Leerkrachten met interims:</strong> {{ $sourceLesson->teachers_current }}</p>@endif
+    <p>Het originele rooster wordt bij een nieuwe import bijgewerkt. De lokale groepsgegevens hieronder blijven afzonderlijk bewerkbaar.</p>
+</div>
+@endif
 <div class="card lg-card">
     <div class="lg-head"><h2>Groepsgegevens</h2><a class="btn btn-secondary" href="{{ route($prefix.'index',$params+['school_year'=>$g->school_year]) }}">Terug naar overzicht</a></div>
     @if($g->archived_at || !$school->is_active)
