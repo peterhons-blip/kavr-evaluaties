@@ -14,6 +14,8 @@ class Student extends Model
     protected $fillable = [
         'school_id',
         'dko3_stamnummer',
+        'dko3_person_id',
+        'preferred_name',
         'first_name',
         'last_name',
         'is_active',
