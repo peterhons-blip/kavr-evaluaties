@@ -16,6 +16,7 @@ final class Dko3SubjectImportWizard
     }
 
     private function key(string $text): string { return hash('sha256',$text); }
+    private function subjectKey(array $row): string { return isset($row['subject_code'])?'code:'.$row['subject_code']:self::norm($row['subject']); }
     private function fail(string $message): never { throw ValidationException::withMessages(['wizard'=>$message]); }
 
     /** Active, tenant-scoped catalogues. Hidden and inactive staff cannot be assigned. */
@@ -82,7 +83,7 @@ final class Dko3SubjectImportWizard
         foreach($payload['rows'] as $row){
             $name=self::norm($row['student']);
             if (!$ambiguous->has($name)) continue;
-            $subject=$payload['maps'][2][$this->key(self::norm($row['subject']))]??null;
+            $subject=$payload['maps'][2][$this->key($this->subjectKey($row))]??null;
             $location=$payload['maps'][1][$this->key(self::norm($row['location']))]??null;
             $teacher=$teacherByLine[$row['line']]??null;
             if (!$subject || !$location || !$teacher || !$cat['subjects']->has((int)$subject) || !$cat['locations']->has((int)$location)
@@ -133,6 +134,7 @@ final class Dko3SubjectImportWizard
                 $matches=$cat['subjects']->filter(fn ($s)=>$s->discipline && self::norm($s->name.' ('.$s->discipline.')')===$norm);
             }
             if ($stage===2 && isset($row['subject_code'])) {
+                $norm=$this->subjectKey($row);
                 $domainMatches=$cat['domains']->filter(fn($d)=>self::norm($d->name)===self::norm($row['domain']))->keys();
                 $coded=$cat['subjects']->filter(fn($s)=>$domainMatches->contains($s->education_domain_id) && (string)$s->code===$row['subject_code']);
                 $matches=$coded->isNotEmpty()?$coded:$matches->filter(fn($s)=>$domainMatches->contains($s->education_domain_id));
@@ -144,7 +146,7 @@ final class Dko3SubjectImportWizard
             }
             $subjectId=null;
             if ($stage===3) {
-                $subjectId=$payload['maps'][2][$this->key(self::norm($row['subject']))]??null;
+                $subjectId=$payload['maps'][2][$this->key($this->subjectKey($row))]??null;
                 $norm=$subjectId.'|'.strtoupper($row['grade']);
             } elseif (in_array($stage,[4,5],true) && $matches->count()>1) {
                 $norm.='|row:'.$row['line'];
@@ -213,7 +215,7 @@ final class Dko3SubjectImportWizard
                     $g['name']=$row['student'].' · '.$row['number'];
                     $student=$matches->first();
                     $g['candidateIds']=$student&&$models->has($student->id)?[(string)$student->id]:[];
-                    if (!$student || !$models->has($student->id) || ($student->dko3_person_id && $student->dko3_person_id!==$row['person_id'])) {
+                    if (!$student || !$models->has($student->id) || ((string)$student->dko3_person_id!==$row['person_id'])) {
                         $g['target']=null;$g['blocked']='Stamnummer of persoon-ID ontbreekt, is inactief of conflicteert. Importeer eerst de leerlingenwerklijst en controleer het dossier.';
                     }
                 }
@@ -221,6 +223,12 @@ final class Dko3SubjectImportWizard
                     $g['domain']=$row['domain'];
                     $g['candidateIds']=$cat['subjects']->filter(fn($s)=>self::norm($cat['domains']->get($s->education_domain_id)->name)===self::norm($row['domain']) && (!$s->code || (string)$s->code===$row['subject_code']))->pluck('id')->map(fn($id)=>(string)$id)->all();
                     if ($g['target']!==null && !in_array($g['target'],$g['candidateIds'],true)) $g['target']=null;
+                    if (!$g['target']) {
+                        // Explicit code aliases have priority over historical name aliases; both must respect the exported domain.
+                        $alias=$cat['aliases']->get('subject_code|'.$this->key($row['subject_code']))
+                            ??$cat['aliases']->get('subject|'.$this->key(self::norm($row['subject'])));
+                        if ($alias && in_array((string)$alias->target_id,$g['candidateIds'],true)) $g['target']=(string)$alias->target_id;
+                    }
                 }
                 if (in_array($stage,[4,5],true) && $matches->count()>1) {
                     $g['candidateIds']=$matches->filter(fn ($m)=>$models->has($m->id))->pluck('id')->map(fn ($id)=>(string)$id)->all();
@@ -322,7 +330,7 @@ final class Dko3SubjectImportWizard
             }
             $map[$key]=$choice;
             // Do not remember identity aliases for people across separate imports.
-            if (in_array($stage,[1,2],true)) {
+            if (in_array($stage,[1,2],true) && !($stage===2 && isset($g['row']['subject_code']))) {
                 DB::table('dko3_subject_import_aliases')->updateOrInsert(
                     ['school_id'=>$school->id,'kind'=>$stage===1?'location':'subject','source_hash'=>$this->key(self::norm($g['name']))],
                     ['target_id'=>(int)$choice,'created_at'=>now(),'updated_at'=>now()]);
@@ -331,6 +339,24 @@ final class Dko3SubjectImportWizard
         foreach ($groups as $key=>$g) if ($g['target']!==null && !isset($map[$key])) $map[$key]=(string)$g['target'];
         $payload['maps'][$stage]=$map;
         $fresh=$this->groups($stage,$payload,$this->catalog($school),$year);
+        if ($stage===2) {
+            // Remember code-specific choices, including automatically recognized legacy subjects.
+            $used=[];
+            foreach($fresh as $key=>$g) {
+                if (!isset($g['row']['subject_code']) || $g['target']===null) continue;
+                $code=$g['row']['subject_code'];$target=(int)$g['target'];
+                if (isset($used[$target]) && $used[$target]!==$code)
+                    $this->fail('Verschillende DKO3-vakcodes verwijzen naar hetzelfde vak. Maak afzonderlijke vakken aan of controleer de catalogus.');
+                $used[$target]=$code;
+            }
+            foreach($fresh as $g) {
+                if (!isset($g['row']['subject_code']) || $g['target']===null) continue;
+                $code=$g['row']['subject_code'];$target=(int)$g['target'];
+                DB::table('dko3_subject_import_aliases')->updateOrInsert(
+                    ['school_id'=>$school->id,'kind'=>'subject_code','source_hash'=>$this->key($code)],
+                    ['target_id'=>$target,'created_at'=>now(),'updated_at'=>now()]);
+            }
+        }
         if ($stage===3 && $gradeOnlyAll) {
             foreach ($fresh as $key=>$g) {
                 if ($g['target']===null && isset($g['choices']['only'])) {
@@ -451,7 +477,7 @@ final class Dko3SubjectImportWizard
         $lessonPlan=app(Dko3LessonSynchronizer::class)->plan($school,$year,array_values(array_filter($rows,fn($row)=>!in_array($row['source_line'],$protectedRows,true))));
         $counts=array_merge($counts,$lessonPlan['counts']);
         $issues=array_values(array_unique(array_merge($issues,$lessonPlan['issues'])));
-        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts,$subjectYears,$lessonPlan],JSON_THROW_ON_ERROR))];
+        return ['counts'=>$counts,'issues'=>$issues,'lessonWarnings'=>$lessonPlan['warnings'],'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts,$subjectYears,$lessonPlan],JSON_THROW_ON_ERROR))];
     }
 
     public function commit(School $school,string $year,array $rows): void
