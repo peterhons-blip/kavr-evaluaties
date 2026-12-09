@@ -265,6 +265,7 @@ class StudentController extends Controller
         $subjects = EducationSubject::where('school_id', $school->id)
             ->where('is_active', true)->whereHas('domain',fn($q)=>$q->where('school_id',$school->id)->where('is_active',true))
             ->with('domain')->orderBy('name')->get();
+        $lessonSchedules=\App\Support\Dko3LessonSynchronizer::lessonRows(\App\Support\TeachingAssignments::active(\App\Support\TeachingAssignments::base($school))->where('s.id',$student->id))->groupBy('assignment_id');
         $canManageAssignments=$this->canManageAssignments($request,$school);
         $teachers=$canManageAssignments?$school->users()->where('users.is_active',true)->wherePivot('is_active',true)
             ->wherePivotNull('dko3_hidden_at')->orderBy('last_name')->orderBy('first_name')->get():collect();
@@ -283,7 +284,7 @@ class StudentController extends Controller
             'student' => $student,
             'gradeYears' => $gradeYears,
             'subjects' => $subjects,
-            'canManageAssignments'=>$canManageAssignments,'teachers'=>$teachers,'locations'=>$locations,'subjectCodes'=>$subjectCodes,
+            'canManageAssignments'=>$canManageAssignments,'teachers'=>$teachers,'locations'=>$locations,'subjectCodes'=>$subjectCodes,'lessonSchedules'=>$lessonSchedules,
         ]);
     }
 
