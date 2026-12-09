@@ -25,14 +25,21 @@ final class Dko3StudentSpreadsheet
                     if ($key === $alias) $map[$field] = $col;
                 }
             }
-            if (count($map) === 3) { $headers = $map; $headerIndex = $index; break; }
+            if (count($map) === 3) {
+                foreach($row as $col=>$value){
+                    $key=preg_replace('/[^a-z]/','',mb_strtolower(trim((string)$value)));
+                    if ($key==='persoonid') $map['dko3_person_id']=$col;
+                    if ($key==='roepnaam') $map['preferred_name']=$col;
+                }
+                $headers=$map;$headerIndex=$index;break;
+            }
         }
         if ($headers === null) throw ValidationException::withMessages([
             'file' => 'DKO3-kolommen stamnummer, naam en voornaam niet gevonden.',
         ]);
         $rows = [];
         $errors = [];
-        $seen = [];
+        $seen = [];$seenPersons=[];
         foreach (array_slice($raw, $headerIndex + 1, null, true) as $index => $line) {
             $field = static fn (string $key): string => trim((string) ($line[$headers[$key]] ?? ''));
             $id = $field('dko3_stamnummer');
@@ -50,7 +57,20 @@ final class Dko3StudentSpreadsheet
                 continue;
             }
             $seen[$id] = true;
-            $rows[] = ['dko3_stamnummer' => $id, 'first_name' => $first, 'last_name' => $last];
+            $item=['dko3_stamnummer'=>$id,'first_name'=>$first,'last_name'=>$last];
+            if (isset($headers['dko3_person_id'])) {
+                $person=$field('dko3_person_id');
+                if (!preg_match('/^[0-9]{1,32}$/D',$person)||isset($seenPersons[$person])) {
+                    $errors[]='Rij '.($index+1).': ongeldig of dubbel persoon-ID.';continue;
+                }
+                $seenPersons[$person]=true;$item['dko3_person_id']=$person;
+            }
+            if (isset($headers['preferred_name'])) {
+                $preferred=$field('preferred_name');
+                if (mb_strlen($preferred)>150) {$errors[]='Rij '.($index+1).': roepnaam te lang.';continue;}
+                $item['preferred_name']=$preferred?:null;
+            }
+            $rows[]=$item;
         }
         if (count($rows) === 0) $errors[] = 'Geen leerlingen gevonden.';
         return ['rows' => $rows, 'errors' => array_slice($errors, 0, 30), 'total_errors' => count($errors)];
