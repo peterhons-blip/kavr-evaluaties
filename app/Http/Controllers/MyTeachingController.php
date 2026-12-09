@@ -77,6 +77,8 @@ class MyTeachingController extends Controller
                     ->get(['a.id','s.first_name','s.last_name','a.grade_code']);
             }
         }
+        $lessonSchedule=collect();$lessonSchedules=collect();
+        if ($canStudents && $view==='overview') $lessonSchedule=\App\Support\Dko3LessonSynchronizer::timetable(\App\Support\Dko3LessonSynchronizer::lessonRows($base));
         $students=null;$subjects=collect();$locations=collect();$groupLinks=collect();
         if ($canStudents && $view==='students') {
             $subjects=(clone $base)->select('v.id','v.name','v.discipline')->distinct()->orderBy('v.name')->orderBy('v.discipline')->get();
@@ -90,8 +92,10 @@ class MyTeachingController extends Controller
             }
             $students=$query->select('a.id','a.teacher_user_id','a.grade_code','s.first_name','s.last_name','v.name as subject_name','v.discipline','v.evaluation_type','d.name as domain_name','l.name as location_name')
                 ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('v.name')->orderBy('a.id')->paginate(50)->withQueryString();
+            $lessonSchedules=\App\Support\Dko3LessonSynchronizer::lessonRows((clone $base)->whereIn('a.id',$students->pluck('id')))->groupBy('assignment_id');
             if ($canGroups) $groupLinks=(clone $membership)->whereIn('a.id',$students->pluck('id'))->get(['a.id as assignment_id','lg.id as group_id','lg.name as group_name'])->groupBy('assignment_id');
         }
+        $sourceLessons=DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$year)->whereIn('id',$groups->pluck('dko3_lesson_id')->filter())->get()->keyBy('id');
         $grants=TeachingDelegations::grants($school,$person)->where('td.school_year',$year)->get();
         $groupGrants=$grants->whereNotNull('group_id')->keyBy('group_id');
         $individualGrants=$grants->whereNotNull('assignment_id')->keyBy('assignment_id');
@@ -101,6 +105,6 @@ class MyTeachingController extends Controller
         $teachingRoute=$preview?($platform?'platform.teaching.preview':'school.teaching.preview'):'school.my-teaching.index';
         $teachingParams=$preview?(['user'=>$person->id]+($platform?['school_id'=>$school->id]:[])):[];
         $teachingBack=$preview?route(($platform?'platform':'school').'.staff-teaching.show',$teachingParams):route('dashboard');
-        return response()->view('school.my-teaching',compact('school','person','view','year','years','counts','groups','group','groupMembers','groupCounts','students','subjects','locations','groupLinks','groupGrants','individualGrants','canStudents','canGroups','filters','teachingMode','teachingPerson','teachingPreview','teachingRoute','teachingParams','teachingBack'))->header('Cache-Control','private, no-store');
+        return response()->view('school.my-teaching',compact('school','person','view','year','years','counts','groups','group','groupMembers','groupCounts','students','subjects','locations','groupLinks','groupGrants','individualGrants','canStudents','canGroups','filters','teachingMode','teachingPerson','teachingPreview','teachingRoute','teachingParams','teachingBack','lessonSchedule','lessonSchedules','sourceLessons'))->header('Cache-Control','private, no-store');
     }
 }
