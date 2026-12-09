@@ -483,6 +483,20 @@ class StudentController extends Controller
         ]);
     }
 
+    private function validateImportedStudentIds(School $school,array $rows): void
+    {
+        $withIds=array_filter($rows,fn($row)=>isset($row['dko3_person_id']));
+        if (!$withIds) return;
+        $existing=Student::withTrashed()->where('school_id',$school->id)->get();
+        $byNumber=$existing->keyBy('dko3_stamnummer');$byPerson=$existing->whereNotNull('dko3_person_id')->keyBy('dko3_person_id');
+        foreach($withIds as $row){
+            $number=$row['dko3_stamnummer'];$person=$row['dko3_person_id'];$student=$byNumber->get($number);
+            if (($student?->dko3_person_id && $student->dko3_person_id!==$person) ||
+                ($byPerson->has($person) && $byPerson->get($person)->dko3_stamnummer!==$number))
+                throw ValidationException::withMessages(['file'=>'Stamnummer en DKO3-persoon-ID verwijzen naar verschillende dossiers. Controleer het leerlingenbestand.']);
+        }
+    }
+
     public function importForm(Request $request): View
     {
         $school = $this->school($request, 'students.manage');
@@ -526,6 +540,7 @@ class StudentController extends Controller
         $existing = Student::where('school_id', $school->id)
             ->whereIn('dko3_stamnummer', array_column($rows, 'dko3_stamnummer'))
             ->get()->keyBy('dko3_stamnummer');
+        $this->validateImportedStudentIds($school,$rows);
         $stats = [
             'total' => count($rows),
             'new' => count($rows) - $existing->count(),
@@ -584,6 +599,7 @@ class StudentController extends Controller
         }
         $result = DB::transaction(function () use ($school, $rows, $schoolYear) {
             DB::table('schools')->where('id', $school->id)->lockForUpdate()->first();
+            $this->validateImportedStudentIds($school,$rows);
             $created = 0;
             $updated = 0;
             foreach ($rows as $row) {
@@ -592,7 +608,7 @@ class StudentController extends Controller
                     ->where('dko3_stamnummer', $row['dko3_stamnummer'])->first();
                 if ($student) {
                     // Manueel gedeactiveerde leerlingen blijven inactief.
-                    $student->update(['first_name' => $row['first_name'], 'last_name' => $row['last_name']]);
+                    $student->update(array_diff_key($row,['dko3_stamnummer'=>true]));
                     $updated++;
                 } else {
                     $student = $school->students()->create($row + ['is_active' => true]);
