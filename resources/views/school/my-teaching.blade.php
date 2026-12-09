@@ -48,7 +48,7 @@
             <button class="btn" type="submit">Filteren</button><a class="btn btn-secondary" href="{{ $url(['view'=>'students']) }}">Wissen</a>
         </form>
         <p>{{ $students->total() }} vaktoewijzingen · Een leerling kan meerdere vakken of graden volgen.</p>
-        <div class="mt-scroll"><table class="mt-table"><thead><tr><th>Leerling</th><th>Vak / domein</th><th>Graad</th><th>Vestiging</th><th>Type</th>@if($canGroups)<th>Lesgroep</th>@endif</tr></thead><tbody>
+        <div class="mt-scroll"><table class="mt-table"><thead><tr><th>Leerling</th><th>Vak / domein</th><th>Graad</th><th>Vestiging</th><th>Lesmoment</th><th>Type</th>@if($canGroups)<th>Lesgroep</th>@endif</tr></thead><tbody>
         @forelse($students as $row)
             <tr><td><strong>{{ $row->last_name }}, {{ $row->first_name }}</strong>
             @if((int)$row->teacher_user_id!==(int)$person->id)
@@ -56,16 +56,17 @@
                 @if($grant)<small class="mt-warn">{{ $grant->kind==='replacement'?'Vervanging':'Co-teaching' }} · t/m {{ \Illuminate\Support\Carbon::parse($grant->ends_on)->format('d/m/Y') }}</small>
                 @else<small class="mt-warn">Gedeelde lesgroep</small>@endif
             @endif</td><td>{{ $row->subject_name }}{{ $row->discipline?' · '.$row->discipline:'' }}<small>{{ $row->domain_name }}</small></td>
-            <td>{{ $row->grade_code }}</td><td>{{ $row->location_name }}</td><td>{{ strtoupper($row->evaluation_type) }}</td>
+            <td>{{ $row->grade_code }}</td><td>{{ $row->location_name }}</td><td>@forelse($lessonSchedules->get($row->id,collect()) as $lesson)<div>{{ $lesson->schedule }}@if($lesson->room)<small>{{ $lesson->room }}</small>@endif</div>@empty—@endforelse</td><td>{{ strtoupper($row->evaluation_type) }}</td>
             @if($canGroups)<td>@if($row->evaluation_type==='icj')Individueel @else
                 @forelse($groupLinks->get($row->id,collect()) as $link)<a href="{{ $url(['view'=>'groups','group_id'=>$link->group_id]) }}">{{ $link->group_name }}</a>@if(!$loop->last)<small>Meerdere groepen · controle nodig</small>@endif
                 @empty<span class="mt-warn">Nog in te delen</span>@endforelse
             @endif</td>@endif</tr>
-        @empty<tr><td colspan="{{ $canGroups?6:5 }}" class="mt-empty">Geen leerlingen volgens deze filters.</td></tr>@endforelse
+        @empty<tr><td colspan="{{ $canGroups?7:6 }}" class="mt-empty">Geen leerlingen volgens deze filters.</td></tr>@endforelse
         </tbody></table></div>
         {{ $students->links('vendor.pagination.artelynx') }}
     @elseif($group)
-        <p>{{ $group->subject_name }}{{ $group->discipline?' · '.$group->discipline:'' }} · {{ $group->location_name }} · {{ $days[$group->weekday]??'Geen lesdag ingevuld' }} @if($group->starts_at){{ substr($group->starts_at,0,5) }} – {{ substr($group->ends_at,0,5) }}@endif</p>
+        @php $source=$sourceLessons->get($group->dko3_lesson_id); @endphp
+        <p>{{ $group->subject_name }}{{ $group->discipline?' · '.$group->discipline:'' }} · {{ $group->location_name }} · @if($source){{ $source->schedule }}@if($source->room) · {{ $source->room }}@endif @else {{ $days[$group->weekday]??'Geen lesdag ingevuld' }} @if($group->starts_at){{ substr($group->starts_at,0,5) }} – {{ substr($group->ends_at,0,5) }}@endif @endif</p>
         <a class="btn btn-secondary" href="{{ $url(['view'=>'groups']) }}">Terug naar mijn lesgroepen</a>
         @if($canStudents)
             <h3 class="mt-subhead">Leerlingen ({{ $groupMembers->count() }} toewijzingen)</h3>
@@ -76,6 +77,7 @@
         @else<p>Je hebt geen recht om leerlinggegevens te bekijken.</p>@endif
     @endif
 </div>
+@if($view==='overview' && $canStudents)@include('students.partials.dko3-timetable')@endif
 @if($canGroups && ($view==='overview'||($view==='groups'&&!$group)))
 <div class="card mt-card">
     <div class="mt-head"><h2>Mijn lesgroepen</h2>@if($view==='overview')<a class="btn btn-secondary" href="{{ $url(['view'=>'groups']) }}">Alle lesgroepen</a>@endif</div>
@@ -85,7 +87,8 @@
             <strong>{{ $g->name }}</strong>
             @if($grant=$groupGrants->get($g->id))<small class="mt-warn">{{ $grant->kind==='replacement'?'Vervanging':'Co-teaching' }} · t/m {{ \Illuminate\Support\Carbon::parse($grant->ends_on)->format('d/m/Y') }}</small>@endif
             <span>{{ $g->subject_name }}{{ $g->discipline?' · '.$g->discipline:'' }}</span>
-            <small>{{ $g->location_name }} · {{ $days[$g->weekday]??'Lesdag niet ingesteld' }} @if($g->starts_at){{ substr($g->starts_at,0,5) }}–{{ substr($g->ends_at,0,5) }}@endif</small>
+            @php $source=$sourceLessons->get($g->dko3_lesson_id); @endphp
+            <small>{{ $g->location_name }} · @if($source){{ $source->schedule }}@if($source->room) · {{ $source->room }}@endif @else {{ $days[$g->weekday]??'Lesdag niet ingesteld' }} @if($g->starts_at){{ substr($g->starts_at,0,5) }}–{{ substr($g->ends_at,0,5) }}@endif @endif</small>
             @if($canStudents)<small>{{ $groupCounts->get($g->id,0) }} actieve vaktoewijzingen</small>@endif
         </a>
         @empty<p>Nog geen bevestigde lesgroepen voor jou in dit schooljaar.</p>@endforelse
