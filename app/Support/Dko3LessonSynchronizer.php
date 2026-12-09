@@ -23,6 +23,27 @@ final class Dko3LessonSynchronizer
         return ['weekday'=>array_search(strtolower($m[1]),['ma','di','wo','do','vr','za','zo'],true)+1,'starts_at'=>$m[2].':00','ends_at'=>$m[3].':00'];
     }
 
+    /** Read schedules only from an already authorized, active assignment query. */
+    public static function lessonRows(\Illuminate\Database\Query\Builder $assignments): \Illuminate\Support\Collection
+    {
+        return (clone $assignments)
+            ->join('dko3_lesson_assignments as dla',fn($j)=>$j->on('dla.assignment_id','=','a.id')->on('dla.school_id','=','a.school_id'))
+            ->join('dko3_lessons as dl',fn($j)=>$j->on('dl.id','=','dla.dko3_lesson_id')->on('dl.school_id','=','a.school_id')
+                ->on('dl.school_year','=','y.school_year')->on('dl.teacher_user_id','=','a.teacher_user_id')->on('dl.school_location_id','=','a.school_location_id'))
+            ->orderBy('dl.id')->get(['a.id as assignment_id','s.id as student_id','dl.id as lesson_id','dl.source_id','dl.name','dl.schedule','dl.room','v.name as subject_name','l.name as location_name']);
+    }
+
+    /** Source lesson overview (one row per actual lesson; mixed subjects are kept together). */
+    public static function timetable(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        return $rows->groupBy('lesson_id')->map(function($set){
+            $first=$set->first();
+            return ['name'=>$first->name,'source_id'=>$first->source_id,'schedule'=>$first->schedule,'room'=>$first->room,
+                'location'=>$first->location_name,'subjects'=>$set->pluck('subject_name')->unique()->sort()->implode(' · '),
+                'students'=>$set->pluck('student_id')->unique()->count(),'sort'=>self::singleMeeting($first->schedule)];
+        })->sortBy(fn($r)=>sprintf('%02d|%s|%s',$r['sort']['weekday']??8,$r['sort']['starts_at']??'99:99:99',$r['schedule']))->values();
+    }
+
     public function plan(School $school,string $year,array $rows): array
     {
         $counts=['lessons_new'=>0,'lessons_updated'=>0,'lesson_groups_new'=>0,'lesson_groups_existing'=>0,'lesson_groups_adopted'=>0,'lesson_members_new'=>0,'lesson_groups_review'=>0,'lesson_members_preserved'=>0];
