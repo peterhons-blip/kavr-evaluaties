@@ -41,6 +41,9 @@
                         <a class="sf-link" href="{{ route($pfx.'.assignments.edit',$scope+['assignment'=>$assignment->id]) }}">Bewerken</a>
                     @endif
                 </div>
+                @foreach($lessonSchedules->get($assignment->id,collect()) as $lesson)
+                    <small>DKO3-les {{ $lesson->source_id }} · {{ $lesson->schedule }} @if($lesson->room) · {{ $lesson->room }} @endif</small>
+                @endforeach
             @empty<small class="sf-muted">Nog geen lesgegevens gekoppeld.</small>@endforelse
           </div>
           <div class="sf-vak-actions">
