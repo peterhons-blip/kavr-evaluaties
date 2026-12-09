@@ -223,12 +223,15 @@ final class Dko3SubjectImportWizard
                     $g['domain']=$row['domain'];
                     $g['candidateIds']=$cat['subjects']->filter(fn($s)=>self::norm($cat['domains']->get($s->education_domain_id)->name)===self::norm($row['domain']) && (!$s->code || (string)$s->code===$row['subject_code']))->pluck('id')->map(fn($id)=>(string)$id)->all();
                     if ($g['target']!==null && !in_array($g['target'],$g['candidateIds'],true)) $g['target']=null;
-                    if (!$g['target']) {
-                        // Explicit code aliases have priority over historical name aliases; both must respect the exported domain.
-                        $alias=$cat['aliases']->get('subject_code|'.$this->key($row['subject_code']))
-                            ??$cat['aliases']->get('subject|'.$this->key(self::norm($row['subject'])));
+                    $codeAlias=$cat['aliases']->get('subject_code|'.$this->key($row['subject_code']));
+                    if ($codeAlias) {
+                        // A confirmed code identity takes precedence over a later name change.
+                        $g['target']=in_array((string)$codeAlias->target_id,$g['candidateIds'],true)?(string)$codeAlias->target_id:null;
+                    } elseif (!$g['target']) {
+                        $alias=$cat['aliases']->get('subject|'.$this->key(self::norm($row['subject'])));
                         if ($alias && in_array((string)$alias->target_id,$g['candidateIds'],true)) $g['target']=(string)$alias->target_id;
                     }
+                    $g['suggestedType']=DkoEvaluationType::forSubjectName($row['official_subject']);
                 }
                 if (in_array($stage,[4,5],true) && $matches->count()>1) {
                     $g['candidateIds']=$matches->filter(fn ($m)=>$models->has($m->id))->pluck('id')->map(fn ($id)=>(string)$id)->all();
@@ -248,6 +251,9 @@ final class Dko3SubjectImportWizard
                 } else {
                     $g['target']=null; $g['automatic']=false;
                 }
+            }
+            if ($stage===2 && isset($g['suggestedType']) && $g['target']!==null) {
+                $g['typeMismatch']=$cat['subjects']->get((int)$g['target'])?->evaluation_type!==$g['suggestedType'];
             }
             $groups[$key]=$g;
         }
