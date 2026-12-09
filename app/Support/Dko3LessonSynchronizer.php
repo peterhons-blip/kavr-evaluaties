@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\School;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Source lessons are independent of subject-specific KCJ evaluation groups. */
+final class Dko3LessonSynchronizer
+{
+    private function identity($student,$subject,$teacher,$location,$grade): string
+    {
+        return implode('|',[$student,$subject,$teacher,$location,strtoupper((string)$grade)]);
+    }
+
+    /** Only project an unambiguous single weekly meeting into the legacy fields. */
+    public static function singleMeeting(string $schedule): array
+    {
+        $empty=['weekday'=>null,'starts_at'=>null,'ends_at'=>null];
+        if (!preg_match('/^(ma|di|wo|do|vr|za|zo)\s+([0-2]\d:[0-5]\d)-([0-2]\d:[0-5]\d)\s+\(wekelijks\)$/iu',trim($schedule),$m)) return $empty;
+        if ($m[2]>='24:00'||$m[3]>='24:00'||$m[2]>=$m[3]) return $empty;
+        return ['weekday'=>array_search(strtolower($m[1]),['ma','di','wo','do','vr','za','zo'],true)+1,'starts_at'=>$m[2].':00','ends_at'=>$m[3].':00'];
+    }
+
+    public function plan(School $school,string $year,array $rows): array
+    {
+        $counts=['lessons_new'=>0,'lessons_updated'=>0,'lesson_groups_new'=>0,'lesson_groups_existing'=>0,'lesson_groups_adopted'=>0,'lesson_members_new'=>0,'lesson_groups_review'=>0,'lesson_members_preserved'=>0];
+        $rows=array_values(array_filter($rows,fn($r)=>isset($r['source']['lesson_id'])));
+        if (!$rows) return ['counts'=>$counts,'issues'=>[],'warnings'=>[],'sources'=>[],'groups'=>[],'snapshot'=>[]];
+        $sources=[];$wanted=[];$issues=[];$warnings=[];
+        $subjects=DB::table('education_subjects')->where('school_id',$school->id)->whereIn('id',array_unique(array_column($rows,'subject_id')))->get()->keyBy('id');
+        $assignments=TeachingAssignments::base($school)->where('y.school_year',$year)->get(['a.id','a.ended_at','s.id as student_id','v.id as subject_id','a.teacher_user_id','a.school_location_id','a.grade_code'])
+            ->keyBy(fn($a)=>$this->identity($a->student_id,$a->subject_id,$a->teacher_user_id,$a->school_location_id,$a->grade_code));
+        $existing=DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$year)->get()->keyBy('source_id');
+        $groups=DB::table('lesson_groups')->where('school_id',$school->id)->where('school_year',$year)->orderBy('id')->get()->keyBy('id');
+        $members=DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('lesson_group_id',$groups->keys())->orderBy('id')->get();
+        $byGroup=$members->groupBy('lesson_group_id');
+        $byAssignment=$members->whereNull('ended_at')->groupBy('student_subject_assignment_id');
+        $sourceLinks=DB::table('dko3_lesson_assignments')->where('school_id',$school->id)->whereIn('dko3_lesson_id',$existing->pluck('id'))->orderBy('id')->get();
+        $linksBySource=$sourceLinks->groupBy('dko3_lesson_id');
+        $assignmentSources=[];
+        foreach($rows as $r){
+            $s=$r['source'];$id=$s['lesson_id'];$subject=$subjects->get($r['subject_id']);
+            if (!$subject) {$issues[]='Een vak uit de lessenexport is niet meer beschikbaar.';continue;}
+            $metadata=['school_location_id'=>(int)$r['location_id'],'teacher_user_id'=>(int)$r['teacher_id'],
+                'name'=>$s['lesson_name']?:null,'room'=>$s['room']?:null,'schedule'=>$s['schedule'],
+                'teachers_regular'=>$s['teachers_regular']?:null,'teachers_current'=>$s['teachers_current']?:null];
+            if (isset($sources[$id]) && $sources[$id]!==$metadata) $issues[]='Les-ID '.$id.': de gekoppelde leerkracht of vestiging verschilt per rij.';
+            $sources[$id]=$metadata;
+            $identity=$this->identity($r['student_id'],$r['subject_id'],$r['teacher_id'],$r['location_id'],$r['grade_code']);
+            if ($subject->evaluation_type!=='kcj') continue;
+            $key=$id.'|'.$r['subject_id'];
+            $wanted[$key]['source_id']=$id;$wanted[$key]['subject_id']=(int)$r['subject_id'];
+            $wanted[$key]['identities'][$identity]=$assignments->get($identity)?->id;
+            $assignmentSources[$identity][$key]=true;
+        }
+        foreach($sources as $id=>$meta){
+            $old=$existing->get($id);
+            if (!$old) $counts['lessons_new']++;
+            elseif (collect($meta)->contains(fn($value,$key)=>(string)$old->$key!==(string)$value)) $counts['lessons_updated']++;
+        }
+        $actions=[];$used=[];
+        foreach($wanted as $key=>$w){
+            $id=$w['source_id'];$meta=$sources[$id];$old=$existing->get($id);
+            $subject=$subjects->get($w['subject_id']);
+            $ids=collect($w['identities'])->filter(fn($v)=>$v!==null)->map(fn($v)=>(int)$v)->values()->all();
+            $linked=$old?$groups->first(fn($g)=>(int)$g->dko3_lesson_id===(int)$old->id&&(int)$g->education_subject_id===$w['subject_id']):null;
+            $overlaps=collect($ids)->flatMap(fn($aid)=>$byAssignment->get($aid,collect()))->pluck('lesson_group_id')->unique()
+                ->map(fn($gid)=>$groups->get($gid))->filter(fn($g)=>$g&&!$g->archived_at);
+            $matching=fn($g)=>(int)$g->education_subject_id===$w['subject_id']&&(int)$g->teacher_user_id===$meta['teacher_user_id']&&(int)$g->school_location_id===$meta['school_location_id'];
+            $group=$linked;$action=$linked?'existing':'new';$reason=null;
+            if ($linked && ($linked->archived_at||!$matching($linked))) $reason='bestaande groep is gearchiveerd of leerkracht/vestiging gewijzigd';
+            if (!$linked && $overlaps->count()===1) {
+                $candidate=$overlaps->first();
+                $roster=$byGroup->get($candidate->id,collect())->whereNull('ended_at')->pluck('student_subject_assignment_id')->map(fn($n)=>(int)$n)->all();
+                if (!$candidate->dko3_lesson_id && $matching($candidate) && count($ids)===count($w['identities']) && !array_diff($roster,$ids) && !array_diff($ids,$roster)) {
+                    $group=$candidate;$action='adopted';
+                } else $reason='leerlingen zitten al in een andere of afwijkende groep';
+            } elseif (!$linked && $overlaps->count()>1) $reason='leerlingen zitten al in meerdere groepen';
+            if ($group && $overlaps->contains(fn($g)=>(int)$g->id!==(int)$group->id)) $reason='leerlingen zitten ook in een andere groep';
+            if ($group && isset($used[$group->id])) $reason='dezelfde bestaande groep past bij meer dan één DKO3-les';
+            foreach(array_keys($w['identities']) as $identity) if (count($assignmentSources[$identity])>1) $reason='dezelfde vaktoewijzing komt in meerdere DKO3-lessen voor';
+            if ($reason) {
+                $counts['lesson_groups_review']++;
+                $warnings[]='Les-ID '.$id.' · '.$subject->name.': '.$reason.'. Brongegevens worden opgeslagen, groepsindeling blijft ongewijzigd.';
+                continue;
+            }
+            if ($group) $used[$group->id]=true;
+            $roster=$group?$byGroup->get($group->id,collect()):collect();
+            $historical=$roster->keyBy('student_subject_assignment_id');
+            $counts['lesson_members_preserved']+=$roster->whereNull('ended_at')->filter(fn($m)=>!in_array((int)$m->student_subject_assignment_id,$ids,true))->count();
+            $counts['lesson_members_new']+=collect($w['identities'])->filter(fn($aid)=>$aid===null||!$historical->has($aid))->count();
+            $counts['lesson_groups_'.$action]++;
+            $actions[$key]=['source_id'=>$id,'subject_id'=>$w['subject_id'],'group_id'=>$group?->id,'action'=>$action,'identities'=>array_keys($w['identities'])];
+        }
+        return ['counts'=>$counts,'issues'=>array_values(array_unique($issues)),'warnings'=>$warnings,'sources'=>$sources,'groups'=>$actions,
+            'snapshot'=>[$existing->values()->all(),$groups->values()->all(),$members->all(),$sourceLinks->all()]];
+    }
+
+    /** Must be called under the wizard's school lock and final transaction. */
+    public function commit(School $school,string $year,array $rows): void
+    {
+        $plan=$this->plan($school,$year,$rows);
+        if ($plan['issues']) throw ValidationException::withMessages(['wizard'=>implode(' ',$plan['issues'])]);
+        if (!$plan['sources']) return;
+        $sources=[];
+        foreach($plan['sources'] as $sourceId=>$meta){
+            $key=['school_id'=>$school->id,'school_year'=>$year,'source_id'=>(string)$sourceId];
+            $old=DB::table('dko3_lessons')->where($key)->first();
+            if ($old) {
+                if (collect($meta)->contains(fn($value,$k)=>(string)$old->$k!==(string)$value))
+                    DB::table('dko3_lessons')->where($key)->update($meta+['updated_at'=>now()]);
+                $sources[$sourceId]=$old->id;
+            } else $sources[$sourceId]=DB::table('dko3_lessons')->insertGetId($key+$meta+['created_at'=>now(),'updated_at'=>now()]);
+        }
+        $assignments=TeachingAssignments::active(TeachingAssignments::base($school))->where('y.school_year',$year)
+            ->get(['a.id','s.id as student_id','v.id as subject_id','a.teacher_user_id','a.school_location_id','a.grade_code'])
+            ->keyBy(fn($a)=>$this->identity($a->student_id,$a->subject_id,$a->teacher_user_id,$a->school_location_id,$a->grade_code));
+        $links=[];
+        foreach($rows as $r){
+            if (!isset($r['source']['lesson_id'])) continue;
+            $s=$r['source'];$aid=$assignments->get($this->identity($r['student_id'],$r['subject_id'],$r['teacher_id'],$r['location_id'],$r['grade_code']))?->id;
+            if (!$aid) throw ValidationException::withMessages(['wizard'=>'Een lesinschrijving heeft geen geldige actieve vaktoewijzing.']);
+            $meta=array_intersect_key($s,array_flip(['subject_code','official_subject','section','option','trajectory','program','administrative_code','administrative_name','administrative_official','enrollment_date','withdrawal_date','grade_section','alternative_context','end_of_grade']));
+            $links[]=['school_id'=>$school->id,'dko3_lesson_id'=>$sources[$s['lesson_id']],'assignment_id'=>$aid,'source_metadata'=>json_encode($meta,JSON_THROW_ON_ERROR),'created_at'=>now(),'updated_at'=>now()];
+        }
+        foreach(array_chunk($links,200) as $chunk) DB::table('dko3_lesson_assignments')->upsert($chunk,['dko3_lesson_id','assignment_id'],['source_metadata','updated_at']);
+        $subjectNames=DB::table('education_subjects')->where('school_id',$school->id)->pluck('name','id');
+        foreach($plan['groups'] as $g){
+            $meta=$plan['sources'][$g['source_id']];$sourceId=$sources[$g['source_id']];
+            $meeting=self::singleMeeting($meta['schedule']);
+            $name=mb_substr($meta['name']?:($subjectNames->get($g['subject_id']).' – '.$meta['schedule']),0,150);
+            $id=$g['group_id'];
+            if (!$id) {
+                $id=DB::table('lesson_groups')->insertGetId(['school_id'=>$school->id,'school_year'=>$year,'dko3_lesson_id'=>$sourceId,'education_subject_id'=>$g['subject_id'],
+                    'teacher_user_id'=>$meta['teacher_user_id'],'school_location_id'=>$meta['school_location_id'],'name'=>$name,'created_at'=>now(),'updated_at'=>now()]+$meeting);
+            } elseif ($g['action']==='adopted') {
+                // Preserve manually maintained name and meeting details when adopting an exact roster.
+                DB::table('lesson_groups')->where('school_id',$school->id)->where('id',$id)->update(['dko3_lesson_id'=>$sourceId,'updated_at'=>now()]);
+            } else {
+                // Existing local groups remain editable. Source schedule is separately visible and current.
+            }
+            $existingMembers=DB::table('lesson_group_members')->where('school_id',$school->id)->where('lesson_group_id',$id)->pluck('student_subject_assignment_id')->flip();
+            $new=[];
+            foreach($g['identities'] as $identity){
+                $aid=$assignments->get($identity)?->id;
+                if (!$aid) throw ValidationException::withMessages(['wizard'=>'Groepslid ontbreekt na import.']);
+                if (!$existingMembers->has($aid)) $new[]=['school_id'=>$school->id,'lesson_group_id'=>$id,'student_subject_assignment_id'=>$aid,'created_at'=>now(),'updated_at'=>now()];
+            }
+            foreach(array_chunk($new,200) as $chunk) DB::table('lesson_group_members')->insert($chunk);
+        }
+        AccessAudit::record('dko3.lessons.synchronized',$school,null,['school_year'=>$year,'lessons'=>count($sources),'groups'=>count($plan['groups']),'groups_review'=>$plan['counts']['lesson_groups_review']]);
+    }
+}
