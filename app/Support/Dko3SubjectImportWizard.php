@@ -122,7 +122,8 @@ final class Dko3SubjectImportWizard
             5=>$cat['allStudents']->groupBy(fn ($v)=>self::norm($v->last_name.', '.$v->first_name)),
             default=>collect(),
         };
-        $remembered=$stage===5?$this->rememberedStudents($payload,$cat,$year,$byName):[];
+        $remembered=$stage===5&&!isset($payload['rows'][0]['number'])?$this->rememberedStudents($payload,$cat,$year,$byName):[];
+        $byNumber=$stage===5?$cat['allStudents']->keyBy('dko3_stamnummer'):collect();
         $groups=[];
         foreach ($payload['rows'] as $row) {
             $name=$row[$field];
@@ -130,6 +131,16 @@ final class Dko3SubjectImportWizard
             $matches=$byName->get($norm,collect());
             if ($stage===2 && $matches->isEmpty()) {
                 $matches=$cat['subjects']->filter(fn ($s)=>$s->discipline && self::norm($s->name.' ('.$s->discipline.')')===$norm);
+            }
+            if ($stage===2 && isset($row['subject_code'])) {
+                $domainMatches=$cat['domains']->filter(fn($d)=>self::norm($d->name)===self::norm($row['domain']))->keys();
+                $coded=$cat['subjects']->filter(fn($s)=>$domainMatches->contains($s->education_domain_id) && (string)$s->code===$row['subject_code']);
+                $matches=$coded->isNotEmpty()?$coded:$matches->filter(fn($s)=>$domainMatches->contains($s->education_domain_id));
+            }
+            if ($stage===5 && isset($row['number'])) {
+                $norm='stamnummer:'.$row['number'];
+                $student=$byNumber->get($row['number']);
+                $matches=$student?collect([$student]):collect();
             }
             $subjectId=null;
             if ($stage===3) {
@@ -191,12 +202,25 @@ final class Dko3SubjectImportWizard
             } else {
                 $models=$cat[match($stage){1=>'locations',2=>'subjects',4=>'teachers',5=>'students'}];
                 if ($matches->count()===1 && $models->has($matches->first()->id)) $g['target']=(string)$matches->first()->id;
-                if (in_array($stage,[1,2],true) && $matches->isEmpty()) {
+                if (in_array($stage,[1,2],true) && $matches->isEmpty() && !($stage===2 && isset($row['subject_code']))) {
                     $alias=$cat['aliases']->get($field.'|'.$this->key($norm));
                     if ($alias && $models->has($alias->target_id)) $g['target']=(string)$alias->target_id;
                 }
                 if (in_array($stage,[4,5],true) && $matches->count()===1 && !$models->has($matches->first()->id)) {
                     $g['blocked']='Exact dossier is inactief, verborgen of verwijderd. Controleer het gewone beheer.';
+                }
+                if ($stage===5 && isset($row['number'])) {
+                    $g['name']=$row['student'].' · '.$row['number'];
+                    $student=$matches->first();
+                    $g['candidateIds']=$student&&$models->has($student->id)?[(string)$student->id]:[];
+                    if (!$student || !$models->has($student->id) || ($student->dko3_person_id && $student->dko3_person_id!==$row['person_id'])) {
+                        $g['target']=null;$g['blocked']='Stamnummer of persoon-ID ontbreekt, is inactief of conflicteert. Importeer eerst de leerlingenwerklijst en controleer het dossier.';
+                    }
+                }
+                if ($stage===2 && isset($row['subject_code'])) {
+                    $g['domain']=$row['domain'];
+                    $g['candidateIds']=$cat['subjects']->filter(fn($s)=>self::norm($cat['domains']->get($s->education_domain_id)->name)===self::norm($row['domain']) && (!$s->code || (string)$s->code===$row['subject_code']))->pluck('id')->map(fn($id)=>(string)$id)->all();
+                    if ($g['target']!==null && !in_array($g['target'],$g['candidateIds'],true)) $g['target']=null;
                 }
                 if (in_array($stage,[4,5],true) && $matches->count()>1) {
                     $g['candidateIds']=$matches->filter(fn ($m)=>$models->has($m->id))->pluck('id')->map(fn ($id)=>(string)$id)->all();
@@ -275,11 +299,12 @@ final class Dko3SubjectImportWizard
                 $domain=$cat['domains']->get((int)($answer['domain']??0));
                 $type=$answer['type']??'';
                 $discipline=trim((string)($answer['discipline']??''));
+                if (isset($g['row']['domain']) && (!$domain || self::norm($domain->name)!==self::norm($g['row']['domain']))) $this->fail('Kies het domein uit de DKO3-export voor '.$g['name'].'.');
                 if (!$domain || $name==='' || mb_strlen($name)>200 || mb_strlen($discipline)>120 || !in_array($type,['icj','kcj'],true)) $this->fail('Kies voor ieder nieuw vak een actief domein, een naam en ICJ of KCJ.');
                 $all=EducationSubject::where('school_id',$school->id)->where('education_domain_id',$domain->id)->get()
                     ->filter(fn ($s)=>self::norm($s->name)===self::norm($name));
                 if ($all->isNotEmpty()) $this->fail('Vaknaam bestaat al binnen dit domein: '.$name.'. Koppel aan het bestaande vak of controleer de catalogus.');
-                $model=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>$name,'discipline'=>$discipline?:null,'evaluation_type'=>$type,'is_active'=>true]);
+                $model=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>$name,'code'=>$g['row']['subject_code']??null,'discipline'=>$discipline?:null,'evaluation_type'=>$type,'is_active'=>true]);
                 AccessAudit::record('dko3.wizard.subject.created',$school,null,['subject_id'=>$model->id]);
                 $choice=(string)$model->id;
             } elseif ($stage===3 && str_starts_with($choice,'new:')) {
@@ -341,7 +366,8 @@ final class Dko3SubjectImportWizard
             $subject=$cat['subjects']->get((int)$ids[2]);
             $rows[]=['source_line'=>$row['line'],'student_id'=>(int)$ids[5],'subject_id'=>(int)$ids[2],'domain_id'=>(int)$subject->education_domain_id,
                 'location_id'=>(int)$ids[1],'teacher_id'=>(int)$ids[4],'grade_code'=>strtoupper($row['grade']),
-                'grade_year_id'=>str_starts_with($ids[3],'year:')?(int)substr($ids[3],5):null];
+                'grade_year_id'=>str_starts_with($ids[3],'year:')?(int)substr($ids[3],5):null]
+                + (isset($row['lesson_id'])?['source'=>array_diff_key($row,['student'=>true,'first_name'=>true,'last_name'=>true,'number'=>true,'person_id'=>true,'line'=>true])]:[]);
         }
         return $rows;
     }
@@ -422,8 +448,10 @@ final class Dko3SubjectImportWizard
         $subjectYears=$this->subjectYearChanges($school,array_values(array_filter($rows,fn($row)=>!in_array($row['source_line'],$protectedRows,true))));
         $counts['subject_years_added']=count(array_filter($subjectYears,fn($pair)=>!$pair['reactivate']));
         $counts['subject_years_reactivated']=count(array_filter($subjectYears,fn($pair)=>$pair['reactivate']));
-        $issues=array_values(array_unique($issues));
-        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts,$subjectYears],JSON_THROW_ON_ERROR))];
+        $lessonPlan=app(Dko3LessonSynchronizer::class)->plan($school,$year,array_values(array_filter($rows,fn($row)=>!in_array($row['source_line'],$protectedRows,true))));
+        $counts=array_merge($counts,$lessonPlan['counts']);
+        $issues=array_values(array_unique(array_merge($issues,$lessonPlan['issues'])));
+        return ['counts'=>$counts,'issues'=>$issues,'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts,$subjectYears,$lessonPlan],JSON_THROW_ON_ERROR))];
     }
 
     public function commit(School $school,string $year,array $rows): void
@@ -461,5 +489,6 @@ final class Dko3SubjectImportWizard
         foreach (array_chunk($updates,200) as $chunk)
             DB::table('education_subject_grade_years')->upsert($chunk,['school_id','education_subject_id','grade_code'],['is_active','updated_at']);
         if ($updates) AccessAudit::record('education.subject_years.imported',$school,null,['school_year'=>$year,'count'=>count($updates)]);
+        app(Dko3LessonSynchronizer::class)->commit($school,$year,$rows);
     }
 }
