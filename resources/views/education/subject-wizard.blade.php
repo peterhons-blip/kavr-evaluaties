@@ -321,7 +321,7 @@
                 </div>
                 @php $coTeaching=\App\Support\Dko3CoTeaching::fromImport($reviewRowsAll->all()); @endphp
                 @if($coTeaching)
-                    <div class="wiz-notice"><strong>Co-teaching herkend op basis van gelijktijdige lesmomenten</strong><p>{{ count($coTeaching) }} leerling-vakmomenten met meerdere leerkrachten op dezelfde locatie en hetzelfde lokaal. De bronkoppelingen blijven behouden; gezamenlijke groepsindelingen en bevoegdheden worden hier nog niet automatisch samengevoegd.</p></div>
+                    <div class="wiz-notice"><strong>Co-teaching herkend op basis van gelijktijdige lesmomenten</strong><p>{{ count($coTeaching) }} leerling-vakmomenten met meerdere leerkrachten op dezelfde locatie en hetzelfde lokaal. Bij identieke volledige leerlingengroepen wordt één gezamenlijke KCJ-groep voorgesteld. Elke leerkracht behoudt uitsluitend toegang via eigen actieve bronkoppelingen of expliciet verleende rechten. Afwijkende groepen blijven ter controle.</p></div>
                 @endif
                 @if($plan['lessonWarnings'])
                     <div class="wiz-notice wiz-orange"><strong>Afwijkende groepsindelingen</strong>@foreach($plan['lessonWarnings'] as $warning)<p>{{ $warning }}</p>@endforeach<p>Deze groepen worden niet automatisch verplaatst of overschreven. Controleer ze later via Lesgroepen; de bronles wordt wel bewaard.</p></div>
@@ -331,7 +331,10 @@
                     @foreach($set->groupBy('subject_id') as $subjectId=>$members)
                         @php
                             $subject=$catalog['subjects']->get($subjectId);
-                            $action=$lessonReview['groups'][$sourceId.'|'.$subjectId]??null;
+                            $sourceKey=$sourceId.'|'.$subjectId;
+                            $primaryKey=$lessonReview['groupAliases'][$sourceKey]??$sourceKey;
+                            $action=$lessonReview['groups'][$primaryKey]??null;
+                            $shared=$action && ($action['co_source_ids']??[]);
                             $group=$action?$existingGroups->get($action['group_id']):null;
                             $individual=$subject->evaluation_type!=='kcj';
                         @endphp
@@ -339,7 +342,7 @@
                         <td>{{ $members->pluck('grade_code')->unique()->sort()->implode(' · ') }}</td>
                         <td><details><summary>{{ $members->pluck('student_id')->unique()->count() }} leerlingen</summary>@foreach($members->unique(fn($row)=>$row['student_id'].'|'.$row['grade_code']) as $row)@php $student=$catalog['students']->get($row['student_id']); @endphp<small>{{ $student?->last_name }}, {{ $student?->first_name }} · {{ $row['grade_code'] }}</small>@endforeach</details></td>
                         <td>{{ $group?->name ?? ($individual?'Niet vereist':($action?'Nieuwe groep':'Niet gekoppeld')) }}</td>
-                        <td>{{ $individual?'ICJ · bronles':(['new'=>'Aanmaken','existing'=>'Bestaande groep aanvullen','adopted'=>'Exacte groep koppelen'][$action['action']??'']??'Afwijking · behouden') }}</td></tr>
+                        <td>{{ $individual?'ICJ · bronles':($shared?'Co-teaching · gezamenlijke groep':(['new'=>'Aanmaken','existing'=>'Bestaande groep aanvullen','adopted'=>'Exacte groep koppelen'][$action['action']??'']??'Afwijking · behouden')) }}</td></tr>
                     @endforeach
                 @endforeach
                 </tbody></table></div>

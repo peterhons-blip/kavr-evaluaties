@@ -18,10 +18,11 @@ final class SchoolLessonReset
         $events=DB::table('student_subject_assignment_events')->where('school_id',$id)->whereIn('assignment_id',$assignments)->orderBy('id')->pluck('id');
         $groups=DB::table('lesson_groups')->where('school_id',$id)->where('school_year',$year)->orderBy('id')->pluck('id');
         $lessons=DB::table('dko3_lessons')->where('school_id',$id)->where('school_year',$year)->orderBy('id')->pluck('id');
+        $aliases=DB::table('lesson_group_source_aliases')->where('school_id',$id)->whereIn('lesson_group_id',$groups)->whereIn('dko3_lesson_id',$lessons)->orderBy('id')->pluck('id');
         $members=DB::table('lesson_group_members')->where('school_id',$id)->whereIn('lesson_group_id',$groups)->orderBy('id')->pluck('id');
         $links=DB::table('dko3_lesson_assignments')->where('school_id',$id)->whereIn('dko3_lesson_id',$lessons)->orderBy('id')->pluck('id');
         $drafts=DB::table('dko3_subject_import_drafts')->where('school_id',$id)->where('school_year',$year)->where('status','draft')->orderBy('id')->pluck('id');
-        return ['lesson_group_members'=>$members,'dko3_lesson_assignments'=>$links,'lesson_groups'=>$groups,'dko3_lessons'=>$lessons,
+        return ['lesson_group_source_aliases'=>$aliases,'lesson_group_members'=>$members,'dko3_lesson_assignments'=>$links,'lesson_groups'=>$groups,'dko3_lessons'=>$lessons,
             'student_subject_assignment_events'=>$events,'student_subject_assignments'=>$assignments,'student_subject_enrollments'=>$enrollments,'drafts'=>$drafts];
     }
 
@@ -33,7 +34,8 @@ final class SchoolLessonReset
         if(DB::table('teaching_delegations')->where('school_id',$school->id)->where(fn($q)=>$q->where('school_year',$year)->orWhereIn('assignment_id',$scope['student_subject_assignments'])->orWhereIn('group_id',$scope['lesson_groups']))->exists())
             $blockers[]='Er bestaat historiek van vervangingen of co-teaching. Deze reset verwijdert geen dergelijke historiek.';
         // Do not delete unexpected cross-year dependencies even if schema cascades would allow it.
-        if(DB::table('lesson_group_members')->whereIn('student_subject_assignment_id',$scope['student_subject_assignments'])->whereNotIn('id',$scope['lesson_group_members'])->exists()
+        if(DB::table('lesson_group_source_aliases')->where(fn($q)=>$q->whereIn('lesson_group_id',$scope['lesson_groups'])->orWhereIn('dko3_lesson_id',$scope['dko3_lessons']))->whereNotIn('id',$scope['lesson_group_source_aliases'])->exists()
+            || DB::table('lesson_group_members')->whereIn('student_subject_assignment_id',$scope['student_subject_assignments'])->whereNotIn('id',$scope['lesson_group_members'])->exists()
             || DB::table('dko3_lesson_assignments')->whereIn('assignment_id',$scope['student_subject_assignments'])->whereNotIn('id',$scope['dko3_lesson_assignments'])->exists()
             || DB::table('lesson_groups')->whereIn('dko3_lesson_id',$scope['dko3_lessons'])->whereNotIn('id',$scope['lesson_groups'])->exists()
             || DB::table('student_subject_assignment_events')->where(fn($q)=>$q->whereIn('assignment_id',$scope['student_subject_assignments'])->orWhereIn('related_assignment_id',$scope['student_subject_assignments']))->whereNotIn('id',$scope['student_subject_assignment_events'])->exists()

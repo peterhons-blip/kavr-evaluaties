@@ -14,6 +14,35 @@ final class Dko3CoTeaching
         return implode('|',[$student,$subject,strtoupper($grade),$location,$meeting['weekday'],$meeting['starts_at'],$meeting['ends_at'],mb_strtolower(trim($room??''))]);
     }
 
+    /** Match complete rosters, not just one overlapping pupil. Source IDs remain independent. */
+    public static function clusters(array $rows): array
+    {
+        $buckets=[];
+        foreach($rows as $r){
+            $s=$r['source']??null;if(!isset($s['lesson_id']))continue;
+            $meeting=Dko3LessonSynchronizer::singleMeeting($s['schedule']);
+            $key=$s['lesson_id'].'|'.$r['subject_id'];
+            $slot=$meeting['weekday']===null?null:json_encode([(int)$r['subject_id'],(int)$r['location_id'],$meeting,mb_strtolower(trim($s['room']??''))],JSON_THROW_ON_ERROR);
+            $teacher=(int)$r['teacher_id'];
+            if(!isset($buckets[$key]))$buckets[$key]=['slot'=>$slot,'teacher'=>$teacher,'pupils'=>[],'ambiguous'=>false];
+            if($buckets[$key]['slot']!==$slot || $buckets[$key]['teacher']!==$teacher)$buckets[$key]['ambiguous']=true;
+            $buckets[$key]['pupils'][(int)$r['student_id'].'|'.strtoupper($r['grade_code'])]=true;
+        }
+        $sets=[];
+        foreach($buckets as $key=>$b){
+            if($b['slot']===null || $b['ambiguous'])continue;
+            $pupils=array_keys($b['pupils']);sort($pupils,SORT_STRING);
+            $signature=hash('sha256',json_encode([$b['slot'],$pupils],JSON_THROW_ON_ERROR));
+            $sets[$signature][$key]=$b['teacher'];
+        }
+        $out=[];
+        foreach($sets as $set){
+            if(count($set)<2 || count(array_unique($set))!==count($set))continue;
+            $keys=array_keys($set);sort($keys,SORT_STRING);$out[]=$keys;
+        }
+        return $out;
+    }
+
     public static function fromImport(array $rows): array
     {
         $sets=[];

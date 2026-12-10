@@ -48,7 +48,7 @@ final class Dko3LessonSynchronizer
     {
         $counts=['lessons_new'=>0,'lessons_updated'=>0,'lesson_groups_new'=>0,'lesson_groups_existing'=>0,'lesson_groups_adopted'=>0,'lesson_members_new'=>0,'lesson_groups_review'=>0,'lesson_members_preserved'=>0];
         $rows=array_values(array_filter($rows,fn($r)=>isset($r['source']['lesson_id'])));
-        if (!$rows) return ['counts'=>$counts,'issues'=>[],'warnings'=>[],'sources'=>[],'groups'=>[],'snapshot'=>[]];
+        if (!$rows) return ['counts'=>$counts,'issues'=>[],'warnings'=>[],'sources'=>[],'groups'=>[],'groupAliases'=>[],'snapshot'=>[]];
         $sources=[];$wanted=[];$issues=[];$warnings=[];
         $subjects=DB::table('education_subjects')->where('school_id',$school->id)->whereIn('id',array_unique(array_column($rows,'subject_id')))->get()->keyBy('id');
         $assignments=TeachingAssignments::base($school)->where('y.school_year',$year)->get(['a.id','a.ended_at','s.id as student_id','v.id as subject_id','a.teacher_user_id','a.school_location_id','a.grade_code'])
@@ -56,6 +56,7 @@ final class Dko3LessonSynchronizer
         $existing=DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$year)->orderBy('id')->get()->keyBy('source_id');
         $groups=DB::table('lesson_groups')->where('school_id',$school->id)->where('school_year',$year)->orderBy('id')->get()->keyBy('id');
         $members=DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('lesson_group_id',$groups->keys())->orderBy('id')->get();
+        $aliases=DB::table('lesson_group_source_aliases')->where('school_id',$school->id)->whereIn('lesson_group_id',$groups->keys())->orderBy('id')->get();
         $byGroup=$members->groupBy('lesson_group_id');
         $byAssignment=$members->whereNull('ended_at')->groupBy('student_subject_assignment_id');
         $sourceLinks=DB::table('dko3_lesson_assignments')->where('school_id',$school->id)->whereIn('dko3_lesson_id',$existing->pluck('id'))->orderBy('id')->get();
@@ -80,16 +81,60 @@ final class Dko3LessonSynchronizer
             if (!$old) $counts['lessons_new']++;
             elseif (collect($meta)->contains(fn($value,$key)=>(string)$old->$key!==(string)$value)) $counts['lessons_updated']++;
         }
+        // Find existing groups by either the primary source or a confirmed co-teaching alias.
+        $linkedByKey=[];
+        foreach($wanted as $key=>$w){
+            $source=$existing->get($w['source_id']);
+            if(!$source)continue;
+            $primary=$groups->first(fn($g)=>(int)$g->dko3_lesson_id===(int)$source->id && (int)$g->education_subject_id===$w['subject_id']);
+            $alias=$aliases->first(fn($a)=>(int)$a->dko3_lesson_id===(int)$source->id && (int)$a->education_subject_id===$w['subject_id']);
+            if($primary || $alias)$linkedByKey[$key]=$primary??$groups->get($alias->lesson_group_id);
+        }
+        $clusters=Dko3CoTeaching::clusters(array_values(array_filter($rows,fn($r)=>$subjects->get($r['subject_id'])?->evaluation_type==='kcj')));
+        $groupAliases=[];$blocked=[];
+        foreach($clusters as $keys){
+            $existingGroups=collect($keys)->map(fn($key)=>$linkedByKey[$key]??null)->filter()->unique('id')->values();
+            if($existingGroups->count()>1){
+                foreach($keys as $key)$blocked[$key]='Co-teaching: meerdere bestaande groepen; niet automatisch samenvoegen';
+                continue;
+            }
+            $canonical=$keys[0];
+            if($existingGroups->isNotEmpty()){
+                $existingGroup=$existingGroups->first();
+                $canonical=collect($keys)->first(fn($key)=>(int)($existing->get($wanted[$key]['source_id'])?->id??0)===(int)$existingGroup->dko3_lesson_id);
+                if(!$canonical){foreach($keys as $key)$blocked[$key]='Co-teaching: primaire bronles ontbreekt in deze export';continue;}
+                $oldSourceIds=$aliases->where('lesson_group_id',$existingGroup->id)->pluck('dko3_lesson_id')->map(fn($id)=>(int)$id)->all();
+                $sourceIds=collect($keys)->map(fn($key)=>(int)($existing->get($wanted[$key]['source_id'])?->id??0))->all();
+                if(array_diff($oldSourceIds,$sourceIds)){foreach($keys as $key)$blocked[$key]='Co-teaching: bestaande bronkoppelingen verschillen van de export';continue;}
+            }
+            $combined=[];
+            foreach($keys as $key)$combined+=$wanted[$key]['identities'];
+            // A single assignment in two genuinely different lessons is not safe to group.
+            $ambiguous=collect(array_keys($combined))->contains(fn($identity)=>count($assignmentSources[$identity])!==1);
+            if($ambiguous){foreach($keys as $key)$blocked[$key]='Co-teaching: een vaktoewijzing heeft meerdere bronlessen';continue;}
+            $wanted[$canonical]['identities']=$combined;
+            $wanted[$canonical]['co_source_ids']=array_values(array_map(fn($key)=>$wanted[$key]['source_id'],array_filter($keys,fn($key)=>$key!==$canonical)));
+            foreach($keys as $key)if($key!==$canonical){$groupAliases[$key]=$canonical;unset($wanted[$key]);}
+        }
         $actions=[];$used=[];
         foreach($wanted as $key=>$w){
             $id=$w['source_id'];$meta=$sources[$id];$old=$existing->get($id);
             $subject=$subjects->get($w['subject_id']);
             $ids=collect($w['identities'])->filter(fn($v)=>$v!==null)->map(fn($v)=>(int)$v)->values()->all();
-            $linked=$old?$groups->first(fn($g)=>(int)$g->dko3_lesson_id===(int)$old->id&&(int)$g->education_subject_id===$w['subject_id']):null;
+            $linked=$linkedByKey[$key]??null;
             $overlaps=collect($ids)->flatMap(fn($aid)=>$byAssignment->get($aid,collect()))->pluck('lesson_group_id')->unique()
                 ->map(fn($gid)=>$groups->get($gid))->filter(fn($g)=>$g&&!$g->archived_at);
             $matching=fn($g)=>(int)$g->education_subject_id===$w['subject_id']&&(int)$g->teacher_user_id===$meta['teacher_user_id']&&(int)$g->school_location_id===$meta['school_location_id'];
-            $group=$linked;$action=$linked?'existing':'new';$reason=null;
+            $group=$linked;$action=$linked?'existing':'new';$reason=$blocked[$key]??null;
+            $coSources=$w['co_source_ids']??[];
+            if($linked && $aliases->contains('lesson_group_id',$linked->id) && !$coSources)
+                $reason='Co-teaching: niet alle bronlessen of groepsleden komen overeen in deze export';
+            if($linked && $coSources){
+                $activeRoster=$byGroup->get($linked->id,collect())->whereNull('ended_at')->pluck('student_subject_assignment_id')->map(fn($n)=>(int)$n)->all();
+                if(array_diff($activeRoster,$ids))$reason='Co-teaching: bestaande groep bevat andere actieve leden';
+                if($byGroup->get($linked->id,collect())->contains(fn($m)=>$m->ended_at && in_array((int)$m->student_subject_assignment_id,$ids,true)))
+                    $reason='Co-teaching: beëindigde groepsleden worden niet heropend';
+            }
             if ($linked && ($linked->archived_at||!$matching($linked))) $reason='bestaande groep is gearchiveerd of leerkracht/vestiging gewijzigd';
             if (!$linked && $overlaps->count()===1) {
                 $candidate=$overlaps->first();
@@ -112,10 +157,10 @@ final class Dko3LessonSynchronizer
             $counts['lesson_members_preserved']+=$roster->whereNull('ended_at')->filter(fn($m)=>!in_array((int)$m->student_subject_assignment_id,$ids,true))->count();
             $counts['lesson_members_new']+=collect($w['identities'])->filter(fn($aid)=>$aid===null||!$historical->has($aid))->count();
             $counts['lesson_groups_'.$action]++;
-            $actions[$key]=['source_id'=>$id,'subject_id'=>$w['subject_id'],'group_id'=>$group?->id,'action'=>$action,'identities'=>array_keys($w['identities'])];
+            $actions[$key]=['source_id'=>$id,'subject_id'=>$w['subject_id'],'group_id'=>$group?->id,'action'=>$action,'identities'=>array_keys($w['identities']),'co_source_ids'=>$coSources];
         }
-        return ['counts'=>$counts,'issues'=>array_values(array_unique($issues)),'warnings'=>$warnings,'sources'=>$sources,'groups'=>$actions,
-            'snapshot'=>[$existing->values()->all(),$groups->values()->all(),$members->all(),$sourceLinks->all()]];
+        return ['counts'=>$counts,'issues'=>array_values(array_unique($issues)),'warnings'=>$warnings,'sources'=>$sources,'groups'=>$actions,'groupAliases'=>$groupAliases,
+            'snapshot'=>[$existing->values()->all(),$groups->values()->all(),$members->all(),$sourceLinks->all(),$aliases->all()]];
     }
 
     /** Must be called under the wizard's school lock and final transaction. */
@@ -168,6 +213,12 @@ final class Dko3LessonSynchronizer
                     if (collect($before)->every(fn($value,$key)=>(string)$record->$key===(string)$value))
                         DB::table('lesson_groups')->where('school_id',$school->id)->where('id',$id)->update($meeting+['updated_at'=>now()]);
                 }
+            }
+            foreach($g['co_source_ids']??[] as $aliasSource){
+                $key=['school_id'=>$school->id,'dko3_lesson_id'=>$sources[$aliasSource],'education_subject_id'=>$g['subject_id']];
+                $alias=DB::table('lesson_group_source_aliases')->where($key)->first();
+                if($alias && (int)$alias->lesson_group_id!==(int)$id)throw ValidationException::withMessages(['wizard'=>'Co-teaching bronles is al aan een andere groep gekoppeld.']);
+                if(!$alias)DB::table('lesson_group_source_aliases')->insert($key+['lesson_group_id'=>$id,'created_at'=>now(),'updated_at'=>now()]);
             }
             $existingMembers=DB::table('lesson_group_members')->where('school_id',$school->id)->where('lesson_group_id',$id)->pluck('student_subject_assignment_id')->flip();
             $new=[];

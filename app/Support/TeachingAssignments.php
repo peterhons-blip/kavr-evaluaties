@@ -39,8 +39,25 @@ final class TeachingAssignments
             ->whereNull('gm.ended_at')->whereNull('lg.archived_at')->where('v.evaluation_type','kcj')
             ->whereColumn('lg.school_year','y.school_year')
             ->whereColumn('lg.education_subject_id','v.id')
-            ->whereColumn('lg.teacher_user_id','a.teacher_user_id')
+            ->where(fn($q)=>$q->whereColumn('lg.teacher_user_id','a.teacher_user_id')
+                ->orWhereExists(self::coSourceMatch('lg.id','lg.dko3_lesson_id','lg.education_subject_id','lg.school_year','lg.school_location_id')))
             ->whereColumn('lg.school_location_id','a.school_location_id');
+    }
+
+    /** Secondary membership must be grounded in its own current source assignment. */
+    public static function coSourceMatch(string $group,string $primary,string $subject,string $year,string $location): Builder
+    {
+        return DB::table('lesson_group_source_aliases as ca')
+            ->join('dko3_lessons as cl',fn($j)=>$j->on('cl.id','=','ca.dko3_lesson_id')->on('cl.school_id','=','ca.school_id'))
+            ->join('dko3_lessons as cp','cp.school_id','=','ca.school_id')->whereColumn('cp.id',$primary)
+            ->join('dko3_lesson_assignments as cx',fn($j)=>$j->on('cx.dko3_lesson_id','=','cl.id')->on('cx.school_id','=','ca.school_id'))
+            ->whereColumn('ca.lesson_group_id',$group)->whereColumn('ca.school_id','a.school_id')
+            ->whereColumn('ca.education_subject_id',$subject)->whereColumn('cl.school_year',$year)->whereColumn('cp.school_year',$year)
+            ->whereColumn('cl.school_location_id',$location)->whereColumn('cp.school_location_id',$location)
+            ->whereColumn('cl.teacher_user_id','a.teacher_user_id')->whereColumn('cx.assignment_id','a.id')
+            ->whereColumn('cl.schedule','cp.schedule')
+            ->where(fn($q)=>$q->whereColumn('cl.room','cp.room')->orWhere(fn($q)=>$q->whereNull('cl.room')->whereNull('cp.room')))
+            ->selectRaw('1');
     }
 
     public static function groupStatus(School $school,Builder $query,string $status): Builder

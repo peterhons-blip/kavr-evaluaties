@@ -66,6 +66,7 @@ final class TeachingDelegations
         if (!SchoolAccess::allows($person,$school,'groups.view')) return $query->whereRaw('1 = 0');
         if (!SchoolAccess::allows($person,$school,'students.view')) return $query->where('lg.teacher_user_id',$person->id);
         return $query->where(fn($q)=>$q->where('lg.teacher_user_id',$person->id)
+            ->orWhereIn('lg.id',TeachingAssignments::memberships($school)->where('a.teacher_user_id',$person->id)->select('lg.id'))
             ->orWhereExists(self::groupGrants($school,$person)->selectRaw('1')));
     }
 
