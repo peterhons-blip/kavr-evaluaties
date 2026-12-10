@@ -402,3 +402,5 @@ Lesgroepen staat vóór Vaktoewijzingen in beide beheeromgevingen. Grijze Evalua
 ### Evaluatiemenu, personeel en importhistoriek
 
 Beide beheeromgevingen tonen de aparte secties EVALUATIES (uitsluitend inactieve roadmap-items) en PERSONEEL (Personeelsleden, Lesopdrachten). Mijn onderwijs toont enkel passende toekomstige evaluatie-items op basis van de bestaande rechten, zonder nieuwe routes of bevoegdheden. DKO3-lessenimport startpagina toont gepagineerde schoolgebonden afgeronde, geannuleerde en verlopen importregistraties met datum, uitvoerder, status en beschikbare aantallen uit auditlog. Geen payloads geladen; bestaande eigen hervatbare concepten blijven afzonderlijk. Geen migratie. Tests Dko3SubjectImportWizardTest.
+
+De navigatie is verder gegroepeerd: LEERLINGEN (Leerlingen, Lesgroepen, Vaktoewijzingen, Gegevenscontrole, Leerling-vakken importeren), PERSONEEL (Personeelsleden, Lesopdrachten, Vervangingen & co-teaching) in Schoolbeheer en Platformbeheer. Bestaande rechten en routes ongewijzigd.

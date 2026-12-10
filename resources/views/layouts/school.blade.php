@@ -188,6 +188,9 @@
                 @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'students.view'))<a class="nav-link" href="{{ route('school.my-teaching.index',['view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
                 @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.view'))<a class="nav-link" href="{{ route('school.my-teaching.index',['view'=>'groups']) }}"><span class="nav-icon">▦</span> Mijn lesgroepen</a>@endif
             @endif
+            @if ($schoolCanViewStudents || \App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.manage'))
+                <div class="nav-label">LEERLINGEN</div>
+            @endif
             @if ($schoolCanViewStudents)
                 <a class="nav-link {{ request()->routeIs('school.students.*') ? 'active' : '' }}" href="{{ route('school.students.index') }}"><span class="nav-icon">♙</span> Leerlingen</a>
             @endif
@@ -195,9 +198,6 @@
                 (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage') || $schoolCanManageSettings))
                 <a class="nav-link {{ request()->routeIs('school.lesson-groups.*') ? 'active' : '' }}" href="{{ route('school.lesson-groups.index') }}"><span class="nav-icon">▦</span> Lesgroepen</a>
                 <a class="nav-link {{ request()->routeIs('school.assignments.*') ? 'active' : '' }}" href="{{ route('school.assignments.index') }}"><span class="nav-icon">▤</span> Vaktoewijzingen</a>
-                @if(\App\Support\TeachingDelegations::canManage(auth()->user(),$school,false))
-                <a class="nav-link {{ request()->routeIs('school.delegations.*') ? 'active' : '' }}" href="{{ route('school.delegations.index') }}"><span class="nav-icon">⇄</span> Vervangingen &amp; co-teaching</a>
-                @endif
                 <a class="nav-link {{ request()->routeIs('school.data-quality.*') ? 'active' : '' }}" href="{{ route('school.data-quality.index') }}"><span class="nav-icon">✓</span> Gegevenscontrole</a>
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage')
@@ -244,13 +244,16 @@
 
             @include('partials.evaluation-navigation',['evaluationNavTeaching'=>false])
 
-            @if ($schoolCanViewUsers)
+            @if ($schoolCanViewUsers || \App\Support\TeachingDelegations::canManage(auth()->user(),$school,false))
                 <div class="nav-label">PERSONEEL</div>
                 @if ($schoolCanViewUsers)
                     <a class="nav-link {{ request()->routeIs('school.members.*') ? 'active' : '' }}" href="{{ route('school.members.index') }}"><span class="nav-icon">♙</span> Personeelsleden</a>
                 @endif
                 @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'users.view') && $schoolCanViewStudents && (\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.manage') || $schoolCanManageSettings))
                     <a class="nav-link {{ request()->routeIs('school.staff-teaching.*') ? 'active' : '' }}" href="{{ route('school.staff-teaching.index') }}"><span class="nav-icon">▤</span> Lesopdrachten</a>
+                @endif
+                @if(\App\Support\TeachingDelegations::canManage(auth()->user(),$school,false))
+                <a class="nav-link {{ request()->routeIs('school.delegations.*') ? 'active' : '' }}" href="{{ route('school.delegations.index') }}"><span class="nav-icon">⇄</span> Vervangingen &amp; co-teaching</a>
                 @endif
             @endif
             @if ($schoolCanManageRoles || $schoolCanManageSettings)

@@ -609,6 +609,7 @@
 
         </a>
 
+        <div class="menu-label">LEERLINGEN</div>
         <a href="{{ route('platform.students.index') }}"
            class="nav-item {{ request()->routeIs('platform.students.*') ? 'active' : '' }}">
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
@@ -623,7 +624,6 @@
            class="nav-item {{ request()->routeIs('platform.assignments.*') ? 'active' : '' }}">
             <span class="nav-icon">▤</span><span class="nav-text">Vaktoewijzingen</span>
         </a>
-        <a href="{{ route('platform.delegations.index',['school_id'=>request('school_id')]) }}" class="nav-item {{ request()->routeIs('platform.delegations.*') ? 'active' : '' }}"><span class="nav-icon">⇄</span><span class="nav-text">Vervangingen &amp; co-teaching</span></a>
         <a href="{{ route('platform.data-quality.index',['school_id'=>request('school_id')]) }}" class="nav-item {{ request()->routeIs('platform.data-quality.*') ? 'active' : '' }}"><span class="nav-icon">✓</span><span class="nav-text">Gegevenscontrole</span></a>
 
         <a href="{{ route('platform.education.imports', ['school_id'=>request('school_id'),'mode'=>'subjects']) }}"
@@ -676,6 +676,8 @@
         <a href="{{ route('platform.staff-teaching.index') }}" class="nav-item {{ request()->routeIs('platform.staff-teaching.*') ? 'active' : '' }}">
             <span class="nav-icon">▤</span><span class="nav-text">Lesopdrachten</span>
         </a>
+
+        <a href="{{ route('platform.delegations.index',['school_id'=>request('school_id')]) }}" class="nav-item {{ request()->routeIs('platform.delegations.*') ? 'active' : '' }}"><span class="nav-icon">⇄</span><span class="nav-text">Vervangingen &amp; co-teaching</span></a>
 
         <div class="menu-label">BEHEER</div>
 
