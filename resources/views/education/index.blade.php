@@ -122,14 +122,7 @@
       @forelse($subjects as $subject)
       <tr>
         @if($canManage)
-        <td data-label="Vaknaam"><input form="ec-subject-{{ $subject->id }}" name="name" value="{{ $subject->name }}" required maxlength="200" aria-label="Vaknaam aanpassen">
-            <details class="ec-source-details"><summary>Officiële vaknaam en kenmerken</summary>
-                @if($subject->dko3_official_name)<small><strong>Officiële DKO3-vaknaam</strong><br>{{ $subject->dko3_official_name }}</small><small>Bronvakcode: {{ $subject->dko3_subject_code }}</small>@else<small>Nog geen officiële DKO3-vaknaam geïmporteerd.</small>@endif
-                @foreach(['subject_category'=>'Vakcategorie','music_style'=>'Muziekstijl','instrument_name'=>'Instrument (classificatie)'] as $field=>$label)
-                <label>{{ $label }}<input form="ec-subject-{{ $subject->id }}" name="{{ $field }}" value="{{ $subject->$field }}" maxlength="150" placeholder="Niet ingevuld"></label>
-                @endforeach
-            </details></td>
-
+        <td data-label="Vaknaam"><div class="ec-subject-name"><input form="ec-subject-{{ $subject->id }}" name="name" value="{{ $subject->name }}" required maxlength="200" aria-label="Vaknaam aanpassen">@include('education.partials.subject-source-dialog')</div></td>
         <td data-label="Instrument / specialisatie"><input form="ec-subject-{{ $subject->id }}" name="discipline" value="{{ $subject->discipline }}" maxlength="120" aria-label="Instrument of specialisatie" placeholder="Geen"></td>
         <td data-label="Optie"><select form="ec-subject-{{ $subject->id }}" name="option_name" class="ec-subject-option" aria-label="Optie voor {{ $subject->name }}"><option value="">Geen optie</option>@foreach($optionChoices as $option)<option value="{{ $option->name }}" data-domain="{{ $option->program?->education_domain_id }}" @selected(($subject->option_name ?: $subject->option?->name) === $option->name)>{{ $option->name }}</option>@endforeach</select></td>
         <td data-label="Domein">
@@ -147,7 +140,7 @@
           </form>
         </div></td>
         @else
-        <td data-label="Vaknaam"><strong>{{ $subject->name }}</strong>@if($subject->dko3_official_name || $subject->subject_category || $subject->music_style || $subject->instrument_name)<details class="ec-source-details"><summary>Officiële vaknaam en kenmerken</summary>@if($subject->dko3_official_name)<small>{{ $subject->dko3_official_name }}</small><small>Bronvakcode: {{ $subject->dko3_subject_code }}</small>@endif @foreach(['subject_category'=>'Vakcategorie','music_style'=>'Muziekstijl','instrument_name'=>'Instrument'] as $field=>$label)@if($subject->$field)<small>{{ $label }}: {{ $subject->$field }}</small>@endif @endforeach</details>@endif</td><td data-label="Instrument / specialisatie">{{ $subject->discipline ?: '—' }}</td><td data-label="Optie">{{ $subject->option_name ?: ($subject->option?->name ?: '—') }}</td><td data-label="Domein">{{ $subject->domain?->name }}</td>
+        <td data-label="Vaknaam"><div class="ec-subject-name"><strong>{{ $subject->name }}</strong>@if($subject->dko3_official_name || $subject->subject_category || $subject->music_style || $subject->instrument_name)@include('education.partials.subject-source-dialog')@endif</div></td><td data-label="Instrument / specialisatie">{{ $subject->discipline ?: '—' }}</td><td data-label="Optie">{{ $subject->option_name ?: ($subject->option?->name ?: '—') }}</td><td data-label="Domein">{{ $subject->domain?->name }}</td>
         <td data-label="Evaluatievorm">{{ strtoupper($subject->evaluation_type ?? 'kcj') }}</td>
         <td data-label="Status"><span class="ec-pill {{ $subject->is_active ? 'ec-on' : 'ec-off' }}">{{ $subject->is_active ? 'Actief' : 'Inactief' }}</span></td>
         @include('education.partials.subject-teaching')
@@ -169,13 +162,14 @@
 .ec-add{display:flex;align-items:end;gap:11px;flex-wrap:wrap;background:#f6fafb;border:1px solid #e5edf2;padding:16px;border-radius:10px;margin-bottom:16px}
 .ec-add label,.ec-school-switch label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:750;color:#52677e;flex:1;min-width:150px}.ec-add small{font-weight:400}
 .ec-add input,.ec-add select,.ec-inline input,.ec-inline select,.ec-school-switch select{height:39px;min-width:0;width:100%;border:1px solid #d5e0e8;border-radius:8px;background:#fff;padding:0 10px;font:inherit;font-size:12px;color:#142b45}
-.ec-source-details{margin-top:5px;font-size:11px;color:#607588}.ec-source-details summary{cursor:pointer;color:#187f83;font-weight:600;line-height:1.4}.ec-source-details small,.ec-source-details label{display:block;font-size:11px;margin:6px 0;overflow-wrap:anywhere}.ec-source-details input{margin-top:3px}
+.ec-subject-name{display:flex;align-items:center;gap:6px;min-width:0}.ec-subject-name>input{flex:1;min-width:0}.ec-subject-name>strong{flex:1;min-width:0;overflow-wrap:anywhere}.ec-source-trigger{flex:0 0 30px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #dce7ed;border-radius:7px;background:#fff;color:#187f83;cursor:pointer;padding:0}.ec-source-trigger:hover,.ec-source-trigger:focus-visible{background:#e8f4f3;border-color:#80b5b3}.ec-source-dialog:not([open]){display:none!important}.ec-source-dialog{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;border:1px solid #dce7ed;border-radius:14px;background:#fff;color:#17364a;padding:0;box-shadow:0 20px 70px #142b4533;text-align:left;white-space:normal}.ec-source-dialog::backdrop{background:#142b4566}.ec-source-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 22px 15px;border-bottom:1px solid #e6edf2}.ec-source-head h3{margin:0 0 4px;font-size:18px}.ec-source-head p,.ec-source-body p{margin:0;color:#607588;font-size:12px;line-height:1.5}.ec-source-close{border:0;background:transparent;font-size:24px;color:#607588;cursor:pointer;line-height:1}.ec-source-body{padding:18px 22px;display:grid;gap:16px}.ec-source-original{background:#f5f8fa;border:1px solid #e5edf2;border-radius:9px;padding:13px;display:grid;gap:5px;overflow-wrap:anywhere}.ec-source-original span,.ec-source-fields label{font-size:12px;color:#52677e;font-weight:650}.ec-source-original strong{font-size:14px;font-weight:650;color:#17364a}.ec-source-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.ec-source-fields label{display:flex;flex-direction:column;gap:5px;min-width:0}.ec-source-fields label:first-child{grid-column:1/-1}.ec-source-dialog .ec-source-fields input{height:39px;padding:0 10px;width:100%;box-sizing:border-box}.ec-source-footer{border-top:1px solid #e6edf2;padding:14px 22px;display:flex;justify-content:flex-end;gap:9px}.ec-source-footer .btn{min-height:36px}@media(max-width:480px){.ec-source-fields{grid-template-columns:1fr}}
 .ec-scroll{overflow-x:auto;max-width:100%;min-width:0;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#98aebd #edf3f6}.ec-scroll:focus-visible{outline:2px solid #148c93;outline-offset:2px}.ec-subject-scroll{overflow-x:visible;container-type:inline-size;padding-bottom:0}.ec-scroll-hint{margin:2px 0 7px!important;font-size:11px!important;color:#657b90!important}.ec-panel{min-width:0;max-width:100%;box-sizing:border-box}.ec-table{width:100%;border-collapse:collapse}.ec-table th,.ec-table td{padding:13px 10px;border-bottom:1px solid #e9eef2;font-size:12px;text-align:left;vertical-align:middle}
 .ec-table th{font-size:10px;text-transform:uppercase;color:#718096}.ec-table small{display:block;color:#8090a0;margin-top:4px}
 .ec-table input,.ec-table select{height:39px;min-width:0;width:100%;border:1px solid #d5e0e8;border-radius:8px;background:#fff;padding:0 10px;font:inherit;font-size:12px;color:#142b45}.ec-table form{margin:0}.ec-table .btn{white-space:nowrap}.ec-row-actions{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}.ec-row-actions .btn{min-height:39px}.ec-domain-table{min-width:940px}.ec-subject-table{min-width:0;width:100%;table-layout:fixed}.ec-domain-table th:nth-child(1){min-width:150px}.ec-domain-table th:nth-child(2){min-width:105px}.ec-domain-table th:nth-child(3){min-width:180px}.ec-domain-table th:nth-child(4){min-width:130px}.ec-domain-table th:nth-child(5){min-width:130px}.ec-domain-table th:nth-child(6){min-width:210px}.ec-subject-table th:nth-child(1){width:15%}.ec-subject-table th:nth-child(2){width:16%}.ec-subject-table th:nth-child(3){width:11%}.ec-subject-table th:nth-child(4){width:10%}.ec-subject-table th:nth-child(5){width:8%}.ec-subject-table th:nth-child(6){width:8%}.ec-subject-table th.ec-teaching-head{width:22%}.ec-subject-manage th:last-child{width:10%}.ec-subject-readonly th.ec-teaching-head{width:32%}.ec-subject-table th,.ec-subject-table td{box-sizing:border-box;overflow-wrap:anywhere;min-width:0}.ec-subject-table .ec-sort{white-space:normal;text-align:left;line-height:1.35;padding:3px 0}.ec-subject-table input,.ec-subject-table select{box-sizing:border-box;max-width:100%;height:34px}.ec-subject-table .ec-row-actions{flex-wrap:wrap;gap:4px}.ec-subject-table .ec-row-actions .btn{min-height:34px}.ec-subject-table .ec-subject-delete{display:inline-flex;align-items:center;justify-content:center;width:34px;padding:0!important}.ec-subject-table .ec-teacher-link,.ec-subject-table .ec-teacher-name{max-width:100%;overflow-wrap:anywhere}.ec-subject-locations{line-height:1.55}.ec-location-tag{display:inline-block;background:#eef5f5;color:#365b62;border-radius:5px;padding:2px 6px;margin:2px 3px 2px 0;font-size:11px;overflow-wrap:anywhere;max-width:100%}.ec-location-year{display:block;color:#6b8192;font-size:10px;font-weight:400}.ec-subject-locations .ec-muted{color:#718496;font-size:11px}.ec-teaching-summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#52677e;font-weight:600;margin-bottom:5px}.ec-teaching-summary a,.ec-teacher-link{color:#187f83;text-decoration:none}.ec-teaching-summary a:hover,.ec-teacher-link:hover{text-decoration:underline}.ec-teaching-group{padding:5px 0;border-top:1px solid #e8edf1}.ec-teaching-place{display:block;color:#365b62;font-size:11px;font-weight:700;margin-bottom:2px}.ec-teaching-place a{color:inherit;text-decoration:none}.ec-teaching-place a:hover{text-decoration:underline}.ec-teacher-link,.ec-teacher-name{display:inline-block;font-size:11px;line-height:1.55}.ec-teacher-count{font-size:10px;color:#718496}.ec-teaching-details summary{cursor:pointer;color:#187f83;font-size:11px;font-weight:600;margin:5px 0}.ec-teaching-details{margin-top:5px}.ec-subject-table th,.ec-subject-table td{padding:10px 6px}.ec-subject-table input,.ec-subject-table select{padding:0 6px}.ec-subject-table .ec-row-actions{gap:5px}.ec-subject-table .ec-row-actions .btn{padding:7px 8px;font-size:11px}.ec-delete-btn{background:transparent!important;color:#a33c46!important;border:1px solid #e8c9cd!important;font-size:11px!important;padding:9px 12px!important}.ec-delete-btn:hover{background:#fff0f1!important}
 .ec-pill{font-size:10px;font-weight:700;padding:5px 9px;border-radius:15px}.ec-on{background:#e6f5ef;color:#277653}.ec-off{background:#fcecec;color:#ac4848}
 .ec-message,.ec-errors{padding:14px;border-radius:9px;margin-bottom:17px;background:#eaf7ef;color:#256c50}.ec-errors{background:#fff0f0;color:#9f3540}.ec-pages{margin-top:16px}
 @media(max-width:650px){.ec-school-switch{flex-direction:column;align-items:stretch}.ec-inline{min-width:400px}}
+.ec-subject-table tbody>tr>td{padding:8px 6px!important;vertical-align:middle}.ec-subject-table tbody>tr{height:auto!important;min-height:0!important}.ec-subject-table tbody>tr>td>.ec-row-actions{align-items:center}.ec-subject-table .ec-teaching-summary{margin:0}.ec-subject-table .ec-teaching-details{margin:3px 0 0}.ec-subject-table .ec-teaching-details summary{margin:0}.ec-subject-table .ec-teaching-details:not([open]) .ec-teaching-group{display:none}
 /* Compact cards when the actual content area is too narrow for inline columns. */
 @container (max-width:850px){
   .ec-subject-table,.ec-subject-table tbody{display:block;width:100%}
@@ -305,6 +299,29 @@ form.querySelectorAll('select').forEach(element=>element.addEventListener('chang
 form.querySelector('input[name=q]').addEventListener('input',schedule);
 form.querySelector('a.btn-secondary')?.addEventListener('click',event=>{event.preventDefault();clearTimeout(pending);window.location.assign(event.currentTarget.href);});
 results.addEventListener('click',event=>{
+  const sourceTrigger=event.target.closest('[data-source-dialog]');
+  if(sourceTrigger){
+    const dialog=document.getElementById(sourceTrigger.dataset.sourceDialog);
+    if(dialog&&!dialog.open){
+      dialog.querySelectorAll('input').forEach(input=>input.dataset.beforeOpen=input.value);
+      dialog.addEventListener('cancel',()=>dialog.querySelectorAll('input').forEach(input=>input.value=input.dataset.beforeOpen??input.value),{once:true});
+      dialog.showModal();
+    }
+    return;
+  }
+  const sourceClose=event.target.closest('[data-source-close]');
+  if(sourceClose){
+    const dialog=sourceClose.closest('dialog');
+    dialog.querySelectorAll('input').forEach(input=>input.value=input.dataset.beforeOpen??input.value);
+    dialog.close();return;
+  }
+  const sourceSave=event.target.closest('[data-source-save]');
+  if(sourceSave){
+    const dialog=sourceSave.closest('dialog');
+    const invalid=Array.from(dialog.querySelectorAll('input')).find(input=>!input.checkValidity());
+    if(invalid){invalid.reportValidity();return;}
+    dialog.close();document.getElementById(sourceSave.dataset.sourceSave)?.requestSubmit();return;
+  }
   const sortButton=event.target.closest('.ec-subject-sort');
   if(sortButton){event.preventDefault();const sort=form.querySelector('input[name=sort]'),direction=form.querySelector('input[name=direction]');
     direction.value=sort.value===sortButton.dataset.sort&&direction.value==='asc'?'desc':'asc';

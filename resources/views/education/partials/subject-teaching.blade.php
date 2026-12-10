@@ -16,7 +16,7 @@
                 {{ $byLocation->count() }} {{ $byLocation->count()===1?'vestiging':'vestigingen' }} · {{ $teacherCount }} {{ $teacherCount===1?'leerkracht':'leerkrachten' }}
             @endif
         </div>
-        @if($teachingRows->count()>4)
+        @if($teachingRows->count()>1)
             <details class="ec-teaching-details"><summary>Bekijk alle combinaties</summary>
         @endif
         @foreach($byLocation as $locationId=>$rows)
@@ -37,6 +37,6 @@
                 @endforeach
             </div>
         @endforeach
-        @if($teachingRows->count()>4)</details>@endif
+        @if($teachingRows->count()>1)</details>@endif
     @endif
 </td>
