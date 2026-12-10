@@ -475,6 +475,8 @@ class LessonGroupManagementTest extends TestCase
         $this->assertSame(3,$row['students']);
         $this->assertSame(1,$row['icj']);
         $this->assertSame(2,$row['kcj']);
+        $this->assertSame('icj',$row['subjects']->firstWhere('subject_name','Piano')->evaluation_type);
+        $this->assertSame('kcj',$row['subjects']->firstWhere('subject_name','Muziekatelier')->evaluation_type);
         $this->assertSame(1,$row['groups']);
         $this->assertSame(1,$row['pending']);
         $this->assertSame(1,$response->viewData('stats')['teaching']);

@@ -60,7 +60,7 @@ class StaffTeachingController extends Controller
             $ownerGroups=DB::table('lesson_groups')->where('school_id',$id)->where('school_year',$year)->whereNull('archived_at')->get(['id as group_id','teacher_user_id']);
             $groups=$ownerGroups->merge(TeachingAssignments::memberships($school)->where('y.school_year',$year)->distinct()->get(['lg.id as group_id','a.teacher_user_id']))
                 ->groupBy('teacher_user_id')->map(fn($set)=>$set->unique('group_id')->count());
-            $combinations=(clone $active)->distinct()->get(['a.teacher_user_id','v.id as subject_id','v.name as subject_name','v.discipline','l.id as location_id','l.name as location_name']);
+            $combinations=(clone $active)->distinct()->get(['a.teacher_user_id','v.id as subject_id','v.name as subject_name','v.discipline','v.evaluation_type','l.id as location_id','l.name as location_name']);
             $subjects=$combinations->unique('subject_id')->sortBy('subject_name')->values();
             $locations=$combinations->unique('location_id')->sortBy('location_name')->values();
             $byTeacher=$combinations->groupBy('teacher_user_id');

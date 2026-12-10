@@ -63,7 +63,7 @@
             $n=$pending->get($c->subject_id.'|'.$c->location_id)?->n??0;
         @endphp
         <tr><td><a href="{{ route($prefix.'.assignments.index',$specific) }}">{{ $c->subject_name }}{{ $c->discipline?' · '.$c->discipline:'' }}</a><small>{{ $c->domain_name }}</small></td>
-        <td>{{ $c->location_name }}</td><td>{{ strtoupper($c->evaluation_type) }}</td><td>{{ $c->students }}</td><td>{{ $c->assignments }}</td>
+        <td>{{ $c->location_name }}</td><td>{{ $c->evaluation_type==='icj'?'Individueel (ICJ)':($c->evaluation_type==='kcj'?'Klassikaal (KCJ)':'Niet bekend') }}</td><td>{{ $c->students }}</td><td>{{ $c->assignments }}</td>
         <td>@if($c->evaluation_type==='icj')Individueel @elseif($n)<a class="stt-warn" href="{{ route($prefix.'.assignments.index',$specific+['group_status'=>'ungrouped']) }}">{{ $n }} nog in te delen</a>@else<span class="stt-ok">Ingedeeld</span>@endif</td></tr>
     @empty<tr><td colspan="6" class="stt-empty">Geen actieve vaktoewijzingen voor dit personeelslid in dit schooljaar.</td></tr>@endforelse
     </tbody></table></div>
