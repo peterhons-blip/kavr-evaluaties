@@ -125,7 +125,6 @@ final class SchoolDataQuality
             if (!$covered) $results['goals'][]=$row($subject($a).' · graad '.$grade,$a->domain_name.' · '.strtoupper($a->evaluation_type).' · '.$c['count'].' actieve toewijzingen','education.goals',['domain'=>$a->domain_id,'grade'=>$grade,'type'=>$a->evaluation_type]);
         }
         $coTeaching=Dko3CoTeaching::fromStored($school,$year);
-        $coIds=collect($coTeaching)->flatMap(fn($set)=>array_keys($set['assignment_ids']))->flip();
         foreach($coTeaching as $set) {
             $results['co_teaching'][]=$row($set['student'],$set['subject'].' · '.implode(' + ',$set['teacher_ids']).' · '.$set['location'].' · '.$set['schedule'],'data-quality.repair',['school_year'=>$year]);
         }

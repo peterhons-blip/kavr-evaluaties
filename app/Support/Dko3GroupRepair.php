@@ -21,6 +21,10 @@ final class Dko3GroupRepair
         $members=DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('lesson_group_id',$groups->keys())->orderBy('id')->get();
         $byGroup=$members->groupBy('lesson_group_id');
         $byAssignment=$members->whereNull('ended_at')->groupBy('student_subject_assignment_id');
+        $outside=DB::table('lesson_group_members as gm')->join('lesson_groups as lg','lg.id','=','gm.lesson_group_id')
+            ->whereIn('gm.student_subject_assignment_id',$rows->keys())->whereNull('gm.ended_at')->whereNull('lg.archived_at')
+            ->where(fn($q)=>$q->where('lg.school_id','<>',$school->id)->orWhere('gm.school_id','<>',$school->id)->orWhere('lg.school_year','<>',$year))
+            ->pluck('gm.student_subject_assignment_id')->flip();
         $buckets=[];$unresolved=[];
         foreach($rows as $row){
             $sourceLinks=$links->get($row->id,collect());
@@ -32,7 +36,7 @@ final class Dko3GroupRepair
                 $unresolved[$key]['reason']=$reason;$unresolved[$key]['rows'][]=$row;
             }
         }
-        $items=[];$safeCount=0;$covered=[];
+        $items=[];$safeCount=0;
         foreach($buckets as $key=>$bucket){
             [$lessonId,$subjectId]=explode('|',$key);
             $lesson=$lessons->get((int)$lessonId);$set=collect($bucket['rows'])->unique('id')->values();
@@ -46,7 +50,8 @@ final class Dko3GroupRepair
             $meeting=Dko3LessonSynchronizer::singleMeeting($lesson->schedule);
             $candidates=$groups->filter(fn($g)=>!$g->archived_at && $matches($g))->values();
             $reason=null;$action=$linked?'add':'create';$target=$linked;
-            if($set->contains(fn($row)=>$links->get($row->id,collect())->count()!==1)) $reason='Minstens één vaktoewijzing heeft meerdere bronlessen. Controleer de lesindeling.';
+            if($set->contains(fn($row)=>$outside->has($row->id))) $reason='Een groepslidmaatschap verwijst naar een andere school of ander schooljaar. Controleer de gegevens.';
+            elseif($set->contains(fn($row)=>$links->get($row->id,collect())->count()!==1)) $reason='Minstens één vaktoewijzing heeft meerdere bronlessen. Controleer de lesindeling.';
             elseif($linked && ($linked->archived_at||!$matches($linked))) $reason='De bronles is gekoppeld aan een gearchiveerde of afwijkende groep.';
             elseif($overlaps->contains(fn($g)=>!$linked || (int)$g->id!==(int)$linked->id)) $reason='Leerlingen behoren al tot een andere actieve groep. Bestaande groepsindeling blijft behouden.';
             elseif($linked && $byGroup->get($linked->id,collect())->contains(fn($m)=>in_array((int)$m->student_subject_assignment_id,$ids,true) && $m->ended_at)) $reason='Een eerder beëindigd groepslidmaatschap wordt niet automatisch heropend.';
@@ -56,12 +61,11 @@ final class Dko3GroupRepair
                 $emptyMatches=$candidates->filter(fn($g)=>!$g->dko3_lesson_id && $meeting['weekday']!==null &&
                     (int)$g->weekday===$meeting['weekday'] && (string)$g->starts_at===$meeting['starts_at'] && (string)$g->ends_at===$meeting['ends_at'] && $byGroup->get($g->id,collect())->isEmpty());
                 $possible=$candidates->filter(fn($g)=>!$g->dko3_lesson_id && ($meeting['weekday']===null || !$g->weekday || ((int)$g->weekday===$meeting['weekday'] && (!$g->starts_at || (string)$g->starts_at===$meeting['starts_at']))));
-                if($emptyMatches->count()===1 && $possible->count()===1){$target=$emptyMatches->first();$action='adopt';}
+                if($emptyMatches->count()===1 && $possible->count()===1 && $lesson->room===null){$target=$emptyMatches->first();$action='adopt';}
                 elseif($possible->isNotEmpty()) $reason='Er bestaat een mogelijk passende handmatige groep. Controleer de samenstelling voordat je een nieuwe groep maakt.';
             }
             $items[$key]=['key'=>$key,'lesson'=>$lesson,'subject'=>$first->subject_name,'rows'=>$set->all(),'missing'=>$need->all(),
                 'action'=>$reason?'review':$action,'reason'=>$reason,'group'=>$target,'candidates'=>$candidates->all()];
-            foreach($need as $row)$covered[$row->id]=true;
         }
         // Never allow two source lessons to claim the same unlinked empty group.
         $adoptions=collect($items)->where('action','adopt')->groupBy(fn($i)=>$i['group']->id);

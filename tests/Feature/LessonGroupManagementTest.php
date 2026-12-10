@@ -61,6 +61,7 @@ class LessonGroupManagementTest extends TestCase
         $this->assertDatabaseCount('lesson_group_members',2);
         $this->post($url,['school_year'=>$year,'hash'=>$plan['hash'],'confirm'=>1])->assertSessionHasErrors('repair');
         $this->assertSame(0,app(\App\Support\Dko3GroupRepair::class)->inspect($school,$year)['missingCount']);
+        DB::table('student_subject_assignment_events')->insert(['school_id'=>$school->id,'assignment_id'=>$a['assignments'][0]->id,'action'=>'created','created_at'=>now()]);
         $preview=$this->get(route('school.data-quality.reset',['school_year'=>$year]))->assertOk()->viewData('preview');
         $this->assertSame(3,$preview['counts']['student_subject_assignments']);
         $reset=route('school.data-quality.reset.execute');
@@ -72,6 +73,7 @@ class LessonGroupManagementTest extends TestCase
         $this->post(route('platform.data-quality.reset.execute',['school_id'=>$school->id]),['school_year'=>$year,'hash'=>$preview['hash'],'backup'=>1,'confirm'=>'RESET'])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('lesson_groups',0);
         $this->assertDatabaseCount('dko3_lessons',0);
+        $this->assertDatabaseCount('student_subject_assignment_events',0);
         $this->assertDatabaseCount('student_subject_assignments',3);
         $this->assertDatabaseCount('students',6);
         $this->assertDatabaseCount('student_school_years',6);

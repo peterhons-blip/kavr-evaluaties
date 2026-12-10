@@ -13,7 +13,7 @@
     @if($preview)
     <p>Deze actie verwijdert uitsluitend de onderstaande lesgegevens voor <strong>{{ $school->name }} · {{ $year }}</strong>. Leerlingen, personeelsleden, domeinen, schooljaar- en domeininschrijvingen, trajecten, vakken, leerjaren, locaties, evaluatievormen en leerdoelen blijven behouden.</p>
     <table style="width:100%;border-collapse:collapse;font-size:13px">
-    @foreach(['student_subject_enrollments'=>'Vakinschrijvingen','student_subject_assignments'=>'Vaktoewijzingen','lesson_groups'=>'Lesgroepen','lesson_group_members'=>'Groepsleden','dko3_lessons'=>'DKO3-lessen / roosters','dko3_lesson_assignments'=>'DKO3-leskoppelingen','drafts'=>'Open importconcepten (annuleren)'] as $field=>$label)
+    @foreach(['student_subject_enrollments'=>'Vakinschrijvingen','student_subject_assignments'=>'Vaktoewijzingen','student_subject_assignment_events'=>'Historiek van deze vaktoewijzingen','lesson_groups'=>'Lesgroepen','lesson_group_members'=>'Groepsleden','dko3_lessons'=>'DKO3-lessen / roosters','dko3_lesson_assignments'=>'DKO3-leskoppelingen','drafts'=>'Open importconcepten (annuleren)'] as $field=>$label)
         <tr><td style="padding:9px;border-bottom:1px solid #e5edf2">{{ $label }}</td><td style="padding:9px;border-bottom:1px solid #e5edf2;text-align:right;font-weight:650">{{ $preview['counts'][$field] }}</td></tr>
     @endforeach
     </table>

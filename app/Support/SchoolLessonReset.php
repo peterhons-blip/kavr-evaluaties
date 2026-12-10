@@ -15,13 +15,14 @@ final class SchoolLessonReset
         $years=DB::table('student_school_years')->where('school_id',$id)->where('school_year',$year)->pluck('id');
         $enrollments=DB::table('student_subject_enrollments')->where('school_id',$id)->whereIn('student_school_year_id',$years)->orderBy('id')->pluck('id');
         $assignments=DB::table('student_subject_assignments')->where('school_id',$id)->whereIn('student_subject_enrollment_id',$enrollments)->orderBy('id')->pluck('id');
+        $events=DB::table('student_subject_assignment_events')->where('school_id',$id)->whereIn('assignment_id',$assignments)->orderBy('id')->pluck('id');
         $groups=DB::table('lesson_groups')->where('school_id',$id)->where('school_year',$year)->orderBy('id')->pluck('id');
         $lessons=DB::table('dko3_lessons')->where('school_id',$id)->where('school_year',$year)->orderBy('id')->pluck('id');
         $members=DB::table('lesson_group_members')->where('school_id',$id)->whereIn('lesson_group_id',$groups)->orderBy('id')->pluck('id');
         $links=DB::table('dko3_lesson_assignments')->where('school_id',$id)->whereIn('dko3_lesson_id',$lessons)->orderBy('id')->pluck('id');
         $drafts=DB::table('dko3_subject_import_drafts')->where('school_id',$id)->where('school_year',$year)->where('status','draft')->orderBy('id')->pluck('id');
         return ['lesson_group_members'=>$members,'dko3_lesson_assignments'=>$links,'lesson_groups'=>$groups,'dko3_lessons'=>$lessons,
-            'student_subject_assignments'=>$assignments,'student_subject_enrollments'=>$enrollments,'drafts'=>$drafts];
+            'student_subject_assignment_events'=>$events,'student_subject_assignments'=>$assignments,'student_subject_enrollments'=>$enrollments,'drafts'=>$drafts];
     }
 
     public function preview(School $school,string $year): array
@@ -35,6 +36,7 @@ final class SchoolLessonReset
         if(DB::table('lesson_group_members')->whereIn('student_subject_assignment_id',$scope['student_subject_assignments'])->whereNotIn('id',$scope['lesson_group_members'])->exists()
             || DB::table('dko3_lesson_assignments')->whereIn('assignment_id',$scope['student_subject_assignments'])->whereNotIn('id',$scope['dko3_lesson_assignments'])->exists()
             || DB::table('lesson_groups')->whereIn('dko3_lesson_id',$scope['dko3_lessons'])->whereNotIn('id',$scope['lesson_groups'])->exists()
+            || DB::table('student_subject_assignment_events')->where(fn($q)=>$q->whereIn('assignment_id',$scope['student_subject_assignments'])->orWhereIn('related_assignment_id',$scope['student_subject_assignments']))->whereNotIn('id',$scope['student_subject_assignment_events'])->exists()
             || DB::table('student_subject_assignments')->whereIn('student_subject_enrollment_id',$scope['student_subject_enrollments'])->whereNotIn('id',$scope['student_subject_assignments'])->exists())
             $blockers[]='Er zijn afwijkende relaties buiten de geselecteerde school of het schooljaar.';
         // If future evaluation tables are added, this pre-evaluation reset must be reviewed.
