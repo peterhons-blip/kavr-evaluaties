@@ -159,6 +159,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/school/lesgroepen/{group}', [LessonGroupController::class, 'show'])->whereNumber('group')->name('school.lesson-groups.show');
         Route::put('/school/lesgroepen/{group}', [LessonGroupController::class, 'update'])->whereNumber('group')->name('school.lesson-groups.update');
         Route::post('/school/lesgroepen/{group}/leerlingen', [LessonGroupController::class, 'roster'])->whereNumber('group')->name('school.lesson-groups.roster');
+        Route::get('/school/lesgroepen/{group}/leerling-toevoegen', [LessonGroupController::class, 'addStudent'])->whereNumber('group')->name('school.lesson-groups.students.add');
+        Route::post('/school/lesgroepen/{group}/leerling-toevoegen', [LessonGroupController::class, 'storeStudent'])->whereNumber('group')->name('school.lesson-groups.students.store');
         Route::post('/school/lesgroepen/{group}/archiveren', [LessonGroupController::class, 'archive'])->whereNumber('group')->name('school.lesson-groups.archive');
         Route::get('/school/vaktoewijzingen/export', [SubjectAssignmentController::class, 'export'])->middleware('throttle:10,1')->name('school.assignments.export');
         Route::get('/school/vaktoewijzingen/nieuw', [SubjectAssignmentController::class, 'form'])->name('school.assignments.create');
@@ -292,6 +294,8 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::get('/lesgroepen/{group}', [LessonGroupController::class, 'show'])->whereNumber('group')->name('lesson-groups.show');
         Route::put('/lesgroepen/{group}', [LessonGroupController::class, 'update'])->whereNumber('group')->name('lesson-groups.update');
         Route::post('/lesgroepen/{group}/leerlingen', [LessonGroupController::class, 'roster'])->whereNumber('group')->name('lesson-groups.roster');
+        Route::get('/lesgroepen/{group}/leerling-toevoegen', [LessonGroupController::class, 'addStudent'])->whereNumber('group')->name('lesson-groups.students.add');
+        Route::post('/lesgroepen/{group}/leerling-toevoegen', [LessonGroupController::class, 'storeStudent'])->whereNumber('group')->name('lesson-groups.students.store');
         Route::post('/lesgroepen/{group}/archiveren', [LessonGroupController::class, 'archive'])->whereNumber('group')->name('lesson-groups.archive');
         Route::get('/vaktoewijzingen/export', [SubjectAssignmentController::class, 'export'])->middleware('throttle:10,1')->name('assignments.export');
         Route::get('/vaktoewijzingen/nieuw', [SubjectAssignmentController::class, 'form'])->name('assignments.create');

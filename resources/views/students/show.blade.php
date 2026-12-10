@@ -6,12 +6,15 @@
     $prefix=$platform?'platform':'school';
     $scope=$platform?['school_id'=>$school->id]:[];
     $params=$scope+['student'=>$student->id];
+    $personal=!$canEdit;
+    $backUrl=$personal?route($teachingRoute,$teachingParams+['view'=>'students','school_year'=>$year]):route($prefix.'.students.index',$scope+($year?['school_year'=>$year]:[]));
+    $dossierForm=$personal?route($teachingRoute,$teachingParams):route($prefix.'.students.show',$params);
     $days=[1=>'ma',2=>'di',3=>'wo',4=>'do',5=>'vr',6=>'za',7=>'zo'];
     $manualGroups=$groups->unique('id')->filter(fn($g)=>!$g->dko3_lesson_id || !$groups->where('id',$g->id)->contains(fn($member)=>$schedules->get($member->assignment_id,collect())->isNotEmpty()));
 @endphp
 <div class="page-header sd-header">
-    <div><a class="sd-back" href="{{ route($prefix.'.students.index',$scope+($year?['school_year'=>$year]:[])) }}">← Leerlingen</a><h1>{{ $student->full_name }}</h1><p>{{ $school->name }} · Leerlingdossier</p></div>
-    <a class="btn btn-secondary" href="{{ route($prefix.'.students.edit',$params) }}">Bewerken</a>
+    <div><a class="sd-back" href="{{ $backUrl }}">← {{ $personal?'Mijn leerlingen':'Leerlingen' }}</a><h1>{{ $student->full_name }}</h1><p>{{ $school->name }} · Leerlingdossier</p></div>
+    @if($canEdit)<a class="btn btn-secondary" href="{{ route($prefix.'.students.edit',$params) }}">Bewerken</a>@endif
 </div>
 <section class="card sd-card">
     <div class="sd-top">
@@ -19,8 +22,9 @@
         <div><small>Roepnaam</small><strong>{{ $student->preferred_name ?: '—' }}</strong></div>
         <div><small>Dossierstatus</small><strong class="{{ $student->is_active?'sd-active':'sd-muted' }}">{{ $student->is_active?'Actief':'Inactief' }}</strong></div>
         <div><small>Domeinen</small><strong>{{ $domains->pluck('domain.name')->unique()->implode(' · ') ?: '—' }}</strong></div>
-        <form method="GET" action="{{ route($prefix.'.students.show',$params) }}">
-            @if($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
+        <form method="GET" action="{{ $dossierForm }}">
+            @if($personal)<input type="hidden" name="student_id" value="{{ $student->id }}"><input type="hidden" name="view" value="students">@if(isset($teachingParams['school_id']))<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
+            @elseif($platform)<input type="hidden" name="school_id" value="{{ $school->id }}">@endif
             <label>Schooljaar<select name="school_year" onchange="this.form.submit()" @disabled($years->isEmpty())>@forelse($years as $item)<option value="{{ $item->school_year }}" @selected($year===$item->school_year)>{{ $item->school_year }}{{ $item->status!=='enrolled'?' · afgesloten':'' }}</option>@empty<option value="">Geen inschrijving</option>@endforelse</select></label><noscript><button class="btn" type="submit">Tonen</button></noscript>
         </form>
     </div>

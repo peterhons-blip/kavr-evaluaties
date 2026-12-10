@@ -227,6 +227,78 @@ class LessonGroupController extends Controller
         return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson','coTeachers','shared'))->header('Cache-Control','private, no-store');
     }
 
+    private function addPlan(School $school,object $g,int $studentId): array
+    {
+        $student=\App\Models\Student::where('school_id',$school->id)->where('is_active',true)->findOrFail($studentId);
+        $year=StudentSchoolYear::where('school_id',$school->id)->where('student_id',$studentId)->where('school_year',$g->school_year)->first();
+        $matches=$this->matching($this->validAssignments($school),$g)->where('s.id',$studentId)->orderBy('a.id')
+            ->get(['a.id','a.grade_code','a.teacher_user_id','t.first_name','t.last_name']);
+        $members=DB::table('lesson_group_members as gm')->join('lesson_groups as lg',fn($j)=>$j->on('lg.id','=','gm.lesson_group_id')->on('lg.school_id','=','gm.school_id'))
+            ->where('gm.school_id',$school->id)->whereIn('gm.student_subject_assignment_id',$matches->pluck('id'))->whereNull('gm.ended_at')->whereNull('lg.archived_at')
+            ->orderBy('gm.id')->get(['gm.id','gm.student_subject_assignment_id','lg.id as group_id','lg.name','lg.school_year','lg.education_subject_id','lg.teacher_user_id','lg.school_location_id']);
+        $hash=hash('sha256',json_encode([$g,$student->id,$year?->id,$year?->status,$matches,$members],JSON_THROW_ON_ERROR));
+        return compact('student','year','matches','members','hash');
+    }
+
+    public function addStudent(Request $r,int $group)
+    {
+        $school=$this->school($r,true);$g=$this->record($school,$group);abort_if($g->archived_at,409);
+        $f=$r->validate(['q'=>['nullable','string','max:120'],'student_id'=>['nullable','integer','min:1']]);
+        $search=trim($f['q']??'');$pupils=collect();$plan=null;
+        if(mb_strlen($search)>=2){
+            $q=\App\Models\Student::where('school_id',$school->id)->where('is_active',true);
+            foreach(preg_split('/[\s,]+/u',$search,-1,PREG_SPLIT_NO_EMPTY) as $term){
+                $like='%'.addcslashes($term,'%_\\').'%';
+                $q->where(fn($q)=>$q->where('first_name','like',$like)->orWhere('last_name','like',$like)->orWhere('dko3_stamnummer','like',$like));
+            }
+            $pupils=$q->orderBy('last_name')->orderBy('first_name')->limit(50)->get();
+        }
+        if(isset($f['student_id']))$plan=$this->addPlan($school,$g,$f['student_id']);
+        $subject=EducationSubject::where('school_id',$school->id)->findOrFail($g->education_subject_id);
+        $teacher=$school->users()->where('users.id',$g->teacher_user_id)->first();
+        $location=SchoolLocation::where('school_id',$school->id)->findOrFail($g->school_location_id);
+        return response()->view('students.lesson-group-add',$this->base($r,$school)+compact('g','subject','teacher','location','search','pupils','plan'))->header('Cache-Control','private, no-store');
+    }
+
+    public function storeStudent(Request $r,int $group,\App\Support\SubjectAssignmentManager $manager)
+    {
+        $school=$this->school($r,true);
+        $f=$r->validate(['student_id'=>['required','integer','min:1'],'hash'=>['required','string','size:64'],'assignment_id'=>['nullable','integer','min:1'],
+            'grade_code'=>['nullable','regex:/^[1-4CS]\.[1-9]$/iD'],'confirm'=>['required','accepted'],'move'=>['nullable','accepted'],'create_assignment'=>['nullable','accepted']]);
+        DB::transaction(function()use($school,$group,$f,$manager){
+            $locked=School::whereKey($school->id)->lockForUpdate()->firstOrFail();abort_unless($locked->is_active,403);
+            $g=$this->record($locked,$group,true);abort_if($g->archived_at,409);
+            $plan=$this->addPlan($locked,$g,$f['student_id']);
+            if(!hash_equals($plan['hash'],$f['hash']))throw ValidationException::withMessages(['student_id'=>'De gegevens zijn gewijzigd. Kies de leerling opnieuw.']);
+            if(!$plan['year'] || $plan['year']->status!=='enrolled')throw ValidationException::withMessages(['student_id'=>'Deze leerling heeft geen actieve inschrijving voor dit schooljaar.']);
+            if(isset($f['assignment_id'])){
+                $assignment=$plan['matches']->firstWhere('id',(int)$f['assignment_id']);
+                abort_unless($assignment,404);$id=$assignment->id;
+            }else{
+                if(empty($f['create_assignment']) || empty($f['grade_code']) || $plan['matches']->isNotEmpty())throw ValidationException::withMessages(['grade_code'=>'Kies een bestaande passende toewijzing of bevestig de nieuwe toewijzing met een leerjaar.']);
+                abort_unless(EducationSubject::where('school_id',$locked->id)->where('id',$g->education_subject_id)->where('evaluation_type','kcj')->where('is_active',true)->exists(),409);
+                $assignment=$manager->save($locked,['student_school_year_id'=>$plan['year']->id,'subject_id'=>$g->education_subject_id,
+                    'teacher_id'=>$g->teacher_user_id,'location_id'=>$g->school_location_id,'grade_code'=>$f['grade_code']]);
+                $id=$assignment->id;
+            }
+            $other=$plan['members']->where('student_subject_assignment_id',$id)->where('group_id','!=',$group);
+            if($other->isNotEmpty() && empty($f['move']))throw ValidationException::withMessages(['move'=>'Bevestig de verplaatsing uit de getoonde groep.']);
+            foreach($other as $member){
+                if($member->school_year!==$g->school_year || (int)$member->education_subject_id!==(int)$g->education_subject_id || (int)$member->school_location_id!==(int)$g->school_location_id)
+                    throw ValidationException::withMessages(['move'=>'De bestaande groep wijkt af. Controleer eerst de groepsindeling.']);
+                DB::table('lesson_group_members')->where('school_id',$locked->id)->where('id',$member->id)->update(['ended_at'=>now(),'updated_at'=>now()]);
+                AccessAudit::record('lesson_group.member_ended',$locked,null,['group_id'=>$member->group_id,'assignment_id'=>$id,'moved_to_group_id'=>$group]);
+            }
+            if(!$this->matching($this->available($locked,$group),$g)->where('a.id',$id)->exists())throw ValidationException::withMessages(['student_id'=>'De vaktoewijzing past niet bij deze lesgroep.']);
+            $existing=DB::table('lesson_group_members')->where('school_id',$locked->id)->where('lesson_group_id',$group)->where('student_subject_assignment_id',$id)->first();
+            if($existing && !$existing->ended_at)return;
+            if($existing)DB::table('lesson_group_members')->where('school_id',$locked->id)->where('id',$existing->id)->update(['ended_at'=>null,'updated_at'=>now()]);
+            else DB::table('lesson_group_members')->insert(['school_id'=>$locked->id,'lesson_group_id'=>$group,'student_subject_assignment_id'=>$id,'created_at'=>now(),'updated_at'=>now()]);
+            AccessAudit::record('lesson_group.member_added',$locked,null,['group_id'=>$group,'assignment_id'=>$id]);
+        });
+        return $this->go($r,$school,$group,'Leerling toegevoegd aan de lesgroep.');
+    }
+
     public function update(Request $r,int $group)
     {
         $school=$this->school($r,true);$data=$this->validateMetadata($r,false);

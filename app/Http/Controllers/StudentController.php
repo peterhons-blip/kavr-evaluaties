@@ -259,10 +259,36 @@ class StudentController extends Controller
     public function show(Request $request, Student $student): View
     {
         $school=$this->school($request,'students.view');
-        abort_unless($this->isPlatform($request) || SchoolAccess::allows($request->user(),$school,'students.manage'),403);
         abort_unless((int)$student->school_id===(int)$school->id,404);
+        if (!$this->isPlatform($request) && !SchoolAccess::allows($request->user(),$school,'students.manage')) {
+            return $this->teachingDossier($request,$school,$student,$request->user(),false,false);
+        }
+        return $this->dossier($request,$school,$student,null,$this->base($request,$school));
+    }
+
+    /** Personal, read-only pupil dossier; access is rechecked for each selected school year. */
+    public function teachingDossier(Request $request,School $school,Student $student,\App\Models\User $person,bool $preview,bool $platform): View
+    {
+        abort_unless((int)$student->school_id===(int)$school->id,404);
+        if($preview)abort_unless(\App\Support\TeachingAccess::canPreview($request->user(),$school,$platform),403);
+        else abort_unless((int)$person->id===(int)$request->user()->id && (int)$school->id===(int)$request->session()->get('active_school_id'),403);
+        abort_unless(\App\Support\TeachingAccess::eligible($person,$school) && SchoolAccess::allows($person,$school,'students.view'),403);
+        $allowedYears=\App\Support\TeachingDelegations::personalAssignments($school,$person)->where('s.id',$student->id)->distinct()->pluck('y.school_year');
+        abort_if($allowedYears->isEmpty(),403);
+        $teachingMode=true;$teachingPerson=$person;$teachingPreview=$preview;
+        $teachingRoute=$preview?($platform?'platform.teaching.preview':'school.teaching.preview'):'school.my-teaching.index';
+        $teachingParams=$preview?(['user'=>$person->id]+($platform?['school_id'=>$school->id]:[])):[];
+        $teachingBack=$preview?route(($platform?'platform':'school').'.staff-teaching.show',$teachingParams):route('dashboard');
+        $canStudents=true;$canGroups=SchoolAccess::allows($person,$school,'groups.view');$view='students';
+        $layout='layouts.school';$platform=false;
+        return $this->dossier($request,$school,$student,$allowedYears,compact('school','layout','platform','teachingMode','teachingPerson','teachingPreview','teachingRoute','teachingParams','teachingBack','canStudents','canGroups','view'));
+    }
+
+    private function dossier(Request $request,School $school,Student $student,?\Illuminate\Support\Collection $allowedYears,array $context): View
+    {
         $data=$request->validate(['school_year'=>['nullable','regex:/^20[0-9]{2}-20[0-9]{2}$/D']]);
-        $years=$student->schoolYears()->where('school_id',$school->id)->orderByDesc('school_year')->get();
+        if($allowedYears!==null && isset($data['school_year']))abort_unless($allowedYears->contains($data['school_year']),403);
+        $years=$student->schoolYears()->where('school_id',$school->id)->when($allowedYears!==null,fn($q)=>$q->whereIn('school_year',$allowedYears))->orderByDesc('school_year')->get();
         $year=$data['school_year']??$years->first()?->school_year;
         $selected=$years->firstWhere('school_year',$year);
         if (isset($data['school_year']) && !$selected) abort(404);
@@ -311,8 +337,9 @@ class StudentController extends Controller
                     'sort'=>\App\Support\Dko3LessonSynchronizer::singleMeeting($first->schedule)];
             })->sortBy(fn($row)=>sprintf('%02d|%s|%s',$row['sort']['weekday']??8,$row['sort']['starts_at']??'99:99:99',$row['schedule']))->values();
         }
-        $canOpenGroups=$this->isPlatform($request) || SchoolAccess::allows($request->user(),$school,'groups.manage') || SchoolAccess::allows($request->user(),$school,'school.settings');
-        return view('students.show',$this->base($request,$school)+compact('student','years','year','selected','subjects','domains','programs','assignments','schedules','groups','timetable','canOpenGroups'));
+        $canEdit=$allowedYears===null;
+        $canOpenGroups=$canEdit && ($this->isPlatform($request) || SchoolAccess::allows($request->user(),$school,'groups.manage') || SchoolAccess::allows($request->user(),$school,'school.settings'));
+        return view('students.show',$context+compact('student','years','year','selected','subjects','domains','programs','assignments','schedules','groups','timetable','canOpenGroups','canEdit'));
     }
 
     public function edit(Request $request, Student $student): View

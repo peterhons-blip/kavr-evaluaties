@@ -36,11 +36,17 @@ class MyTeachingController extends Controller
             'view'=>['nullable','in:overview,students,groups'],
             'school_year'=>['nullable','regex:/^20[0-9]{2}-20[0-9]{2}$/D'],
             'group_id'=>['nullable','integer','min:1'],
+            'student_id'=>['nullable','integer','min:1'],
             'q'=>['nullable','string','max:120'],
             'type'=>['nullable','in:icj,kcj'],
             'subject_id'=>['nullable','integer','min:1'],
             'location_id'=>['nullable','integer','min:1'],
         ]);
+        if(isset($filters['student_id'])){
+            abort_unless($canStudents,403);
+            $student=\App\Models\Student::where('school_id',$school->id)->findOrFail($filters['student_id']);
+            return response()->view('students.show',app(StudentController::class)->teachingDossier($request,$school,$student,$person,$preview,$platform)->getData())->header('Cache-Control','private, no-store');
+        }
         $view=$filters['view']??'overview';
         abort_if(($view==='students'&&!$canStudents)||($view==='groups'&&!$canGroups),403);
         $groupId=$filters['group_id']??null;
@@ -90,7 +96,7 @@ class MyTeachingController extends Controller
                 $like='%'.addcslashes($term,'%_\\').'%';
                 $query->where(fn($q)=>$q->where('s.first_name','like',$like)->orWhere('s.last_name','like',$like)->orWhere('v.name','like',$like)->orWhere('v.discipline','like',$like));
             }
-            $students=$query->select('a.id','a.teacher_user_id','a.grade_code','s.first_name','s.last_name','v.name as subject_name','v.discipline','v.evaluation_type','d.name as domain_name','l.name as location_name')
+            $students=$query->select('a.id','a.teacher_user_id','a.grade_code','s.id as student_id','s.first_name','s.last_name','v.name as subject_name','v.discipline','v.evaluation_type','d.name as domain_name','l.name as location_name')
                 ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('v.name')->orderBy('a.id')->paginate(50)->withQueryString();
             $lessonSchedules=\App\Support\Dko3LessonSynchronizer::lessonRows((clone $base)->whereIn('a.id',$students->pluck('id')))->groupBy('assignment_id');
             if ($canGroups) $groupLinks=(clone $membership)->whereIn('a.id',$students->pluck('id'))->get(['a.id as assignment_id','lg.id as group_id','lg.name as group_name'])->groupBy('assignment_id');

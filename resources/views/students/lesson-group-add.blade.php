@@ -1,0 +1,52 @@
+@extends($layout)
+@section('title','Leerling toevoegen')
+@section('page-title','Lesgroepen')
+@section('content')
+<div class="page-header"><h1>Leerling toevoegen</h1><p>{{ $g->name }} · {{ $g->school_year }} · {{ $subject->name }} · {{ $teacher?->full_name }} · {{ $location->name }}</p></div>
+<div class="card lg-card">
+    <div class="lg-head"><h2>Zoek een leerling in de academie</h2><a class="btn btn-secondary" href="{{ route($prefix.'show',$params+['group'=>$g->id]) }}">Terug naar lesgroep</a></div>
+    @foreach($errors->all() as $error)<p class="lg-error">{{ $error }}</p>@endforeach
+    <form method="GET" action="{{ route($prefix.'students.add',['group'=>$g->id]) }}" class="lg-head">
+        @foreach($params as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+        <input name="q" type="search" minlength="2" maxlength="120" required value="{{ $search }}" placeholder="Naam of stamnummer" aria-label="Zoek leerling"><button class="btn">Zoeken</button>
+    </form>
+    @if(mb_strlen($search)>=2)
+    <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Leerling</th><th>Stamnummer</th><th></th></tr></thead><tbody>
+    @forelse($pupils as $pupil)<tr><td>{{ $pupil->full_name }}</td><td>{{ $pupil->dko3_stamnummer }}</td><td><a class="btn btn-secondary" href="{{ route($prefix.'students.add',$params+['group'=>$g->id,'q'=>$search,'student_id'=>$pupil->id]) }}">Selecteren</a></td></tr>
+    @empty<tr><td colspan="3">Geen actieve leerlingen gevonden.</td></tr>@endforelse
+    </tbody></table></div><p>Maximaal 50 resultaten. Verfijn zo nodig je zoekopdracht.</p>
+    @endif
+</div>
+@if($plan)
+<div class="card lg-card">
+    <h2>{{ $plan['student']->full_name }}</h2>
+    @if(!$plan['year'] || $plan['year']->status!=='enrolled')
+        <p>Deze leerling heeft geen actieve inschrijving voor {{ $g->school_year }}. Controleer eerst het leerlingdossier.</p>
+    @elseif($plan['matches']->isNotEmpty())
+        <p>Kies een passende vaktoewijzing. De bestaande DKO3-bronles en het bronrooster worden niet gewijzigd.</p>
+        @foreach($plan['matches'] as $assignment)
+            @php $existing=$plan['members']->where('student_subject_assignment_id',$assignment->id);$other=$existing->where('group_id','!=',$g->id); @endphp
+            <div style="border-top:1px solid #e3ecf0;padding:12px 0"><strong>{{ $assignment->grade_code }} · {{ $assignment->first_name }} {{ $assignment->last_name }}</strong>
+            @if($existing->contains('group_id',$g->id) && $other->isEmpty())<p>Al in deze lesgroep.</p>
+            @else
+                <form method="POST" action="{{ route($prefix.'students.store',$params+['group'=>$g->id]) }}">@csrf
+                    <input type="hidden" name="student_id" value="{{ $plan['student']->id }}"><input type="hidden" name="hash" value="{{ $plan['hash'] }}"><input type="hidden" name="assignment_id" value="{{ $assignment->id }}">
+                    @if($other->isNotEmpty())<p>Huidige groep(en): {{ $other->pluck('name')->implode(', ') }}.</p><label><input type="checkbox" name="move" value="1" required> Verplaats deze toewijzing uit de genoemde groep(en).</label>@endif
+                    <label class="lg-confirm"><input type="checkbox" name="confirm" value="1" required> Ik bevestig de groepskoppeling.</label><button class="btn">{{ $other->isNotEmpty()?'Leerling verplaatsen':'Leerling toevoegen' }}</button>
+                </form>
+            @endif</div>
+        @endforeach
+    @else
+        <p>Geen passende actieve vaktoewijzing. Maak indien nodig een nieuwe aan voor dit vak, deze vestiging en de primaire leerkracht. Andere vaktoewijzingen blijven behouden. Een eerder beëindigde toewijzing moet je eerst bewust herstellen in Vaktoewijzingen.</p>
+        <form method="POST" action="{{ route($prefix.'students.store',$params+['group'=>$g->id]) }}">@csrf
+            <input type="hidden" name="student_id" value="{{ $plan['student']->id }}"><input type="hidden" name="hash" value="{{ $plan['hash'] }}">
+            <div class="lg-fields"><label>Leerjaar<input name="grade_code" required maxlength="3" pattern="[1-4CS cs]\.[1-9]" placeholder="bv. 2.1" value="{{ old('grade_code') }}"></label></div>
+            <label class="lg-confirm"><input type="checkbox" name="create_assignment" value="1" required> Nieuwe vaktoewijzing aanmaken (en vak-/domeininschrijving indien nodig).</label>
+            <label class="lg-confirm"><input type="checkbox" name="confirm" value="1" required> Leerling toevoegen aan de groep.</label><button class="btn">Aanmaken en toevoegen</button>
+        </form>
+        <p>Bij co-teaching worden geen bijkomende leerkrachttoewijzingen of bronleskoppelingen automatisch aangemaakt.</p>
+    @endif
+</div>
+@endif
+@include('students.lesson-group-styles')
+@endsection

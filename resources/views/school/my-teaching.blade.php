@@ -51,7 +51,7 @@
         <p>{{ $students->total() }} vaktoewijzingen · Een leerling kan meerdere vakken of graden volgen.</p>
         <div class="mt-scroll"><table class="mt-table"><thead><tr><th>Leerling</th><th>Vak / domein</th><th>Graad</th><th>Vestiging</th><th>Lesmoment</th><th>Type</th>@if($canGroups)<th>Lesgroep</th>@endif</tr></thead><tbody>
         @forelse($students as $row)
-            <tr><td><strong>{{ $row->last_name }}, {{ $row->first_name }}</strong>
+            <tr><td><a href="{{ $url(['view'=>'students','student_id'=>$row->student_id]) }}"><strong>{{ $row->last_name }}, {{ $row->first_name }}</strong></a>
             @if((int)$row->teacher_user_id!==(int)$person->id)
                 @php $grant=$individualGrants->get($row->id); @endphp
                 @if($grant)<small class="mt-warn">{{ $grant->kind==='replacement'?'Vervanging':'Co-teaching' }} · t/m {{ \Illuminate\Support\Carbon::parse($grant->ends_on)->format('d/m/Y') }}</small>
@@ -72,7 +72,7 @@
         @if($canStudents)
             <h3 class="mt-subhead">Leerlingen ({{ $groupMembers->count() }} toewijzingen)</h3>
             <div class="mt-scroll"><table class="mt-table"><thead><tr><th>Leerling</th><th>Graad</th></tr></thead><tbody>
-            @forelse($groupMembers as $row)<tr><td>{{ $row->last_name }}, {{ $row->first_name }}</td><td>{{ $row->grade_code }}</td></tr>
+            @forelse($groupMembers as $row)<tr><td><a href="{{ $url(['view'=>'students','student_id'=>$row->student_id]) }}">{{ $row->last_name }}, {{ $row->first_name }}</a></td><td>{{ $row->grade_code }}</td></tr>
             @empty<tr><td colspan="2" class="mt-empty">Geen passende actieve leerlingen in deze groep.</td></tr>@endforelse
             </tbody></table></div>
         @else<p>Je hebt geen recht om leerlinggegevens te bekijken.</p>@endif

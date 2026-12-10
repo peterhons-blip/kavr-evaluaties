@@ -114,3 +114,5 @@ Herstel vereist dezelfde rechten als Gegevenscontrole (students.manage en groups
 ## Structurele co-teaching uit DKO3
 
 De extra bronles is gekoppeld aan één gezamenlijke KCJ-groep via schoolgebonden lesson_group_source_aliases. De secundaire leerkracht krijgt alleen groepsinzage bij een actieve eigen, passende groepslidtoewijzing met expliciete bronles, gelijk rooster/lokaal en schooljaar/vak/vestiging; studenten.view en groups.view blijven verplicht. Geen rechten voor andere leerlingen op basis van deze koppeling alleen. De bestaande expliciete tijdelijke delegaties blijven ongewijzigd.
+
+Persoonlijk leerlingdossier: students.view + TeachingAccess en minstens één actieve persoonlijke toewijzing (inclusief geldige delegatie) voor die leerling en het gekozen schooljaar. Binnen dat schooljaar zijn alle onderwijsgegevens van de leerling raadpleegbaar, niet alleen het eigen vak. Geen groepsbeheerlinks of bewerkrechten, geen toegang tot toekomstige vertrouwelijke evaluaties. Preview gebruikt dezelfde scope. Toevoegen/verplaatsen vanuit groepsdetail blijft uitsluitend voor bestaande schoolbrede groepsbeheerrechten; schoollock, expliciete bevestiging, audit.

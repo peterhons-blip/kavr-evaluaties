@@ -412,3 +412,7 @@ Gedeelde Blade-component nav-section met native details/summary (naamgroep voor 
 Menuverfijning: normale schrijfwijze, gedeelde eenvoudige SVG-lijniconen voor hoofdcategorieën, compactere uitlijning en geen overbodige Algemeen-kop. Accordeon en rechten blijven ongewijzigd. Regressietest van open-attribuut controleert semantisch op de HTML-tag in plaats van exacte spaties.
 
 Bij Lesopdrachten tonen de vaklabels ICJ/KCJ per vak. De gedeelde DKO3-roostertabel (personeelsdetail en Mijn onderwijs) toont Individueel (ICJ) en/of Klassikaal (KCJ), afgeleid uit de actieve vaktoewijzingen; gemengde bronlessen behouden beide types. Geen rechtenwijziging of migratie.
+
+### Leerling toevoegen vanuit lesgroep en persoonlijk leerlingdossier
+
+Beide beheerdersomgevingen: huidig groepsrooster afzonderlijk van zoekscherm voor actieve leerlingen van dezelfde school. Selecteer een passende toewijzing of bevestig aanmaak met leerjaar via SubjectAssignmentManager (actief schooljaar vereist). Expliciete verplaatsing sluit vorige passende groepslidmaatschappen af; bronroosters blijven ongewijzigd. Schoollock, planhash, audit, geen automatische secundaire co-teachingtoewijzing. Leerkrachten kunnen voor eigen actief gekoppelde leerlingen het volledige onderwijsdossier per bevoegd schooljaar raadplegen via Mijn onderwijs, ook in read-only preview. Geen bewerkknop of toegang tot andere leerlingen/evaluaties.

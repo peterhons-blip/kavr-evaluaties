@@ -44,6 +44,43 @@ class LessonGroupManagementTest extends TestCase
         return DB::table('lesson_groups')->where('school_id',$a['school']->id)->where('name',$name)->value('id');
     }
 
+    public function test_add_student_search_move_create_and_personal_dossier_are_scoped(): void
+    {
+        $a=$this->fixture('ADD-A');$b=$this->fixture('ADD-B');
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$a['school']->id]);
+        $g1=$this->createGroup($a,'Oude groep');$g2=$this->createGroup($a,'Nieuwe groep');
+        $this->post(route('school.lesson-groups.roster',['group'=>$g1]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>1])->assertSessionHasNoErrors();
+        $students=Student::where('school_id',$a['school']->id)->orderBy('id')->get();
+        $url=route('school.lesson-groups.students.add',['group'=>$g2]);
+        $post=route('school.lesson-groups.students.store',['group'=>$g2]);
+        $this->get($url.'?q=Leerling')->assertOk()->assertSee('Leerling ADD-A 2')->assertDontSee('Leerling ADD-B');
+        $plan=$this->get($url.'?student_id='.$students[0]->id)->assertOk()->assertSee('Oude groep')->viewData('plan');
+        $payload=['student_id'=>$students[0]->id,'assignment_id'=>$a['assignments'][0]->id,'hash'=>$plan['hash'],'confirm'=>1];
+        $this->post($post,$payload)->assertSessionHasErrors('move');
+        $this->post($post,$payload+['move'=>1])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('lesson_group_members',['lesson_group_id'=>$g2,'student_subject_assignment_id'=>$a['assignments'][0]->id,'ended_at'=>null]);
+        $this->assertNotNull(DB::table('lesson_group_members')->where('lesson_group_id',$g1)->value('ended_at'));
+        $this->post($post,$payload+['move'=>1])->assertSessionHasErrors('student_id');
+        \App\Models\EducationDomainGrade::firstOrCreate(['school_id'=>$a['school']->id,'education_domain_id'=>$a['subject']->education_domain_id,'grade_code'=>'2'],['label'=>'Tweede graad','years_youth'=>4,'years_adult'=>4,'is_active'=>true]);
+        $plan=$this->get($url.'?student_id='.$students[2]->id)->assertOk()->assertSee('Geen passende actieve vaktoewijzing')->viewData('plan');
+        $this->post($post,['student_id'=>$students[2]->id,'hash'=>$plan['hash'],'grade_code'=>'2.1','create_assignment'=>1,'confirm'=>1])->assertSessionHasNoErrors();
+        $this->assertSame(2,\App\Support\TeachingAssignments::memberships($a['school'])->where('lg.id',$g2)->count());
+        $foreign=Student::where('school_id',$b['school']->id)->first();
+        $this->get($url.'?student_id='.$foreign->id)->assertNotFound();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.lesson-groups.students.add',['school_id'=>$a['school']->id,'group'=>$g2,'q'=>'Leerling']))->assertOk()->assertDontSee('Leerling ADD-B');
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$a['school']->id]);
+        $this->get($url)->assertForbidden();
+        $this->get(route('school.my-teaching.index',['view'=>'students']))->assertOk()->assertSee('student_id='.$students[2]->id,false);
+        $this->get(route('school.my-teaching.index',['student_id'=>$students[2]->id,'school_year'=>'2026-2027']))->assertOk()->assertSee('Piano')->assertSee('Muziekatelier')->assertSee('Nieuwe groep')->assertDontSee('>Bewerken<',false);
+        $this->get(route('school.students.show',['student'=>$foreign->id]))->assertNotFound();
+        $this->get(route('school.students.show',['student'=>$students[2]->id,'school_year'=>'2025-2026']))->assertForbidden();
+        $outsider=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
+        $a['school']->users()->attach($outsider->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($outsider)->get(route('school.students.show',['student'=>$students[2]->id]))->assertForbidden();
+        $this->actingAs($a['admin'])->get(route('school.teaching.preview',['user'=>$a['teacher']->id,'student_id'=>$students[2]->id]))->assertOk()->assertSee('Piano')->assertSee('Bekijken als');
+    }
+
     public function test_source_group_repair_and_reset_are_school_year_scoped_and_explicit(): void
     {
         $a=$this->fixture('REPAIR-A');$b=$this->fixture('REPAIR-B');
@@ -181,7 +218,8 @@ class LessonGroupManagementTest extends TestCase
         $g1=$this->createGroup($a,'Atelier A');$g2=$this->createGroup($a,'Atelier B');
         $this->assertDatabaseCount('lesson_group_members',0);
         $url=fn($id)=>route('school.lesson-groups.roster',['group'=>$id]);
-        $this->get(route('school.lesson-groups.show',['group'=>$g1]))->assertOk()->assertSee('Leerling LG-A 0')->assertSee('Leerling LG-A 1')->assertDontSee('Leerling LG-A 2');
+        $this->get(route('school.lesson-groups.show',['group'=>$g1]))->assertOk()->assertSee('Leerling toevoegen')->assertDontSee('Leerling LG-A 2');
+        $this->get(route('school.lesson-groups.students.add',['group'=>$g1,'q'=>'Leerling LG-A']))->assertOk()->assertSee('Leerling LG-A 0')->assertSee('Leerling LG-A 1')->assertSee('Leerling LG-A 2');
         $this->post($url($g1),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
         $this->post($url($g2),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasErrors('assignment_ids');
         $this->post($url($g2),['assignment_ids'=>[$a['assignments'][2]->id],'confirm'=>'1'])->assertSessionHasErrors('assignment_ids');

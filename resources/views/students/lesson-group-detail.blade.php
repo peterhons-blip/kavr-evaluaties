@@ -46,7 +46,7 @@
 </div>
 @endif
 <div class="card lg-card">
-    <h2>Leerlingen in deze groep</h2>
+    <div class="lg-head"><h2>Leerlingen in deze groep</h2>@if(!$g->archived_at && $school->is_active)<a class="btn" href="{{ route($prefix.'students.add',$params+['group'=>$g->id]) }}">+ Leerling toevoegen</a>@endif</div>
     @if($shared)<p>Co-teaching · per leerling worden de actieve leerkrachttoewijzingen afzonderlijk bewaard. Een leerkracht ziet uitsluitend de eigen leerlingen.</p>@endif
     @php
         $eligibleIds=$eligible->pluck('id')->map(fn($id)=>(int)$id)->all();
@@ -55,16 +55,16 @@
     @if($g->archived_at || !$school->is_active)
         <p>Historische samenstelling; geen actieve groepsrechten.</p>
     @else
-        <p>Vink uitsluitend de leerlingen aan die werkelijk samen les volgen. Niet-aangevinkte eerdere groepsleden worden beëindigd, zonder de vaktoewijzing te verwijderen.</p>
+        <p>Vink huidige groepsleden uit om ze te verwijderen. Gebruik Leerling toevoegen om alle actieve leerlingen van de academie te doorzoeken. De vaktoewijzing blijft behouden.</p>
         @if($invalid->isNotEmpty())<p class="lg-error">{{ $invalid->count() }} eerdere groepsleden hebben geen passende actieve vaktoewijzing meer. Ze staan onder historiek en worden bij opslaan uit de actuele samenstelling gehaald.</p>@endif
         <form method="POST" action="{{ route($prefix.'roster',$params+['group'=>$g->id]) }}" id="lg-roster">
             @csrf
-            <div class="lg-head"><label><input id="lg-select-all" type="checkbox"> Alle beschikbare regels selecteren</label><span id="lg-selection"></span><input id="lg-search" type="search" placeholder="Zoek leerling of graad"></div>
+            <div class="lg-head"><label><input id="lg-select-all" type="checkbox"> Alle huidige regels selecteren</label><span id="lg-selection"></span><input id="lg-search" type="search" placeholder="Zoek in huidige groepsleden"></div>
             <div class="lg-scroll"><table class="lg-table"><thead><tr><th></th><th>Leerling</th><th>Stamnummer</th><th>Graad</th><th>Status</th></tr></thead><tbody>
-            @forelse($eligible->groupBy(fn($v)=>$shared?$v->student_id.'|'.$v->grade_code:$v->id) as $set)
+            @forelse($eligible->filter(fn($v)=>in_array((int)$v->id,$selected,true))->groupBy(fn($v)=>$shared?$v->student_id.'|'.$v->grade_code:$v->id) as $set)
                 @php $v=$set->first(); @endphp
                 <tr class="lg-candidate"><td>@foreach($set as $assignment)<label style="display:block"><input type="checkbox" class="lg-check" name="assignment_ids[]" value="{{ $assignment->id }}" @checked(in_array((int)$assignment->id,$selected,true)) aria-label="Selecteer {{ $v->last_name }}, {{ $v->first_name }} {{ $v->grade_code }} {{ $assignment->teacher_last }}">@if($shared) {{ $assignment->teacher_first }} {{ $assignment->teacher_last }} @endif</label>@endforeach</td><td>@if($platform || \App\Support\SchoolAccess::allows(auth()->user(),$school,'students.view'))<a href="{{ route(($platform?'platform':'school').'.students.show',$params+['student'=>$v->student_id,'school_year'=>$g->school_year]) }}">{{ $v->last_name }}, {{ $v->first_name }}</a>@else{{ $v->last_name }}, {{ $v->first_name }}@endif</td><td>{{ $v->dko3_stamnummer }}</td><td>{{ $v->grade_code }}</td><td>{{ $set->every(fn($row)=>in_array((int)$row->id,$selected,true))?'In deze groep':($set->contains(fn($row)=>in_array((int)$row->id,$selected,true))?'Deels gekoppeld':'Beschikbaar') }}</td></tr>
-            @empty<tr><td colspan="5" class="lg-empty">Geen passende beschikbare vaktoewijzingen.</td></tr>@endforelse
+            @empty<tr><td colspan="5" class="lg-empty">Nog geen passende huidige groepsleden. Gebruik Leerling toevoegen.</td></tr>@endforelse
             </tbody></table></div>
             <label class="lg-confirm"><input type="checkbox" name="confirm" required value="1"> Ik bevestig de samenstelling van deze lesgroep.</label>
             <button class="btn" type="submit">Samenstelling opslaan</button>
