@@ -53,11 +53,6 @@
         @if($step===1)<p>Gebruik bestaande vestigingen. Ontbrekende vestigingen kunnen met hun naam worden aangemaakt; adresgegevens vul je indien nodig later aan in Vestigingsplaatsen.</p>@endif
         @if($step===2)<p>Maak alleen ontbrekende vakken aan. Bij de nieuwe werklijst worden het domein en de aanbevolen evaluatievorm uit de officiële vaknaam voorgesteld. Controleer deze; bestaande evaluatievormen worden niet stilzwijgend aangepast. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>
             @php $typeMismatches=collect($groups)->filter(fn($g)=>$g['typeMismatch']??false); @endphp
-            @if($typeMismatches->isNotEmpty())
-                <details class="wiz-notice" open><summary>{{ $typeMismatches->count() }} bestaande vakken met afwijkende evaluatievorm</summary>
-                    @foreach($typeMismatches as $g)<p class="wiz-orange">{{ $g['name'] }} · {{ $g['row']['official_subject'] }} · voorgesteld: {{ strtoupper($g['suggestedType']) }} · bestaande koppeling: {{ $wizard->label(2,$g,$catalog) }}. Controleer het vakbeheer indien nodig.</p>@endforeach
-                </details>
-            @endif
         @endif
         @if($step===3)<p>Geldige leerjaarcodes uit DKO3 worden automatisch herkend. Je hoeft geen studierichting te kiezen. Controleer alleen ontbrekende of ongeldige graden en bevestig het overzicht om verder te gaan.</p>@endif
         @if($step===5 && isset($draft->payload['rows'][0]['number']))<p>Leerlingen worden uitsluitend gekoppeld op stamnummer én persoon-ID. Ontbrekende of afwijkende dossiers moet je eerst via de leerlingenwerklijst bijwerken.</p>@elseif(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk gecontroleerd. @if($step===5) Een unieke bestaande actieve koppeling voor hetzelfde vak, leerjaar, leerkracht, vestiging en schooljaar wordt herkend. Controleer deze hieronder; bij twijfel blijft een keuze verplicht. @endif Ontbrekende of inactieve dossiers moeten eerst via het gewone beheer worden gecontroleerd.</p>@endif
@@ -114,6 +109,26 @@
         <form method="POST" action="{{ route($routePrefix.'save',$params+['draft'=>$draft->id]) }}">
             @csrf
             <input type="hidden" name="step" value="{{ $step }}"><input type="hidden" name="revision" value="{{ $draft->revision }}">
+            @if($step===2 && $typeMismatches->isNotEmpty())
+                <div class="wiz-notice">
+                    <div class="wiz-match-head"><strong>{{ $typeMismatches->count() }} bestaande vakken met afwijkende evaluatievorm</strong><button type="button" class="btn btn-secondary" id="wiz-apply-types">Alle mogelijke voorstellen overnemen</button></div>
+                    <p>Kies per vak of je de huidige evaluatievorm behoudt of de voorgestelde vorm overneemt. Opslaan past de vakcatalogus meteen aan; bestaande lesgroepen worden niet verwijderd.</p>
+                    <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Vak / officiële DKO3-naam</th><th>Huidig</th><th>Voorgesteld</th><th>Jouw keuze</th></tr></thead><tbody>
+                    @foreach($typeMismatches as $key=>$g)
+                        @php $subject=$catalog['subjects']->get((int)$g['target']); @endphp
+                        <tr><td><strong>{{ $subject->name }}</strong><small>{{ $g['row']['official_subject'] }}</small></td>
+                            <td>{{ strtoupper($subject->evaluation_type) }}</td><td>{{ strtoupper($g['suggestedType']) }}</td>
+                            <td><select class="wiz-type-choice" name="evaluation_choices[{{ $key }}]" aria-label="Evaluatievorm voor {{ $subject->name }}">
+                                <option value="">Maak een keuze…</option>
+                                <option value="keep:{{ $g['typeSignature'] }}" @selected(old('evaluation_choices.'.$key,$g['typeKept']?'keep:'.$g['typeSignature']:'')==='keep:'.$g['typeSignature'])>Huidige {{ strtoupper($subject->evaluation_type) }} behouden</option>
+                                <option value="apply:{{ $g['typeSignature'] }}" @disabled($g['typeChangeBlocked']) @selected(old('evaluation_choices.'.$key)==='apply:'.$g['typeSignature'])>Overnemen: {{ strtoupper($g['suggestedType']) }}</option>
+                            </select>
+                            @if($g['typeChangeBlocked'])<small class="wiz-orange">Actieve KCJ-lesgroepen: eerst groepsindeling controleren. Wijzigen is hier geblokkeerd.</small>@endif</td>
+                        </tr>
+                    @endforeach
+                    </tbody></table></div>
+                </div>
+            @endif
             @if($step===3)
                 @if($pendingCount)
                     <p class="wiz-orange">{{ $pendingCount }} eerder gekozen trajectkoppelingen zijn niet meer geldig. Bij verdergaan worden die vervangen door de geldige leerjaarcode, zonder studierichting. Bestaande leerlinginschrijvingen worden niet verwijderd.</p>
@@ -161,8 +176,17 @@
                         <label class="wiz-wide">Koppelen aan
                             <select name="answers[{{ $key }}][choice]" class="wiz-choice">
                                 <option value="">Maak een keuze…</option>
+                                @if($step===2 && !empty($g['suggestionIds']))
+                                    <optgroup label="Voorgestelde bestaande vakken">
+                                        @foreach($g['suggestionIds'] as $id)
+                                            @php $suggestion=$catalog['subjects']->get((int)$id); @endphp
+                                            <option value="{{ $id }}" @selected(old('answers.'.$key.'.choice')===$id)>{{ $suggestion->name }}{{ $suggestion->discipline?' · '.$suggestion->discipline:'' }} · {{ strtoupper($suggestion->evaluation_type) }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
                                 @foreach($catalog[$step===1?'locations':'subjects'] as $model)
                                 @continue(isset($g['candidateIds']) && !in_array((string)$model->id,$g['candidateIds'],true))
+                                @continue($step===2 && in_array((string)$model->id,$g['suggestionIds']??[],true))
                                 <option value="{{ $model->id }}" @selected(old('answers.'.$key.'.choice')==(string)$model->id)>{{ $step===2?$catalog['domains']->get($model->education_domain_id)->name.' · ':'' }}{{ $model->name }}{{ $step===2 && $model->discipline?' · '.$model->discipline:'' }}{{ $step===2?' · '.strtoupper($model->evaluation_type):'' }}</option>
                                 @endforeach
                                 @if($step===2 || $canCreateLocations)<option value="create" @selected(old('answers.'.$key.'.choice')==='create')>Nieuw {{ $step===1?'vestigingsplaats':'vak' }} aanmaken</option>@endif
@@ -384,6 +408,12 @@
 @endpush
 @push('scripts')
 <script>
+document.getElementById('wiz-apply-types')?.addEventListener('click',()=>{
+    document.querySelectorAll('.wiz-type-choice').forEach(select=>{
+        const option=Array.from(select.options).find(option=>option.value.startsWith('apply:')&&!option.disabled);
+        if(option) select.value=option.value;
+    });
+});
 document.querySelectorAll('.wiz-match .wiz-choice').forEach(select=>{
     const create=select.closest('.wiz-match').querySelector('.wiz-create');
     if(!create)return;

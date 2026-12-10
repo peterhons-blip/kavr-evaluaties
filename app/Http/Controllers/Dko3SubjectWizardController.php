@@ -117,6 +117,7 @@ class Dko3SubjectWizardController extends Controller
         $input=$r->validate(['step'=>['required','integer','min:1','max:7'],'revision'=>['required','integer','min:0'],
             'plan_hash'=>['nullable','string','size:64'],'confirm_review'=>['sometimes','accepted'],
             'answers'=>['nullable','array','max:25'],'answers.*'=>['array:choice,name,domain,type,discipline'],
+            'evaluation_choices'=>['nullable','array','max:20000'],'evaluation_choices.*'=>['nullable','string','max:80'],
             'grade_only_all'=>['nullable','boolean'],'answers.*.choice'=>['nullable','string','max:80'],'answers.*.name'=>['nullable','string','max:200'],
             'answers.*.domain'=>['nullable','integer'],'answers.*.type'=>['nullable','in:icj,kcj'],'answers.*.discipline'=>['nullable','string','max:120']]);
         $step=(int)$input['step'];
@@ -143,6 +144,10 @@ class Dko3SubjectWizardController extends Controller
                 return [$record->id,true];
             }
             [$payload,$complete]=$wizard->saveStage($school,$step,$old,$record->school_year,$input['answers']??[],$canCreate,(bool)($input['grade_only_all']??false));
+            if ($step===2) {
+                [$payload,$typesComplete]=$wizard->reviewEvaluationTypes($school,$old,$payload,$record->school_year,$input['evaluation_choices']??[]);
+                $complete=$complete && $typesComplete;
+            }
             if (($payload['maps'][$step]??[])!==($old['maps'][$step]??[])) {
                 for ($i=$step+1;$i<=5;$i++) unset($payload['maps'][$i]);
                 $record->stage=$step;
@@ -216,6 +221,7 @@ class Dko3SubjectWizardController extends Controller
             abort_unless(isset($groups[$input['reset_key']]),404);
             // Empty stored choice explicitly suppresses automatic name matching.
             $payload['maps'][$step][$input['reset_key']]='';
+            if ($step===2) unset($payload['evaluation_kept'][$input['reset_key']]);
             unset($payload['reviews']);
             for ($i=$step+1;$i<=5;$i++) unset($payload['maps'][$i]);
             $record->stage=$step;$record->payload=$payload;$record->revision++;$record->save();
@@ -233,6 +239,7 @@ class Dko3SubjectWizardController extends Controller
             abort_unless($record->revision===(int)$input['revision'] && (int)$input['step']<=$record->stage,409);
             $payload=$record->payload;
             for ($i=(int)$input['step'];$i<=5;$i++) unset($payload['maps'][$i]);
+            if ((int)$input['step']<=2) unset($payload['evaluation_kept']);
             unset($payload['reviews']);
             $record->stage=(int)$input['step'];$record->payload=$payload;$record->revision++;$record->save();
         });

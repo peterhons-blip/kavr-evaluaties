@@ -15,6 +15,29 @@ final class Dko3SubjectImportWizard
         return preg_replace('/\s+/u',' ',mb_strtolower(trim($text)));
     }
 
+    private static function compactName(string $name): string
+    {
+        return preg_replace('/[^\p{L}\p{N}]+/u','',self::norm($name));
+    }
+
+    /** Suggestions never establish an identity: the administrator must choose. */
+    private function subjectSuggestions(array $g,array $cat): array
+    {
+        $name=self::compactName($g['name']);
+        if (mb_strlen($name)<3) return [];
+        $scores=[];
+        foreach ($cat['subjects'] as $subject) {
+            if (isset($g['candidateIds']) && !in_array((string)$subject->id,$g['candidateIds'],true)) continue;
+            $candidate=self::compactName($subject->name);
+            if ($candidate==='') continue;
+            similar_text($name,$candidate,$score);
+            if ($name===$candidate) $score=100;
+            if ($score>=72) $scores[$subject->id]=$score;
+        }
+        arsort($scores,SORT_NUMERIC);
+        return array_map('strval',array_slice(array_keys($scores),0,3));
+    }
+
     private function key(string $text): string { return hash('sha256',$text); }
     private function subjectKey(array $row): string { return isset($row['subject_code'])?'code:'.$row['subject_code']:self::norm($row['subject']); }
     private function fail(string $message): never { throw ValidationException::withMessages(['wizard'=>$message]); }
@@ -253,9 +276,20 @@ final class Dko3SubjectImportWizard
                 }
             }
             if ($stage===2 && isset($g['suggestedType']) && $g['target']!==null) {
-                $g['typeMismatch']=$cat['subjects']->get((int)$g['target'])?->evaluation_type!==$g['suggestedType'];
+                $subject=$cat['subjects']->get((int)$g['target']);
+                $g['typeMismatch']=$subject->evaluation_type!==$g['suggestedType'];
+                $g['typeSignature']=$subject->id.':'.$subject->evaluation_type.':'.$g['suggestedType'];
+                $g['typeKept']=($payload['evaluation_kept'][$key]??null)===$g['typeSignature'];
             }
+            if ($stage===2 && $g['target']===null) $g['suggestionIds']=$this->subjectSuggestions($g,$cat);
             $groups[$key]=$g;
+        }
+        if ($stage===2) {
+            $activeGroups=DB::table('lesson_groups')->where('school_id',$cat['school']->id)->whereNull('archived_at')->pluck('education_subject_id')->flip();
+            foreach ($groups as &$g) {
+                if (!empty($g['typeMismatch'])) $g['typeChangeBlocked']=$g['suggestedType']==='icj' && $activeGroups->has((int)$g['target']);
+            }
+            unset($g);
         }
         uasort($groups,fn ($a,$b)=>strnatcasecmp($a['name'],$b['name']) ?: $a['lines'][0]<=>$b['lines'][0]);
         return $groups;
@@ -376,6 +410,38 @@ final class Dko3SubjectImportWizard
             if ($g['target']===null) { $complete=false; continue; }
             $payload['maps'][$stage][$key]=(string)$g['target'];
         }
+        return [$payload,$complete];
+    }
+
+    /** Apply explicit type decisions for currently recognized, school-scoped source mappings. */
+    public function reviewEvaluationTypes(School $school,array $old,array $payload,string $year,array $choices): array
+    {
+        $catalog=$this->catalog($school);
+        $before=$this->groups(2,$old,$catalog,$year);
+        $after=$this->groups(2,$payload,$catalog,$year);
+        foreach ($choices as $key=>$choice) {
+            if ($choice===null || $choice==='') continue;
+            $g=$before[$key]??null;
+            $current=$after[$key]??null;
+            if (!$g || !$current || empty($g['typeMismatch']) || empty($current['typeMismatch']) ||
+                $g['typeSignature']!==$current['typeSignature'] ||
+                !in_array($choice,['keep:'.$g['typeSignature'],'apply:'.$g['typeSignature']],true)) {
+                $this->fail('Een evaluatievorm of vakkoppeling is gewijzigd. Vernieuw de controlelijst.');
+            }
+            if (str_starts_with($choice,'keep:')) {
+                $payload['evaluation_kept'][$key]=$g['typeSignature'];
+                continue;
+            }
+            if ($current['typeChangeBlocked']) $this->fail('Dit vak heeft nog actieve lesgroepen. Behoud de evaluatievorm of controleer de groepen eerst via Lesgroepen.');
+            $subject=$catalog['subjects']->get((int)$g['target']);
+            $previous=$subject->evaluation_type;
+            $subject->update(['evaluation_type'=>$g['suggestedType']]);
+            unset($payload['evaluation_kept'][$key]);
+            AccessAudit::record('education.subject.evaluation_type.updated',$school,null,['subject_id'=>$subject->id,'from'=>$previous,'to'=>$g['suggestedType']]);
+        }
+        $fresh=$this->groups(2,$payload,$this->catalog($school),$year);
+        $complete=true;
+        foreach ($fresh as $g) if (!empty($g['typeMismatch']) && empty($g['typeKept'])) $complete=false;
         return [$payload,$complete];
     }
 

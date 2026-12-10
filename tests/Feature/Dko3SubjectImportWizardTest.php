@@ -284,6 +284,52 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->assertNull($groups[array_key_first($groups)]['target']);
     }
 
+    public function test_subject_review_suggests_similar_names_and_applies_only_explicit_evaluation_decisions(): void
+    {
+        $school=$this->academy('WIZ-TYPES');
+        $other=$this->academy('WIZ-OTHER-TYPES');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Woord','is_active'=>true]);
+        $foreignDomain=EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','is_active'=>true]);
+        $story=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Storytelling','evaluation_type'=>'icj','is_active'=>true]);
+        $stage=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'Speltheater','evaluation_type'=>'icj','is_active'=>true]);
+        $foreign=EducationSubject::create(['school_id'=>$other->id,'education_domain_id'=>$foreignDomain->id,'name'=>'Story-telling','evaluation_type'=>'icj','is_active'=>true]);
+        SchoolLocation::create(['school_id'=>$school->id,'name'=>'Vestiging A','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $header='stamnummer;naam;voornaam;persoonid;domein;vaknaam;vakofficilenaam;vakcode;graadleerjaar;lesid;vestigingsplaats;benamingles;lokaal;lesmomenten;klasleerkracht;alleleerkrachtenzonderinterims;alleleerkrachtenmetinterims';
+        $rows=[
+            '00011;Test;Anna;101;Woord;Story-telling;Storytelling;00000101;2.1;500;Vestiging A;Groep;L1;wo 15:15-17:15 (wekelijks);Docent, Robin;Docent, Robin;Docent, Robin',
+            '00011;Test;Anna;101;Woord;Speltheater;Speltheater;00000102;2.1;501;Vestiging A;Groep;L1;wo 15:15-17:15 (wekelijks);Docent, Robin;Docent, Robin;Docent, Robin',
+        ];
+        $file=UploadedFile::fake()->createWithContent('lessen.csv',$header."\n".implode("\n",$rows)."\n");
+        $this->post(route('school.education.wizard.start'),['file'=>$file,'school_year'=>'2026-2027'])->assertSessionHasNoErrors();
+        $draft=Dko3SubjectImportDraft::firstOrFail();
+        $this->submit($draft,1);
+        $groups=$this->wizardGroups($draft,$school,2);
+        $s=collect($groups)->firstWhere('name','Story-telling');
+        $g=collect($groups)->firstWhere('name','Speltheater');
+        $this->assertNull($s['target']);
+        $this->assertContains((string)$story->id,$s['suggestionIds']);
+        $this->assertNotContains((string)$foreign->id,$s['suggestionIds']);
+        $this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Voorgestelde bestaande vakken')->assertSee('Alle mogelijke voorstellen overnemen');
+        $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),[
+            'step'=>2,'revision'=>$draft->fresh()->revision,'evaluation_choices'=>[$g['key']=>'apply:'.$foreign->id.':icj:kcj'],
+        ])->assertSessionHasErrors('wizard');
+        $this->assertSame('icj',$foreign->fresh()->evaluation_type);
+        $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),[
+            'step'=>2,'revision'=>$draft->fresh()->revision,'answers'=>[$s['key']=>['choice'=>(string)$story->id]],
+            'evaluation_choices'=>[$g['key']=>'apply:'.$g['typeSignature']],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('kcj',$stage->fresh()->evaluation_type);
+        $this->assertSame(2,$draft->fresh()->stage);
+        $s=$this->wizardGroups($draft,$school,2)[$s['key']];
+        $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),[
+            'step'=>2,'revision'=>$draft->fresh()->revision,'evaluation_choices'=>[$s['key']=>'keep:'.$s['typeSignature']],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('icj',$story->fresh()->evaluation_type);
+        $this->assertSame(3,$draft->fresh()->stage);
+    }
+
     public function test_new_worklists_use_person_ids_and_import_real_lessons_with_mixed_years_and_subjects(): void
     {
         $school=$this->academy('WORKLIST');
