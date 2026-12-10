@@ -110,3 +110,7 @@ De nieuwe lessenwerklijst gebruikt dezelfde importrechten: students.manage + (gr
 ## Lesgegevensreset en herstelwizard
 
 Herstel vereist dezelfde rechten als Gegevenscontrole (students.manage en groups.manage of school.settings); reset vereist bovendien school.settings, of platformbeheerder met expliciete school. Actieve school, schooljaar, bevestiging en herberekende planhash onder schoollock verplicht. Co-teachingherkenning is informatief en kent geen extra inzagerechten toe.
+
+## Structurele co-teaching uit DKO3
+
+De extra bronles is gekoppeld aan één gezamenlijke KCJ-groep via schoolgebonden lesson_group_source_aliases. De secundaire leerkracht krijgt alleen groepsinzage bij een actieve eigen, passende groepslidtoewijzing met expliciete bronles, gelijk rooster/lokaal en schooljaar/vak/vestiging; studenten.view en groups.view blijven verplicht. Geen rechten voor andere leerlingen op basis van deze koppeling alleen. De bestaande expliciete tijdelijke delegaties blijven ongewijzigd.

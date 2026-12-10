@@ -57,7 +57,10 @@ class LessonGroupController extends Controller
     private function matching(Builder $q,object $g): Builder
     {
         return $q->where('y.school_year',$g->school_year)->where('v.id',$g->education_subject_id)
-            ->where('a.teacher_user_id',$g->teacher_user_id)->where('a.school_location_id',$g->school_location_id);
+            ->where('a.school_location_id',$g->school_location_id)
+            ->where(fn($q)=>$q->where('a.teacher_user_id',$g->teacher_user_id)->orWhereExists(
+                DB::table('lesson_groups as lg')->where('lg.id',$g->id)->where('lg.school_id',$g->school_id)
+                    ->whereExists(TeachingAssignments::coSourceMatch('lg.id','lg.dko3_lesson_id','lg.education_subject_id','lg.school_year','lg.school_location_id'))->selectRaw('1')));
     }
 
     private function record(School $school,int $id,bool $lock=false): object
@@ -92,7 +95,7 @@ class LessonGroupController extends Controller
             ->leftJoin('school_user as m',fn($j)=>$j->on('m.user_id','=','g.teacher_user_id')->on('m.school_id','=','g.school_id'))
             ->leftJoin('users as t','t.id','=','m.user_id')->where('g.school_id',$school->id)
             ->when($year!=='',fn($q)=>$q->where('g.school_year',$year))
-            ->when($teacherId,fn($q)=>$q->where('g.teacher_user_id',$teacherId))
+            ->when($teacherId,fn($q)=>$q->where(fn($q)=>$q->where('g.teacher_user_id',$teacherId)->orWhereIn('g.id',TeachingAssignments::memberships($school)->where('a.teacher_user_id',$teacherId)->select('lg.id'))))
             ->when($subjectId,fn($q)=>$q->where('g.education_subject_id',$subjectId))
             ->when($locationId,fn($q)=>$q->where('g.school_location_id',$locationId))
             ->when($status==='active',fn($q)=>$q->whereNull('g.archived_at'))
@@ -104,7 +107,7 @@ class LessonGroupController extends Controller
         }
         $q->select('g.*','v.name as subject_name','d.name as domain_name','l.name as location_name','t.first_name as teacher_first','t.last_name as teacher_last');
         if ($sort==='count') {
-            $memberCounts=TeachingAssignments::memberships($school)->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(*) as n');
+            $memberCounts=TeachingAssignments::memberships($school)->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(DISTINCT s.id) as n');
             $q->leftJoinSub($memberCounts,'mc','mc.group_id','=','g.id')
                 ->orderByRaw('CASE WHEN g.archived_at IS NOT NULL THEN 1 ELSE 0 END')
                 ->orderByRaw('COALESCE(mc.n,0) '.$direction);
@@ -119,6 +122,8 @@ class LessonGroupController extends Controller
         $groups=$q->orderBy('g.name')->orderBy('g.id')->paginate(50)->withQueryString();
         $counts=TeachingAssignments::memberships($school)->whereIn('lg.id',$groups->pluck('id'))
             ->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(*) as n')->pluck('n','group_id');
+        $pupilCounts=TeachingAssignments::memberships($school)->whereIn('lg.id',$groups->pluck('id'))->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(DISTINCT s.id) as n')->pluck('n','group_id');
+        $groupTeachers=TeachingAssignments::memberships($school)->whereIn('lg.id',$groups->pluck('id'))->get(['lg.id as group_id','a.teacher_user_id','t.first_name','t.last_name'])->groupBy('group_id');
         $sourceLessons=DB::table('dko3_lessons')->where('school_id',$school->id)->where('school_year',$year)->whereIn('id',$groups->pluck('dko3_lesson_id')->filter())->get()->keyBy('id');
         $recorded=DB::table('lesson_group_members')->where('school_id',$school->id)
             ->whereIn('lesson_group_id',$groups->pluck('id'))->whereNull('ended_at')
@@ -144,7 +149,7 @@ class LessonGroupController extends Controller
             ->count('a.id');
         $blocked=max(0,$pending-$unassigned);
         $schools=$base['platform']?School::orderByDesc('is_active')->orderBy('name')->get():collect();
-        return response()->view('students.lesson-groups', $base+compact('groups','counts','recorded','proposals','unassigned','blocked','years','year','status','search','schools','teacherId','subjectId','locationId','filterTeachers','filterSubjects','filterLocations','sort','direction','sourceLessons'))
+        return response()->view('students.lesson-groups', $base+compact('groups','counts','recorded','proposals','unassigned','blocked','years','year','status','search','schools','teacherId','subjectId','locationId','filterTeachers','filterSubjects','filterLocations','sort','direction','sourceLessons','pupilCounts','groupTeachers'))
             ->header('Cache-Control','private, no-store');
     }
 
@@ -206,8 +211,10 @@ class LessonGroupController extends Controller
         $subject=EducationSubject::where('school_id',$school->id)->findOrFail($g->education_subject_id);
         $location=SchoolLocation::where('school_id',$school->id)->findOrFail($g->school_location_id);
         $teacher=$school->users()->where('users.id',$g->teacher_user_id)->first();
+        $coTeachers=TeachingAssignments::memberships($school)->where('lg.id',$group)->get(['a.teacher_user_id','t.first_name','t.last_name'])->unique('teacher_user_id');
+        $shared=DB::table('lesson_group_source_aliases')->where('school_id',$school->id)->where('lesson_group_id',$group)->exists();
         $eligible=$this->matching($this->available($school,$group),$g)->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('a.grade_code')
-            ->get(['a.id','a.grade_code','s.last_name','s.first_name','s.dko3_stamnummer']);
+            ->get(['a.id','a.grade_code','s.id as student_id','s.last_name','s.first_name','s.dko3_stamnummer','t.first_name as teacher_first','t.last_name as teacher_last']);
         $members=DB::table('lesson_group_members as gm')
             ->join('student_subject_assignments as a',fn($j)=>$j->on('a.id','=','gm.student_subject_assignment_id')->on('a.school_id','=','gm.school_id'))
             ->join('student_subject_enrollments as e',fn($j)=>$j->on('e.id','=','a.student_subject_enrollment_id')->on('e.school_id','=','gm.school_id'))
@@ -217,7 +224,7 @@ class LessonGroupController extends Controller
             ->orderBy('s.last_name')->orderBy('s.first_name')
             ->get(['gm.*','a.grade_code','a.ended_at as assignment_ended','s.last_name','s.first_name','s.dko3_stamnummer']);
         $selected=$members->whereNull('ended_at')->pluck('student_subject_assignment_id')->map(fn($id)=>(int)$id)->all();
-        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson'))->header('Cache-Control','private, no-store');
+        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson','coTeachers','shared'))->header('Cache-Control','private, no-store');
     }
 
     public function update(Request $r,int $group)

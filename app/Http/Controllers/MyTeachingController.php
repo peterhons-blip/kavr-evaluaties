@@ -69,12 +69,12 @@ class MyTeachingController extends Controller
             $groups=(clone $groupBase)->select('lg.*','v.name as subject_name','v.discipline','l.name as location_name','d.name as domain_name')
                 ->orderBy('lg.weekday')->orderBy('lg.starts_at')->orderBy('lg.name')->get();
             $counts['groups']=$groups->count();
-            if ($canStudents) $groupCounts=(clone $membership)->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(*) as n')->pluck('n','group_id');
+            if ($canStudents) $groupCounts=(clone $membership)->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(DISTINCT s.id) as n')->pluck('n','group_id');
             if ($groupId) {
                 $group=$groups->firstWhere('id',(int)$groupId)??abort(404);
                 if ($canStudents) $groupMembers=(clone $membership)->where('lg.id',$group->id)
                     ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('a.grade_code')
-                    ->get(['a.id','s.first_name','s.last_name','a.grade_code']);
+                    ->get(['a.id','s.id as student_id','s.first_name','s.last_name','a.grade_code'])->unique(fn($row)=>$row->student_id.'|'.$row->grade_code)->values();
             }
         }
         $lessonSchedule=collect();$lessonSchedules=collect();

@@ -57,8 +57,9 @@ class StaffTeachingController extends Controller
             $totals=(clone $active)->groupBy('a.teacher_user_id')->selectRaw("a.teacher_user_id, COUNT(*) AS assignments, COUNT(DISTINCT s.id) AS students, SUM(CASE WHEN v.evaluation_type='icj' THEN 1 ELSE 0 END) AS icj, SUM(CASE WHEN v.evaluation_type='kcj' THEN 1 ELSE 0 END) AS kcj")->get()->keyBy('teacher_user_id');
             $current=(clone $base)->whereNull('a.ended_at')->groupBy('a.teacher_user_id')->selectRaw('a.teacher_user_id, COUNT(*) AS n')->pluck('n','teacher_user_id');
             $grouped=TeachingAssignments::memberships($school)->where('lg.school_year',$year)->groupBy('a.teacher_user_id')->selectRaw('a.teacher_user_id, COUNT(DISTINCT a.id) AS n')->pluck('n','teacher_user_id');
-            $groups=DB::table('lesson_groups')->where('school_id',$id)->where('school_year',$year)->whereNull('archived_at')
-                ->groupBy('teacher_user_id')->selectRaw('teacher_user_id, COUNT(*) AS n')->pluck('n','teacher_user_id');
+            $ownerGroups=DB::table('lesson_groups')->where('school_id',$id)->where('school_year',$year)->whereNull('archived_at')->get(['id as group_id','teacher_user_id']);
+            $groups=$ownerGroups->merge(TeachingAssignments::memberships($school)->where('y.school_year',$year)->distinct()->get(['lg.id as group_id','a.teacher_user_id']))
+                ->groupBy('teacher_user_id')->map(fn($set)=>$set->unique('group_id')->count());
             $combinations=(clone $active)->distinct()->get(['a.teacher_user_id','v.id as subject_id','v.name as subject_name','v.discipline','l.id as location_id','l.name as location_name']);
             $subjects=$combinations->unique('subject_id')->sortBy('subject_name')->values();
             $locations=$combinations->unique('location_id')->sortBy('location_name')->values();
@@ -158,10 +159,11 @@ class StaffTeachingController extends Controller
         $groups=DB::table('lesson_groups as lg')
             ->join('education_subjects as v',fn($j)=>$j->on('v.id','=','lg.education_subject_id')->on('v.school_id','=','lg.school_id'))
             ->join('school_locations as l',fn($j)=>$j->on('l.id','=','lg.school_location_id')->on('l.school_id','=','lg.school_id'))
-            ->where('lg.school_id',$school->id)->where('lg.teacher_user_id',$user)->where('lg.school_year',$year)->whereNull('lg.archived_at')
+            ->where('lg.school_id',$school->id)->where(fn($q)=>$q->where('lg.teacher_user_id',$user)->orWhereIn('lg.id',(clone $membership)->select('lg.id')))->where('lg.school_year',$year)->whereNull('lg.archived_at')
             ->select('lg.*','v.name as subject_name','l.name as location_name')->orderBy('v.name')->orderBy('lg.name')->get();
         $members=(clone $membership)->groupBy('lg.id')->selectRaw('lg.id as group_id, COUNT(*) as n')->pluck('n','group_id');
         $recorded=DB::table('lesson_group_members')->where('school_id',$school->id)->whereIn('lesson_group_id',$groups->pluck('id'))->whereNull('ended_at')
+            ->whereIn('student_subject_assignment_id',DB::table('student_subject_assignments')->where('school_id',$school->id)->where('teacher_user_id',$user)->select('id'))
             ->groupBy('lesson_group_id')->selectRaw('lesson_group_id, COUNT(*) as n')->pluck('n','lesson_group_id');
         $lessonSchedule=\App\Support\Dko3LessonSynchronizer::timetable(\App\Support\Dko3LessonSynchronizer::lessonRows($active));
         $counts['groups']=$groups->count();

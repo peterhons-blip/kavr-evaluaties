@@ -7,7 +7,7 @@
     $scope=$platform?['school_id'=>$school->id]:[];
     $params=$scope+['student'=>$student->id];
     $days=[1=>'ma',2=>'di',3=>'wo',4=>'do',5=>'vr',6=>'za',7=>'zo'];
-    $manualGroups=$groups->unique('id')->filter(fn($g)=>!$g->dko3_lesson_id || !$timetable->contains(fn($l)=>$schedules->get($g->assignment_id,collect())->contains(fn($s)=>(int)$s->lesson_id===(int)$g->dko3_lesson_id)));
+    $manualGroups=$groups->unique('id')->filter(fn($g)=>!$g->dko3_lesson_id || !$groups->where('id',$g->id)->contains(fn($member)=>$schedules->get($member->assignment_id,collect())->isNotEmpty()));
 @endphp
 <div class="page-header sd-header">
     <div><a class="sd-back" href="{{ route($prefix.'.students.index',$scope+($year?['school_year'=>$year]:[])) }}">← Leerlingen</a><h1>{{ $student->full_name }}</h1><p>{{ $school->name }} · Leerlingdossier</p></div>
@@ -47,18 +47,18 @@
     <p class="sd-muted">Actieve, bevestigde KCJ-groepen. Individuele ICJ-lessen staan bij de vakken en in het lesrooster.</p>
     <div class="sd-scroll"><table class="sd-table"><thead><tr><th>Lesgroep</th><th>Vak</th><th>Leerkracht</th><th>Vestiging</th><th>Lesmoment / lokaal</th></tr></thead><tbody>
     @forelse($groups->unique('id') as $group)
-        @php $source=$schedules->get($group->assignment_id,collect())->firstWhere('lesson_id',$group->dko3_lesson_id); @endphp
-        <tr><td>@if($canOpenGroups)<a class="sd-link" href="{{ route($prefix.'.lesson-groups.show',$scope+['group'=>$group->id]) }}">{{ $group->name }}</a>@else<strong>{{ $group->name }}</strong>@endif</td><td>{{ $group->subject_name }}</td><td>{{ trim($group->first_name.' '.$group->last_name) }}</td><td>{{ $group->location_name }}</td>
+        @php $source=$groups->where('id',$group->id)->flatMap(fn($member)=>$schedules->get($member->assignment_id,collect()))->first(); @endphp
+        <tr><td>@if($canOpenGroups)<a class="sd-link" href="{{ route($prefix.'.lesson-groups.show',$scope+['group'=>$group->id]) }}">{{ $group->name }}</a>@else<strong>{{ $group->name }}</strong>@endif</td><td>{{ $group->subject_name }}</td><td>{{ $groups->where('id',$group->id)->map(fn($member)=>trim($member->first_name.' '.$member->last_name))->unique()->implode(' + ') }}</td><td>{{ $group->location_name }}</td>
         <td>@if($source){{ $source->schedule }}<small>{{ $source->room ?: 'Geen lokaal vermeld' }}</small>@elseif($group->weekday && $group->starts_at && $group->ends_at){{ $days[$group->weekday]??'' }} {{ substr($group->starts_at,0,5) }}–{{ substr($group->ends_at,0,5) }}<small>Groepsrooster</small>@else<span class="sd-muted">Niet bekend</span>@endif</td></tr>
     @empty<tr><td colspan="5" class="sd-muted">Geen actieve KCJ-lesgroepen gekoppeld.</td></tr>@endforelse
     </tbody></table></div>
 </section>
 <section id="sd-schedule" class="card sd-card">
     <div class="sd-section"><h2>Lesrooster</h2><span>{{ $timetable->count() }} DKO3-lessen</span></div>
-    <p class="sd-muted">Per unieke DKO3-les één regel, met alle vakken die op dat moment samen gevolgd worden. Complexe of eenmalige momenten blijven in de oorspronkelijke bronnotatie.</p>
+    <p class="sd-muted">Per unieke DKO3-les één regel; bij herkenbare co-teaching met hetzelfde vak, leerjaar, rooster en locatie worden de leerkrachten samen vermeld. Complexe of eenmalige momenten blijven in de oorspronkelijke bronnotatie.</p>
     <div class="sd-scroll"><table class="sd-table"><thead><tr><th>Wanneer</th><th>Vak / les</th><th>Type</th><th>Leerkracht</th><th>Vestiging</th><th>Lokaal</th></tr></thead><tbody>
     @forelse($timetable as $lesson)
-    <tr><td><strong>{{ $lesson['schedule'] ?: 'Niet bekend' }}</strong></td><td>{{ $lesson['subjects'] }}<small>{{ $lesson['name'] }} · Les-ID {{ $lesson['source_id'] }}</small></td><td>@forelse($lesson['evaluation_types'] as $type)<span class="sd-lesson-type">{{ $type==='kcj'?'Klassikaal (KCJ)':'Individueel (ICJ)' }}</span>@empty<span class="sd-muted">Niet bekend</span>@endforelse</td><td>{{ $lesson['teacher'] ?: '—' }}</td><td>{{ $lesson['location'] ?: '—' }}</td><td>{{ $lesson['room'] ?: '—' }}</td></tr>
+    <tr><td><strong>{{ $lesson['schedule'] ?: 'Niet bekend' }}</strong></td><td>{{ $lesson['subjects'] }}<small>{{ $lesson['name'] }} · Les-ID {{ $lesson['source_id'] }}@if($lesson['co_teaching']) · Co-teaching @endif</small></td><td>@forelse($lesson['evaluation_types'] as $type)<span class="sd-lesson-type">{{ $type==='kcj'?'Klassikaal (KCJ)':'Individueel (ICJ)' }}</span>@empty<span class="sd-muted">Niet bekend</span>@endforelse</td><td>{{ $lesson['teacher'] ?: '—' }}</td><td>{{ $lesson['location'] ?: '—' }}</td><td>{{ $lesson['room'] ?: '—' }}</td></tr>
     @empty<tr><td colspan="6" class="sd-muted">Geen DKO3-lesmomenten gekoppeld voor dit schooljaar.</td></tr>@endforelse
     </tbody></table></div>
     @if($manualGroups->isNotEmpty())

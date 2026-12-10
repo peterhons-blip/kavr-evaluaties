@@ -281,16 +281,32 @@ class StudentController extends Controller
             $base=\App\Support\TeachingAssignments::active(\App\Support\TeachingAssignments::base($school))
                 ->where('s.id',$student->id)->where('y.school_year',$year);
             $assignments=(clone $base)->orderBy('v.name')->orderBy('a.grade_code')
-                ->get(['a.id','e.id as enrollment_id','a.grade_code','v.name as subject_name','v.evaluation_type','t.first_name','t.last_name','l.name as location_name']);
+                ->get(['a.id','e.id as enrollment_id','a.grade_code','v.id as subject_id','a.teacher_user_id','a.school_location_id','v.name as subject_name','v.evaluation_type','t.first_name','t.last_name','l.name as location_name']);
             $sourceRows=\App\Support\Dko3LessonSynchronizer::lessonRows($base);
             $schedules=$sourceRows->groupBy('assignment_id');
             $groups=\App\Support\TeachingAssignments::memberships($school)->where('s.id',$student->id)->where('y.school_year',$year)
                 ->orderBy('lg.name')->get(['a.id as assignment_id','lg.id','lg.name','lg.weekday','lg.starts_at','lg.ends_at','lg.dko3_lesson_id','v.name as subject_name','t.first_name','t.last_name','l.name as location_name']);
-            $timetable=$sourceRows->groupBy('lesson_id')->map(function($set) use($assignments) {
+            $assignmentsById=$assignments->keyBy('id');
+            $lessonSets=$sourceRows->groupBy('lesson_id');
+            $slots=$lessonSets->groupBy(function($set)use($assignmentsById){
+                $first=$set->first();$assignment=$assignmentsById->get($first->assignment_id);
+                $meeting=\App\Support\Dko3LessonSynchronizer::singleMeeting($first->schedule);
+                if(!$assignment || $meeting['weekday']===null)return 'source:'.$first->lesson_id;
+                $subjects=$set->map(fn($row)=>$assignmentsById->get($row->assignment_id)?->subject_id.'|'.$assignmentsById->get($row->assignment_id)?->grade_code)->unique()->sort()->values()->all();
+                return hash('sha256',json_encode([$assignment->school_location_id,$meeting,$first->schedule,$first->room,$subjects],JSON_THROW_ON_ERROR));
+            });
+            $combined=collect();
+            foreach($slots as $slot){
+                $teachers=$slot->map(fn($set)=>$assignmentsById->get($set->first()->assignment_id)?->teacher_user_id);
+                if($slot->count()>1 && $teachers->unique()->count()===$slot->count())$combined->push($slot->collapse());
+                else foreach($slot as $set)$combined->push($set);
+            }
+            $timetable=$combined->map(function($set) use($assignments) {
                 $first=$set->first();
                 $assignment=$assignments->firstWhere('id',$first->assignment_id);
-                return ['name'=>$first->name,'source_id'=>$first->source_id,'schedule'=>$first->schedule,'room'=>$first->room,
-                    'location'=>$first->location_name,'teacher'=>trim(($assignment?->first_name??'').' '.($assignment?->last_name??'')),
+                return ['name'=>$first->name,'source_id'=>$set->pluck('source_id')->unique()->implode(' + '),'schedule'=>$first->schedule,'room'=>$first->room,
+                    'location'=>$first->location_name,'teacher'=>$assignments->whereIn('id',$set->pluck('assignment_id'))->map(fn($a)=>trim($a->first_name.' '.$a->last_name))->filter()->unique()->implode(' + '),
+                    'co_teaching'=>$set->pluck('lesson_id')->unique()->count()>1,
                     'subjects'=>$set->pluck('subject_name')->unique()->sort()->implode(' · '),
                     'evaluation_types'=>$assignments->whereIn('id',$set->pluck('assignment_id'))->pluck('evaluation_type')->filter(fn($type)=>in_array($type,['icj','kcj'],true))->unique()->sort()->values()->all(),
                     'sort'=>\App\Support\Dko3LessonSynchronizer::singleMeeting($first->schedule)];

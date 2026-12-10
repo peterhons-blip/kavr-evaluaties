@@ -26,9 +26,9 @@
     @forelse($groups as $g)
         @php $source=$sourceLessons->get($g->dko3_lesson_id); @endphp
         <tr><td><a href="{{ route($prefix.'show',$params+['group'=>$g->id]) }}">{{ $g->name }}</a><small>{{ $g->school_year }}@if($source) · DKO3 {{ $source->source_id }}@endif</small></td>
-        <td>{{ $g->subject_name }}<small>{{ $g->domain_name }}</small></td><td>{{ $g->teacher_last?($g->teacher_last.', '.$g->teacher_first):'Niet beschikbaar' }}</td><td>{{ $g->location_name }}</td>
+        <td>{{ $g->subject_name }}<small>{{ $g->domain_name }}</small></td><td>{{ $g->teacher_last?($g->teacher_last.', '.$g->teacher_first):'Niet beschikbaar' }}@foreach($groupTeachers->get($g->id,collect())->unique('teacher_user_id')->where('teacher_user_id','!=',$g->teacher_user_id) as $coTeacher)<small>+ {{ $coTeacher->last_name }}, {{ $coTeacher->first_name }}</small>@endforeach</td><td>{{ $g->location_name }}</td>
         <td>@if($source){{ $source->schedule }}@if($source->room)<small>{{ $source->room }}</small>@endif @else {{ [1=>'Maandag',2=>'Dinsdag',3=>'Woensdag',4=>'Donderdag',5=>'Vrijdag',6=>'Zaterdag',7=>'Zondag'][$g->weekday]??'Niet ingevuld' }}@if($g->starts_at)<small>{{ substr($g->starts_at,0,5) }} – {{ substr($g->ends_at,0,5) }}</small>@endif @endif</td>
-        <td>{{ $g->archived_at?'—':$counts->get($g->id,0) }}@if(!$g->archived_at && $recorded->get($g->id,0)>$counts->get($g->id,0))<small class="lg-error">{{ $recorded->get($g->id,0)-$counts->get($g->id,0) }} te controleren</small>@endif</td><td>{{ $g->archived_at?'Gearchiveerd':'Actief' }}</td></tr>
+        <td>{{ $g->archived_at?'—':$pupilCounts->get($g->id,0) }}@if(!$g->archived_at && $recorded->get($g->id,0)>$counts->get($g->id,0))<small class="lg-error">{{ $recorded->get($g->id,0)-$counts->get($g->id,0) }} te controleren</small>@endif</td><td>{{ $g->archived_at?'Gearchiveerd':'Actief' }}</td></tr>
     @empty<tr><td colspan="7" class="lg-empty">Nog geen bevestigde lesgroepen volgens deze filters.</td></tr>@endforelse
     </tbody></table></div>
     {{ $groups->links('vendor.pagination.artelynx') }}

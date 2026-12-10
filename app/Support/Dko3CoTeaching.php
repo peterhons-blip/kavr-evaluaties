@@ -22,7 +22,7 @@ final class Dko3CoTeaching
             $s=$r['source']??null;if(!isset($s['lesson_id']))continue;
             $meeting=Dko3LessonSynchronizer::singleMeeting($s['schedule']);
             $key=$s['lesson_id'].'|'.$r['subject_id'];
-            $slot=$meeting['weekday']===null?null:json_encode([(int)$r['subject_id'],(int)$r['location_id'],$meeting,mb_strtolower(trim($s['room']??''))],JSON_THROW_ON_ERROR);
+            $slot=$meeting['weekday']===null?null:json_encode([(int)$r['subject_id'],(int)$r['location_id'],$meeting,$s['schedule'],$s['room']?:null],JSON_THROW_ON_ERROR);
             $teacher=(int)$r['teacher_id'];
             if(!isset($buckets[$key]))$buckets[$key]=['slot'=>$slot,'teacher'=>$teacher,'pupils'=>[],'ambiguous'=>false];
             if($buckets[$key]['slot']!==$slot || $buckets[$key]['teacher']!==$teacher)$buckets[$key]['ambiguous']=true;

@@ -2,7 +2,7 @@
 @section('title','Lesgroep')
 @section('page-title','Lesgroepen')
 @section('content')
-<div class="page-header"><h1>{{ $g->name }}</h1><p>{{ $g->school_year }} · {{ $subject->name }} · {{ $teacher?->full_name??'Leerkracht niet beschikbaar' }} · {{ $location->name }}</p></div>
+<div class="page-header"><h1>{{ $g->name }}</h1><p>{{ $g->school_year }} · {{ $subject->name }} · {{ $shared?$coTeachers->map(fn($t)=>trim($t->first_name.' '.$t->last_name))->implode(' + '):($teacher?->full_name??'Leerkracht niet beschikbaar') }} · {{ $location->name }}</p></div>
 @if(session('success'))<div class="card lg-success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="card lg-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 @if($sourceLesson)
@@ -47,6 +47,7 @@
 @endif
 <div class="card lg-card">
     <h2>Leerlingen in deze groep</h2>
+    @if($shared)<p>Co-teaching · per leerling worden de actieve leerkrachttoewijzingen afzonderlijk bewaard. Een leerkracht ziet uitsluitend de eigen leerlingen.</p>@endif
     @php
         $eligibleIds=$eligible->pluck('id')->map(fn($id)=>(int)$id)->all();
         $invalid=$members->whereNull('ended_at')->filter(fn($m)=>!in_array((int)$m->student_subject_assignment_id,$eligibleIds,true));
@@ -60,8 +61,9 @@
             @csrf
             <div class="lg-head"><label><input id="lg-select-all" type="checkbox"> Alle beschikbare regels selecteren</label><span id="lg-selection"></span><input id="lg-search" type="search" placeholder="Zoek leerling of graad"></div>
             <div class="lg-scroll"><table class="lg-table"><thead><tr><th></th><th>Leerling</th><th>Stamnummer</th><th>Graad</th><th>Status</th></tr></thead><tbody>
-            @forelse($eligible as $v)
-                <tr class="lg-candidate"><td><input type="checkbox" class="lg-check" name="assignment_ids[]" value="{{ $v->id }}" @checked(in_array((int)$v->id,$selected,true)) aria-label="Selecteer {{ $v->last_name }}, {{ $v->first_name }} {{ $v->grade_code }}"></td><td>{{ $v->last_name }}, {{ $v->first_name }}</td><td>{{ $v->dko3_stamnummer }}</td><td>{{ $v->grade_code }}</td><td>{{ in_array((int)$v->id,$selected,true)?'In deze groep':'Beschikbaar' }}</td></tr>
+            @forelse($eligible->groupBy(fn($v)=>$shared?$v->student_id.'|'.$v->grade_code:$v->id) as $set)
+                @php $v=$set->first(); @endphp
+                <tr class="lg-candidate"><td>@foreach($set as $assignment)<label style="display:block"><input type="checkbox" class="lg-check" name="assignment_ids[]" value="{{ $assignment->id }}" @checked(in_array((int)$assignment->id,$selected,true)) aria-label="Selecteer {{ $v->last_name }}, {{ $v->first_name }} {{ $v->grade_code }} {{ $assignment->teacher_last }}">@if($shared) {{ $assignment->teacher_first }} {{ $assignment->teacher_last }} @endif</label>@endforeach</td><td>{{ $v->last_name }}, {{ $v->first_name }}</td><td>{{ $v->dko3_stamnummer }}</td><td>{{ $v->grade_code }}</td><td>{{ $set->every(fn($row)=>in_array((int)$row->id,$selected,true))?'In deze groep':($set->contains(fn($row)=>in_array((int)$row->id,$selected,true))?'Deels gekoppeld':'Beschikbaar') }}</td></tr>
             @empty<tr><td colspan="5" class="lg-empty">Geen passende beschikbare vaktoewijzingen.</td></tr>@endforelse
             </tbody></table></div>
             <label class="lg-confirm"><input type="checkbox" name="confirm" required value="1"> Ik bevestig de samenstelling van deze lesgroep.</label>
