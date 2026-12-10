@@ -303,7 +303,6 @@ class StudentController extends Controller
             }
             $timetable=$combined->map(function($set) use($assignments) {
                 $first=$set->first();
-                $assignment=$assignments->firstWhere('id',$first->assignment_id);
                 return ['name'=>$first->name,'source_id'=>$set->pluck('source_id')->unique()->implode(' + '),'schedule'=>$first->schedule,'room'=>$first->room,
                     'location'=>$first->location_name,'teacher'=>$assignments->whereIn('id',$set->pluck('assignment_id'))->map(fn($a)=>trim($a->first_name.' '.$a->last_name))->filter()->unique()->implode(' + '),
                     'co_teaching'=>$set->pluck('lesson_id')->unique()->count()>1,

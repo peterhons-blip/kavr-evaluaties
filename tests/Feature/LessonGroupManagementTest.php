@@ -91,6 +91,86 @@ class LessonGroupManagementTest extends TestCase
         $rows[1]['source']['room']='A';$rows[1]['source']['schedule']='onbekend';$this->assertSame([],\App\Support\Dko3CoTeaching::fromImport($rows));
     }
 
+    private function simultaneousFixture(string $code): array
+    {
+        $a=$this->fixture($code);$school=$a['school'];$year='2026-2027';
+        $second=User::factory()->create(['first_name'=>'Alex','last_name'=>'Mededocent','is_active'=>true,'is_platform_admin'=>false]);
+        $school->users()->attach($second->id,['role'=>'teacher','is_active'=>true]);
+        $rows=[];$pupils=[];
+        foreach(array_slice($a['assignments'],0,2) as $assignment){
+            $student=DB::table('student_subject_enrollments as e')->join('student_school_years as y','y.id','=','e.student_school_year_id')->where('e.id',$assignment->student_subject_enrollment_id)->value('y.student_id');
+            $pupils[]=$student;
+            StudentSubjectAssignment::create(['school_id'=>$school->id,'student_subject_enrollment_id'=>$assignment->student_subject_enrollment_id,'teacher_user_id'=>$second->id,'school_location_id'=>$a['location']->id,'grade_code'=>$assignment->grade_code]);
+            foreach([[$a['teacher']->id,'101'],[$second->id,'102']] as [$teacher,$source]){
+                $rows[]=['student_id'=>$student,'subject_id'=>$a['subject']->id,'grade_code'=>$assignment->grade_code,'teacher_id'=>$teacher,'location_id'=>$a['location']->id,
+                    'source'=>['lesson_id'=>$source,'lesson_name'=>'Samen musiceren','schedule'=>'wo 15:00-16:00 (wekelijks)','room'=>'L1','teachers_regular'=>'','teachers_current'=>'']];
+            }
+        }
+        return $a+compact('year','second','rows','pupils');
+    }
+
+    public function test_co_teaching_import_has_one_group_and_preserves_independent_teacher_access(): void
+    {
+        $a=$this->simultaneousFixture('CO-SHARED');$school=$a['school'];$year=$a['year'];
+        $sync=app(\App\Support\Dko3LessonSynchronizer::class);
+        $plan=$sync->plan($school,$year,$a['rows']);
+        $this->assertSame(1,$plan['counts']['lesson_groups_new']);
+        $this->assertCount(1,$plan['groupAliases']);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$school->id]);
+        DB::transaction(fn()=>$sync->commit($school,$year,$a['rows']));
+        DB::transaction(fn()=>$sync->commit($school,$year,$a['rows']));
+        $this->assertDatabaseCount('dko3_lessons',2);
+        $this->assertDatabaseCount('lesson_groups',1);
+        $this->assertDatabaseCount('lesson_group_source_aliases',1);
+        $this->assertDatabaseCount('lesson_group_members',4);
+        $group=DB::table('lesson_groups')->value('id');
+        $this->assertSame(4,\App\Support\TeachingAssignments::memberships($school)->count());
+        $list=$this->get(route('school.lesson-groups.index'))->assertOk()->assertSee('Mededocent');
+        $this->assertSame(2,(int)$list->viewData('pupilCounts')->get($group));
+        $this->get(route('school.lesson-groups.show',['group'=>$group]))->assertOk()->assertSee('Co-teaching');
+        $dossier=$this->get(route('school.students.show',['student'=>$a['pupils'][0]]))->assertOk()->assertSee('Co-teaching')->assertSee('Mededocent');
+        $this->assertCount(1,$dossier->viewData('timetable'));
+        $this->assertSame(['kcj'],$dossier->viewData('timetable')->first()['evaluation_types']);
+        foreach([$a['teacher'],$a['second']] as $teacher){
+            $this->actingAs($teacher)->withSession(['active_school_id'=>$school->id]);
+            $page=$this->get(route('school.my-teaching.index',['view'=>'groups','group_id'=>$group]))->assertOk();
+            $this->assertCount(1,$page->viewData('groups'));
+            $this->assertCount(2,$page->viewData('groupMembers'));
+        }
+        // A secondary teacher loses the shared membership if the actual source time changes.
+        DB::table('dko3_lessons')->where('source_id','102')->update(['schedule'=>'wo 16:00-17:00 (wekelijks)']);
+        $this->assertSame(2,\App\Support\TeachingAssignments::memberships($school)->count());
+        $this->assertFalse(\App\Support\TeachingDelegations::personalGroups($school,$a['second'])->exists());
+        $this->get(route('school.my-teaching.index',['view'=>'groups','group_id'=>$group]))->assertNotFound();
+    }
+
+    public function test_co_teaching_repair_creates_one_group_and_reset_removes_source_aliases(): void
+    {
+        $a=$this->simultaneousFixture('CO-REPAIR');$school=$a['school'];$year=$a['year'];
+        foreach(collect($a['rows'])->groupBy('source.lesson_id') as $sourceId=>$rows){
+            $row=$rows->first();
+            $lesson=DB::table('dko3_lessons')->insertGetId(['school_id'=>$school->id,'school_year'=>$year,'source_id'=>(string)$sourceId,'school_location_id'=>$row['location_id'],'teacher_user_id'=>$row['teacher_id'],'name'=>'Samen musiceren','schedule'=>$row['source']['schedule'],'room'=>'L1','created_at'=>now(),'updated_at'=>now()]);
+            foreach($rows as $row){
+                $assignment=\App\Support\TeachingAssignments::base($school)->where('s.id',$row['student_id'])->where('v.id',$row['subject_id'])->where('a.teacher_user_id',$row['teacher_id'])->value('a.id');
+                DB::table('dko3_lesson_assignments')->insert(['school_id'=>$school->id,'dko3_lesson_id'=>$lesson,'assignment_id'=>$assignment,'created_at'=>now(),'updated_at'=>now()]);
+            }
+        }
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$school->id]);
+        $plan=$this->get(route('school.data-quality.repair',['school_year'=>$year]))->assertOk()->viewData('plan');
+        $this->assertCount(1,$plan['items']);
+        $this->assertSame(4,$plan['safeCount']);
+        $this->post(route('school.data-quality.repair.apply'),['school_year'=>$year,'hash'=>$plan['hash'],'confirm'=>1])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('lesson_groups',1);
+        $this->assertDatabaseCount('lesson_group_source_aliases',1);
+        $this->assertSame(0,app(\App\Support\Dko3GroupRepair::class)->inspect($school,$year)['missingCount']);
+        $preview=$this->get(route('school.data-quality.reset',['school_year'=>$year]))->assertOk()->viewData('preview');
+        $this->assertSame(1,$preview['counts']['lesson_group_source_aliases']);
+        $this->post(route('school.data-quality.reset.execute'),['school_year'=>$year,'hash'=>$preview['hash'],'confirm'=>'RESET','backup'=>1])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('lesson_group_source_aliases',0);
+        $this->assertDatabaseCount('lesson_groups',0);
+        $this->assertDatabaseCount('students',3);
+    }
+
     public function test_confirmed_groups_can_split_matching_assignments_and_keep_history(): void
     {
         $a=$this->fixture('LG-A');
