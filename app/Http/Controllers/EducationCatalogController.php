@@ -80,6 +80,9 @@ class EducationCatalogController extends Controller
             'status' => ['nullable', Rule::in(['all','active','inactive'])],
             'sort' => ['nullable', Rule::in(['domain','name','discipline','status','option','evaluation_type'])],
             'discipline' => ['nullable', 'string', 'max:120'],
+            'subject_category' => ['nullable','string','max:150'],
+            'music_style' => ['nullable','string','max:150'],
+            'instrument_name' => ['nullable','string','max:150'],
             'evaluation_type' => ['nullable', Rule::in(['icj','kcj'])],
             'option_name' => ['nullable','string','max:150'],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
@@ -89,6 +92,11 @@ class EducationCatalogController extends Controller
         $selectedDomain = $filters['domain_id'] ?? null;
         $selectedOption = $filters['option_name'] ?? null;
         $selectedDiscipline = $filters['discipline'] ?? '';
+        $metadataFilters = array_intersect_key($filters,array_flip(['subject_category','music_style','instrument_name']));
+        $metadataChoices = [];
+        foreach (['subject_category','music_style','instrument_name'] as $field) {
+            $metadataChoices[$field]=EducationSubject::where('school_id',$school->id)->whereNotNull($field)->where($field,'<>','')->distinct()->orderBy($field)->pluck($field);
+        }
         $selectedEvaluationType = $filters['evaluation_type'] ?? '';
         $statusFilter = $filters['status'] ?? 'all';
         $sort = $filters['sort'] ?? 'domain';
@@ -140,10 +148,18 @@ class EducationCatalogController extends Controller
                 $q->where(fn ($nested) => $nested->where('name', 'like', $term)
                     ->orWhere('code', 'like', $term)
                     ->orWhere('discipline', 'like', $term)
+                    ->orWhere('dko3_official_name', 'like', $term)
+                    ->orWhere('dko3_subject_code', 'like', $term)
+                    ->orWhere('subject_category', 'like', $term)
+                    ->orWhere('music_style', 'like', $term)
+                    ->orWhere('instrument_name', 'like', $term)
                     ->orWhere('option_name', 'like', $term)
                     ->orWhereHas('option', fn ($option) => $option->where('name', 'like', $term))
                     ->orWhereHas('domain', fn ($domain) => $domain->where('name', 'like', $term)));
             });
+        foreach ($metadataFilters as $field=>$value) {
+            if ($value!==null && $value!=='') $subjectsQuery->where($field,$value);
+        }
         if ($showSubjects && ($selectedLocation || $selectedTeacher)) {
             if (!$teaching) {
                 $subjectsQuery->whereRaw('1 = 0');
@@ -192,6 +208,7 @@ class EducationCatalogController extends Controller
             'domains' => $domains, 'disciplines' => $disciplines, 'options' => $options, 'optionChoices' => $optionChoices, 'subjects' => $subjects, 'canManage' => $canManage,
             'subjectLocations' => $subjectLocations, 'locationYear' => $locationYear,
             'years'=>$years, 'locations'=>$locations, 'teachers'=>$teachers, 'canViewAssignments'=>$canViewAssignments,
+            'metadataChoices'=>$metadataChoices,'metadataFilters'=>$metadataFilters,
             'catalogFilters' => compact('search','selectedDomain','selectedOption','selectedDiscipline','selectedEvaluationType','statusFilter','sort','direction','selectedLocation','selectedTeacher'),
         ]);
     }
@@ -261,6 +278,9 @@ class EducationCatalogController extends Controller
             'name' => ['required', 'string', 'max:200'],
             'code' => ['nullable', 'string', 'max:60'],
             'discipline' => ['nullable', 'string', 'max:120'],
+            'subject_category' => ['nullable','string','max:150'],
+            'music_style' => ['nullable','string','max:150'],
+            'instrument_name' => ['nullable','string','max:150'],
             'evaluation_type' => ['nullable', Rule::in(['icj', 'kcj'])],
         ]);
         $domain = EducationDomain::where('school_id', $school->id)
@@ -302,6 +322,9 @@ class EducationCatalogController extends Controller
             'name' => ['required', 'string', 'max:200'],
             'code' => ['nullable', 'string', 'max:60'],
             'discipline' => ['nullable', 'string', 'max:120'],
+            'subject_category' => ['nullable','string','max:150'],
+            'music_style' => ['nullable','string','max:150'],
+            'instrument_name' => ['nullable','string','max:150'],
             'evaluation_type' => ['nullable', Rule::in(['kcj','icj'])],
             'is_active' => ['required', 'boolean'],
         ]);

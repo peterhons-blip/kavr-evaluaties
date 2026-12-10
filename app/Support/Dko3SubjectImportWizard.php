@@ -255,6 +255,7 @@ final class Dko3SubjectImportWizard
                         if ($alias && in_array((string)$alias->target_id,$g['candidateIds'],true)) $g['target']=(string)$alias->target_id;
                     }
                     $g['suggestedType']=DkoEvaluationType::forSubjectName($row['official_subject']);
+                    $g['sourceMetadata']=Dko3SubjectMetadata::describe($row['official_subject'],$row['domain']);
                 }
                 if (in_array($stage,[4,5],true) && $matches->count()>1) {
                     $g['candidateIds']=$matches->filter(fn ($m)=>$models->has($m->id))->pluck('id')->map(fn ($id)=>(string)$id)->all();
@@ -280,6 +281,7 @@ final class Dko3SubjectImportWizard
                 $g['typeMismatch']=$subject->evaluation_type!==$g['suggestedType'];
                 $g['typeSignature']=$subject->id.':'.$subject->evaluation_type.':'.$g['suggestedType'];
                 $g['typeKept']=($payload['evaluation_kept'][$key]??null)===$g['typeSignature'];
+                $g['sourceConflict']=$subject->dko3_subject_code!==null && (string)$subject->dko3_subject_code!==$g['row']['subject_code'];
             }
             if ($stage===2 && $g['target']===null) $g['suggestionIds']=$this->subjectSuggestions($g,$cat);
             $groups[$key]=$g;
@@ -392,6 +394,8 @@ final class Dko3SubjectImportWizard
             foreach($fresh as $g) {
                 if (!isset($g['row']['subject_code']) || $g['target']===null) continue;
                 $code=$g['row']['subject_code'];$target=(int)$g['target'];
+                $model=EducationSubject::where('school_id',$school->id)->findOrFail($target);
+                Dko3SubjectMetadata::fill($school,$model,$g['row']);
                 DB::table('dko3_subject_import_aliases')->updateOrInsert(
                     ['school_id'=>$school->id,'kind'=>'subject_code','source_hash'=>$this->key($code)],
                     ['target_id'=>$target,'created_at'=>now(),'updated_at'=>now()]);
@@ -554,6 +558,16 @@ final class Dko3SubjectImportWizard
 
     public function commit(School $school,string $year,array $rows): void
     {
+        // Also cover drafts already past step 2 before this feature was deployed.
+        $metadataSubjects=EducationSubject::where('school_id',$school->id)->whereIn('id',array_unique(array_column($rows,'subject_id')))->get()->keyBy('id');
+        $metadataSeen=[];
+        foreach ($rows as $r) {
+            if (!isset($r['source']['subject_code'])) continue;
+            $key=$r['subject_id'].'|'.$r['source']['subject_code'];
+            if (isset($metadataSeen[$key])) continue;
+            $metadataSeen[$key]=true;
+            if ($model=$metadataSubjects->get($r['subject_id'])) Dko3SubjectMetadata::fill($school,$model,$r['source']);
+        }
         $years=[];$domains=[];$programs=[];$subjects=[];$assignments=[];
         foreach ($rows as $r) {
             $student=$r['student_id'];

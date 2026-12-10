@@ -321,6 +321,11 @@ class Dko3SubjectImportWizardTest extends TestCase
             'evaluation_choices'=>[$g['key']=>'apply:'.$g['typeSignature']],
         ])->assertSessionHasNoErrors();
         $this->assertSame('kcj',$stage->fresh()->evaluation_type);
+        $this->assertSame('Speltheater',$stage->fresh()->dko3_official_name);
+        $this->assertSame('00000102',$stage->fresh()->dko3_subject_code);
+        $this->assertSame('Speltheater',$stage->fresh()->subject_category);
+        $this->assertSame('Storytelling',$story->fresh()->dko3_official_name);
+        $this->assertNull($foreign->fresh()->dko3_official_name);
         $this->assertSame(2,$draft->fresh()->stage);
         $s=$this->wizardGroups($draft,$school,2)[$s['key']];
         $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),[
@@ -328,6 +333,30 @@ class Dko3SubjectImportWizardTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame('icj',$story->fresh()->evaluation_type);
         $this->assertSame(3,$draft->fresh()->stage);
+    }
+
+    public function test_dko3_subject_metadata_preserves_local_classification_and_source_identity(): void
+    {
+        $school=$this->academy('META-A');
+        $other=$this->academy('META-B');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        $subject=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'BP orgel (klassiek)','evaluation_type'=>'icj','is_active'=>true,'music_style'=>'Eigen stijl']);
+        $source=['subject_code'=>'00001234','official_subject'=>'Begeleidingspraktijk: klassiek: orgel','domain'=>'Muziek'];
+        $this->assertSame(['subject_category'=>'Begeleidingspraktijk','music_style'=>'Klassiek','instrument_name'=>'orgel'],\App\Support\Dko3SubjectMetadata::describe($source['official_subject'],$source['domain']));
+        \App\Support\Dko3SubjectMetadata::fill($other,$subject,$source);
+        $this->assertNull($subject->fresh()->dko3_official_name);
+        \App\Support\Dko3SubjectMetadata::fill($school,$subject,$source);
+        $subject->refresh();
+        $this->assertSame('00001234',$subject->dko3_subject_code);
+        $this->assertSame($source['official_subject'],$subject->dko3_official_name);
+        $this->assertSame('Begeleidingspraktijk',$subject->subject_category);
+        $this->assertSame('Eigen stijl',$subject->music_style);
+        $this->assertSame('orgel',$subject->instrument_name);
+        $this->assertSame('BP orgel (klassiek)',$subject->name);
+        $this->assertSame('icj',$subject->evaluation_type);
+        \App\Support\Dko3SubjectMetadata::fill($school,$subject,['subject_code'=>'999','official_subject'=>'Ander vak','domain'=>'Muziek']);
+        $this->assertSame($source['official_subject'],$subject->fresh()->dko3_official_name);
+        $this->assertNull(\App\Support\Dko3SubjectMetadata::describe('Beeldatelier: vrij: vorm','Beeld')['instrument_name']);
     }
 
     public function test_new_worklists_use_person_ids_and_import_real_lessons_with_mixed_years_and_subjects(): void

@@ -137,6 +137,22 @@ class EducationCatalogTest extends TestCase
         $this->assertSame('EXISTING-CODE-123',$subject->fresh()->code);
     }
 
+    public function test_subject_metadata_is_searchable_and_filterable_within_school(): void
+    {
+        $school=$this->school('META-CAT');
+        $other=$this->school('META-OTHER');
+        $admin=$this->member($school,'school_admin');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','is_active'=>true]);
+        $foreignDomain=EducationDomain::create(['school_id'=>$other->id,'name'=>'Muziek','is_active'=>true]);
+        $subject=EducationSubject::create(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'name'=>'BP orgel','is_active'=>true,'evaluation_type'=>'kcj','dko3_subject_code'=>'000100','dko3_official_name'=>'Begeleidingspraktijk: klassiek: orgel','subject_category'=>'Begeleidingspraktijk','music_style'=>'Klassiek','instrument_name'=>'orgel']);
+        EducationSubject::create(['school_id'=>$other->id,'education_domain_id'=>$foreignDomain->id,'name'=>'Niet mijn vak','is_active'=>true,'subject_category'=>'Begeleidingspraktijk','music_style'=>'Klassiek']);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->get(route('school.education.index',['q'=>'Begeleidingspraktijk','music_style'=>'Klassiek','instrument_name'=>'orgel']))->assertOk()->assertSee('BP orgel')->assertSee('Begeleidingspraktijk: klassiek: orgel')->assertDontSee('Niet mijn vak');
+        $this->put(route('school.education.subjects.update',['subject'=>$subject->id]),['name'=>'BP orgel','education_domain_id'=>$domain->id,'is_active'=>1,'music_style'=>'Klassiek aangepast'])->assertSessionHasNoErrors();
+        $this->assertSame('Klassiek aangepast',$subject->fresh()->music_style);
+        $this->assertSame('000100',$subject->fresh()->dko3_subject_code);
+    }
+
     public function test_subject_grade_years_can_be_configured_without_programs(): void
     {
         $school=$this->school('SY-A');$other=$this->school('SY-B');

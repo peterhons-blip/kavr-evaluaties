@@ -52,7 +52,25 @@
         </div>
         @if($step===1)<p>Gebruik bestaande vestigingen. Ontbrekende vestigingen kunnen met hun naam worden aangemaakt; adresgegevens vul je indien nodig later aan in Vestigingsplaatsen.</p>@endif
         @if($step===2)<p>Maak alleen ontbrekende vakken aan. Het domein komt uit de DKO3-werklijst. Artelynx stelt de evaluatievorm (ICJ/KCJ) voor op basis van de officiële DKO3-vaknaam: Instrument = ICJ, overige vakken = KCJ. Controleer deze; bestaande evaluatievormen worden niet stilzwijgend aangepast. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>
-            @php $typeMismatches=collect($groups)->filter(fn($g)=>$g['typeMismatch']??false); @endphp
+            @php
+                $typeMismatches=collect($groups)->filter(fn($g)=>$g['typeMismatch']??false);
+                $sourceSubjects=collect($groups)->filter(fn($g)=>isset($g['sourceMetadata']));
+            @endphp
+            @if($sourceSubjects->isNotEmpty())
+                <details class="wiz-notice" open><summary>{{ $sourceSubjects->count() }} vakken uit DKO3 · officiële benaming en kenmerken</summary>
+                    <p><strong>Vaknaam DKO3</strong> is de korte naam uit de export. <strong>Officiële DKO3-vaknaam</strong> is de volledige bronbenaming. Artelynx leidt categorie, muziekstijl en instrument daar alleen uit af als de naam voldoende duidelijk is. De eigen Artelynx-vaknaam en evaluatievorm blijven afzonderlijk; bestaande ingevulde kenmerken worden behouden. Bij opslaan wordt de broninformatie op vakniveau bijgehouden.</p>
+                    <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Vaknaam DKO3 / vakcode</th><th>Officiële DKO3-vaknaam</th><th>Vakcategorie</th><th>Muziekstijl</th><th>Instrument</th><th>Gekoppeld Artelynx-vak</th></tr></thead><tbody>
+                    @foreach($sourceSubjects as $g)
+                        @php $linked=$catalog['subjects']->get((int)$g['target']); @endphp
+                        <tr><td><strong>{{ $g['name'] }}</strong><small>Bronvakcode: {{ $g['row']['subject_code'] }}</small></td><td>{{ $g['row']['official_subject'] }}</td>
+                        @foreach(['subject_category','music_style','instrument_name'] as $field)
+                            <td>{{ $g['sourceMetadata'][$field] ?? '—' }}@if($linked && filled($linked->$field) && $linked->$field!==$g['sourceMetadata'][$field])<small>Artelynx behoudt: {{ $linked->$field }}</small>@endif</td>
+                        @endforeach
+                        <td>{{ $linked?->name ?? 'Nog te koppelen' }}@if(!empty($g['sourceConflict']))<small class="wiz-orange">Andere eerder gekoppelde bronvakcode: metadata wordt niet overschreven.</small>@endif</td></tr>
+                    @endforeach
+                    </tbody></table></div>
+                </details>
+            @endif
         @endif
         @if($step===3)<p>Geldige leerjaarcodes uit DKO3 worden automatisch herkend. Je hoeft geen studierichting te kiezen. Controleer alleen ontbrekende of ongeldige graden en bevestig het overzicht om verder te gaan.</p>@endif
         @if($step===5 && isset($draft->payload['rows'][0]['number']))<p>Leerlingen worden uitsluitend gekoppeld op stamnummer én persoon-ID. Ontbrekende of afwijkende dossiers moet je eerst via de leerlingenwerklijst bijwerken.</p>@elseif(in_array($step,[4,5],true))<p>Exacte, unieke namen worden gekoppeld. Kies bij een onbekende naam het juiste bestaande dossier. Bij dubbele namen worden de exportregels afzonderlijk gecontroleerd. @if($step===5) Een unieke bestaande actieve koppeling voor hetzelfde vak, leerjaar, leerkracht, vestiging en schooljaar wordt herkend. Controleer deze hieronder; bij twijfel blijft een keuze verplicht. @endif Ontbrekende of inactieve dossiers moeten eerst via het gewone beheer worden gecontroleerd.</p>@endif
@@ -168,6 +186,10 @@
             @foreach($pending as $key=>$g)
             <div class="wiz-match">
                 <div class="wiz-match-head"><div><strong>{{ $g['name'] }}</strong><small>{{ count($g['lines']) }} {{ count($g['lines'])===1?'regel':'regels' }}{{ isset($g['domain'])?' · '.$g['domain']:'' }}</small></div><span class="wiz-tag wiz-orange">{{ $g['ambiguous']?'Meerdere overeenkomsten':'Te bevestigen' }}</span></div>
+                @if($step===2 && isset($g['sourceMetadata']))
+                    <p><strong>Officiële DKO3-vaknaam:</strong> {{ $g['row']['official_subject'] }} · <strong>Bronvakcode:</strong> {{ $g['row']['subject_code'] }}</p>
+                    <p><strong>Vakcategorie:</strong> {{ $g['sourceMetadata']['subject_category']??'—' }} · <strong>Muziekstijl:</strong> {{ $g['sourceMetadata']['music_style']??'—' }} · <strong>Instrument:</strong> {{ $g['sourceMetadata']['instrument_name']??'—' }}</p>
+                @endif
                 @if(in_array($step,[4,5],true) && $g['ambiguous'])
                     <p class="wiz-row-context">Rij {{ $g['row']['line'] }} · {{ $g['row']['subject'] }} · {{ $g['row']['grade'] }} · {{ $g['row']['location'] }} · {{ $step===5?$g['row']['teacher']:$g['row']['student'] }}</p>
                 @endif
