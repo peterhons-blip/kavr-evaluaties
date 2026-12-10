@@ -172,6 +172,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::delete('/school/leerlingen/vakken/{enrollment}', [StudentController::class, 'destroySubjectEnrollment'])->name('school.students.subjects.destroy');
         Route::post('/school/leerlingen/{student}/trajecten', [StudentController::class, 'storeProgramEnrollment'])->name('school.students.programs.store');
         Route::put('/school/leerlingen/trajecten/{enrollment}', [StudentController::class, 'updateProgramEnrollment'])->name('school.students.programs.update');
+        Route::get('/school/leerlingen/{student}', [StudentController::class, 'show'])->whereNumber('student')->name('school.students.show');
         Route::get('/school/leerlingen/{student}/bewerken', [StudentController::class, 'edit'])->name('school.students.edit');
         Route::put('/school/leerlingen/{student}', [StudentController::class, 'update'])->name('school.students.update');
 
@@ -301,6 +302,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::delete('/leerlingen/vakken/{enrollment}', [StudentController::class, 'destroySubjectEnrollment'])->name('students.subjects.destroy');
         Route::post('/leerlingen/{student}/trajecten', [StudentController::class, 'storeProgramEnrollment'])->name('students.programs.store');
         Route::put('/leerlingen/trajecten/{enrollment}', [StudentController::class, 'updateProgramEnrollment'])->name('students.programs.update');
+        Route::get('/leerlingen/{student}', [StudentController::class, 'show'])->whereNumber('student')->name('students.show');
         Route::get('/leerlingen/{student}/bewerken', [StudentController::class, 'edit'])->name('students.edit');
         Route::put('/leerlingen/{student}', [StudentController::class, 'update'])->name('students.update');
 

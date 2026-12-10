@@ -16,6 +16,7 @@
 </form></div>
 @if($student->exists)
 <div class="sf-quick-links">
+  <a class="btn btn-secondary" href="{{ route($platform?'platform.students.show':'school.students.show',($platform?['school_id'=>$school->id]:[])+['student'=>$student->id]) }}">Leerlingdossier raadplegen</a>
   <a class="btn btn-secondary" href="#sf-vakinschrijvingen">Vakken bekijken en beheren</a>
   <a class="btn btn-secondary" href="{{ route($platform ? 'platform.education.imports' : 'school.education.imports', ($platform ? ['school_id'=>$school->id] : []) + ['mode'=>'subjects']) }}">Vakinschrijvingen importeren uit DKO3</a>
 </div>

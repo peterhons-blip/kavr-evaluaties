@@ -68,7 +68,8 @@
         <tbody>@forelse($students as $student)<tr>
             @if($canManage)<td><input type="checkbox" class="st-select" name="student_ids[]" value="{{ $student->id }}" form="st-bulk" aria-label="Selecteer {{ $student->full_name }}"></td>@endif
             <td><strong>{{ $student->dko3_stamnummer }}</strong></td>
-            <td>{{ $student->last_name }}</td><td>{{ $student->first_name }}</td>
+            @php $dossierUrl=(!$student->trashed())?route($platform?'platform.students.show':'school.students.show',($platform?['school_id'=>$school->id]:[])+['student'=>$student->id]+($schoolYearFilter?['school_year'=>$schoolYearFilter]:[])):null; @endphp
+            <td>@if($dossierUrl)<a class="st-dossier-link" href="{{ $dossierUrl }}" title="Leerlingdossier raadplegen">{{ $student->last_name }}</a>@else{{ $student->last_name }}@endif</td><td>@if($dossierUrl)<a class="st-dossier-link st-dossier-first" href="{{ $dossierUrl }}">{{ $student->first_name }}</a>@else{{ $student->first_name }}@endif</td>
             <td><span class="st-pill {{ $student->is_active ? 'st-on' : 'st-off' }}">{{ $student->trashed() ? 'Verwijderd' : ($student->is_active ? 'Actief' : 'Inactief') }}</span></td>
             <td>
                 @php
@@ -102,6 +103,7 @@
 </div>
 @endsection
 @push('styles')
+<style>.st-dossier-link{color:#176b70;text-decoration:none;font-weight:650}.st-dossier-first{font-weight:500}.st-dossier-link:hover,.st-dossier-link:focus-visible{text-decoration:underline;color:#12545a}</style>
 <style>
 
 .st-sort{font:inherit;font-weight:800;text-transform:uppercase;white-space:nowrap;cursor:pointer;border:0;background:transparent;color:inherit;padding:5px 2px}.st-sort:hover,.st-sort:focus-visible{color:#168b93}.st-arrow{color:#14999f;margin-left:4px;font-size:11px}.st-results-loading{opacity:.55;pointer-events:none}.st-bulk{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px 17px;background:#eff8f8;border:1px solid #d5e7e9;border-radius:10px;margin-bottom:16px}

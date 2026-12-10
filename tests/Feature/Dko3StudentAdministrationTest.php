@@ -184,6 +184,15 @@ class Dko3StudentAdministrationTest extends TestCase
             'education_subject_id' => $subject->id, 'grade' => '2.3', 'study_year' => '2.3',
             'is_active' => true,
         ]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $this->get(route('school.students.index'))->assertOk()->assertSee(route('school.students.show',['student'=>$student->id]),false);
+        $this->get(route('school.students.show',['student'=>$student->id]))->assertOk()->assertSee('Sam Test')->assertSee('Piano')->assertSee('Lesgroepen')->assertSee('Lesrooster');
+        $this->get(route('school.students.show',['student'=>$student->id,'school_year'=>'2025-2026']))->assertNotFound();
+        $this->actingAs($this->member($school,'teacher'))->withSession(['active_school_id'=>$school->id])->get(route('school.students.show',['student'=>$student->id]))->assertForbidden();
+        $foreignSchool=$this->academy('DOSSIER-FOREIGN');
+        $this->actingAs($this->member($foreignSchool,'school_admin'))->withSession(['active_school_id'=>$foreignSchool->id])->get(route('school.students.show',['student'=>$student->id]))->assertNotFound();
+        $this->actingAs($platform)->get(route('platform.students.show',['student'=>$student->id,'school_id'=>$foreignSchool->id]))->assertNotFound();
+        $this->get(route('platform.students.show',['student'=>$student->id,'school_id'=>$school->id]))->assertOk()->assertSee('Piano');
         $this->actingAs($admin)->withSession(['active_school_id' => $school->id])
             ->get(route('school.students.edit', ['student' => $student->id]))
             ->assertOk()->assertSee('Vakken en lesgegevens per schooljaar')

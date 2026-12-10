@@ -255,6 +255,50 @@ class StudentController extends Controller
             ->with('success', 'Leerling toegevoegd.');
     }
 
+    /** Read-only, school-wide student dossier; ordinary teachers use My Teaching. */
+    public function show(Request $request, Student $student): View
+    {
+        $school=$this->school($request,'students.view');
+        abort_unless($this->isPlatform($request) || SchoolAccess::allows($request->user(),$school,'students.manage'),403);
+        abort_unless((int)$student->school_id===(int)$school->id,404);
+        $data=$request->validate(['school_year'=>['nullable','regex:/^20[0-9]{2}-20[0-9]{2}$/D']]);
+        $years=$student->schoolYears()->where('school_id',$school->id)->orderByDesc('school_year')->get();
+        $year=$data['school_year']??$years->first()?->school_year;
+        $selected=$years->firstWhere('school_year',$year);
+        if (isset($data['school_year']) && !$selected) abort(404);
+
+        $subjects=collect();$domains=collect();$programs=collect();$assignments=collect();$schedules=collect();$groups=collect();$timetable=collect();
+        if ($selected) {
+            $subjects=$selected->subjects()->where('school_id',$school->id)
+                ->whereHas('subject',fn($q)=>$q->where('school_id',$school->id))
+                ->with(['subject'=>fn($q)=>$q->where('school_id',$school->id)->with(['domain'=>fn($q)=>$q->where('school_id',$school->id)])])->get()
+                ->sortBy(fn($e)=>$e->subject?->name)->values();
+            $domains=$selected->domainEnrollments()->where('school_id',$school->id)->where('is_active',true)
+                ->whereHas('domain',fn($q)=>$q->where('school_id',$school->id))->with('domain')->get();
+            $programs=$selected->programs()->where('school_id',$school->id)->where('is_active',true)
+                ->whereHas('gradeYear',fn($q)=>$q->where('school_id',$school->id)->whereHas('program',fn($p)=>$p->where('school_id',$school->id)))
+                ->with(['gradeYear.program'=>fn($q)=>$q->where('school_id',$school->id),'gradeYear.option'=>fn($q)=>$q->where('school_id',$school->id)])->get();
+            $base=\App\Support\TeachingAssignments::active(\App\Support\TeachingAssignments::base($school))
+                ->where('s.id',$student->id)->where('y.school_year',$year);
+            $assignments=(clone $base)->orderBy('v.name')->orderBy('a.grade_code')
+                ->get(['a.id','e.id as enrollment_id','a.grade_code','v.name as subject_name','v.evaluation_type','t.first_name','t.last_name','l.name as location_name']);
+            $sourceRows=\App\Support\Dko3LessonSynchronizer::lessonRows($base);
+            $schedules=$sourceRows->groupBy('assignment_id');
+            $groups=\App\Support\TeachingAssignments::memberships($school)->where('s.id',$student->id)->where('y.school_year',$year)
+                ->orderBy('lg.name')->get(['a.id as assignment_id','lg.id','lg.name','lg.weekday','lg.starts_at','lg.ends_at','lg.dko3_lesson_id','v.name as subject_name','t.first_name','t.last_name','l.name as location_name']);
+            $timetable=$sourceRows->groupBy('lesson_id')->map(function($set) use($assignments) {
+                $first=$set->first();
+                $assignment=$assignments->firstWhere('id',$first->assignment_id);
+                return ['name'=>$first->name,'source_id'=>$first->source_id,'schedule'=>$first->schedule,'room'=>$first->room,
+                    'location'=>$first->location_name,'teacher'=>trim(($assignment?->first_name??'').' '.($assignment?->last_name??'')),
+                    'subjects'=>$set->pluck('subject_name')->unique()->sort()->implode(' · '),
+                    'sort'=>\App\Support\Dko3LessonSynchronizer::singleMeeting($first->schedule)];
+            })->sortBy(fn($row)=>sprintf('%02d|%s|%s',$row['sort']['weekday']??8,$row['sort']['starts_at']??'99:99:99',$row['schedule']))->values();
+        }
+        $canOpenGroups=$this->isPlatform($request) || SchoolAccess::allows($request->user(),$school,'groups.manage') || SchoolAccess::allows($request->user(),$school,'school.settings');
+        return view('students.show',$this->base($request,$school)+compact('student','years','year','selected','subjects','domains','programs','assignments','schedules','groups','timetable','canOpenGroups'));
+    }
+
     public function edit(Request $request, Student $student): View
     {
         $school = $this->school($request, 'students.manage');
