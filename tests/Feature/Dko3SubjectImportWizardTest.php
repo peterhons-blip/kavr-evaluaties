@@ -38,6 +38,17 @@ class Dko3SubjectImportWizardTest extends TestCase
         ])->assertSessionHasNoErrors();
     }
 
+    private function confirmReviews(Dko3SubjectImportDraft $draft): void
+    {
+        foreach ([6,7] as $step) {
+            $review=$this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk();
+            $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),[
+                'step'=>$step,'revision'=>$draft->fresh()->revision,'plan_hash'=>$review->viewData('plan')['hash'],'confirm_review'=>'1',
+            ])->assertSessionHasNoErrors();
+        }
+        $this->assertSame(8,$draft->fresh()->stage);
+    }
+
     private function wizardGroups(Dko3SubjectImportDraft $draft,School $school,int $step): array
     {
         $wizard=app(Dko3SubjectImportWizard::class);
@@ -91,6 +102,10 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->submit($draft,4);
         $this->submit($draft,5);
         $this->assertSame(6,$draft->fresh()->stage);
+        $lessonReview=$this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Lessen en lesroosters controleren')->assertSee("Geen bruikbare les-ID");
+        $this->post(route('school.education.wizard.commit',['draft'=>$draft->id]),['revision'=>$draft->fresh()->revision,'plan_hash'=>$lessonReview->viewData('plan')['hash'],'confirm'=>'1'])->assertStatus(409);
+        $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),['step'=>7,'revision'=>$draft->fresh()->revision,'plan_hash'=>$lessonReview->viewData('plan')['hash'],'confirm_review'=>'1'])->assertStatus(409);
+        $this->confirmReviews($draft);
         $this->assertDatabaseCount('student_school_years',0);
         $review=$this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Eindcontrole')->assertSee('Test, Anna');
         $plan=$review->viewData('plan');
@@ -123,6 +138,7 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->submit($again,1);$this->submit($again,2);
         $this->submit($again,3);
         $this->submit($again,4);$this->submit($again,5);
+        $this->confirmReviews($again);
         $plan=$this->get(route('school.education.wizard.show',['draft'=>$again->id]))->assertOk()->viewData('plan');
         $this->assertSame(0,$plan['counts']['assignments']);
         $this->assertSame(1,$plan['counts']['existing_assignments']);
@@ -245,6 +261,7 @@ class Dko3SubjectImportWizardTest extends TestCase
         $groups=$this->wizardGroups($draft,$school,5);$key=array_key_first($groups);
         $this->assertNull($groups[$key]['target']);
         $this->submit($draft,5,[$key=>['choice'=>(string)$two->id]]);
+        $this->confirmReviews($draft);
         $plan=$this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->viewData('plan');
         $this->post(route('school.education.wizard.commit',['draft'=>$draft->id]),['revision'=>$draft->fresh()->revision,'plan_hash'=>$plan['hash'],'confirm'=>'1'])->assertSessionHasNoErrors();
         $this->post(route('school.education.wizard.start'),['file'=>$this->file(),'school_year'=>'2026-2027'])->assertRedirect();
@@ -300,6 +317,12 @@ class Dko3SubjectImportWizardTest extends TestCase
             $draft=Dko3SubjectImportDraft::where('status','draft')->firstOrFail();
             foreach([1,2,3,4,5] as $step)$this->submit($draft,$step);
             $this->assertSame(6,$draft->fresh()->stage);
+            $this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Lessen en lesroosters controleren')->assertSee('Gemengde groep')->assertSee('500');
+            $firstPlan=$this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->viewData('plan');
+            $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),['step'=>6,'revision'=>$draft->fresh()->revision,'plan_hash'=>$firstPlan['hash'],'confirm_review'=>'1'])->assertSessionHasNoErrors();
+            $this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('Lesgroepen en groepsindelingen controleren')->assertSee('Muziekatelier')->assertSee('2.2');
+            $this->post(route('school.education.wizard.save',['draft'=>$draft->id]),['step'=>7,'revision'=>$draft->fresh()->revision,'plan_hash'=>$firstPlan['hash'],'confirm_review'=>'1'])->assertSessionHasNoErrors();
+            $this->assertSame(8,$draft->fresh()->stage);
             $review=$this->get(route('school.education.wizard.show',['draft'=>$draft->id]))->assertOk()->assertSee('DKO3-lessen en lesgroepen');
             $plan=$review->viewData('plan');
             $this->assertSame([],$plan['issues']);

@@ -1,8 +1,8 @@
 @extends($layout)
-@section('title','DKO3-vakkenimport')
-@section('page-title','DKO3-vakkenimport')
+@section('title','DKO3-lessenimport')
+@section('page-title','DKO3-lessenimport')
 @section('content')
-<div class="page-header"><h1>DKO3-vakkenimport</h1><p>{{ $school->name }} · Stapsgewijs controleren en koppelen</p></div>
+<div class="page-header"><h1>DKO3-lessenimport</h1><p>{{ $school->name }} · Stapsgewijs controleren en koppelen</p></div>
 @if(session('success'))<div class="wiz-notice wiz-green">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="wiz-notice wiz-red"><strong>Controle vereist</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach @foreach(session('import_errors',[]) as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 @if(!$draft)
@@ -23,7 +23,7 @@
             <button type="submit" class="btn">Bestand controleren</button>
         </form>
     </section>
-    <section class="card wiz-card"><h2>Hoe werkt de wizard?</h2><div class="wiz-flow">@foreach($steps as $number=>$title)<span>{{ $number }}. {{ $title }}</span>@endforeach</div><p>Bevestigde nieuwe vestigingen, vakken en leerjaren worden per stap aangemaakt. Leerlinginschrijvingen en leerkrachttoewijzingen worden pas bij de eindbevestiging opgeslagen. Annuleren laat reeds aangemaakte stamgegevens behouden.</p><p>De nieuwe werklijst gebruikt stamnummer én persoon-ID, vakcode en les-ID. Lesmomenten en lokalen worden bewaard. Lesgroepen worden bij de eindbevestiging gekoppeld; afwijkende bestaande groepsindelingen vragen controle.</p></section>
+    <section class="card wiz-card"><h2>Hoe werkt de wizard?</h2><div class="wiz-flow">@foreach($steps as $number=>$title)<span>{{ $number }}. {{ $title }}</span>@endforeach</div><p>Bevestigde nieuwe vestigingen, vakken en leerjaren worden per stap aangemaakt. Leerlinginschrijvingen en leerkrachttoewijzingen worden pas bij de eindbevestiging opgeslagen. Annuleren laat reeds aangemaakte stamgegevens behouden.</p><p>De nieuwe werklijst gebruikt stamnummer én persoon-ID, vakcode en les-ID. Lesmomenten en lokalen worden bewaard. Controleer eerst de bronlessen en daarna de voorgestelde groepskoppelingen. Alles wordt pas bij de eindbevestiging definitief gekoppeld.</p></section>
 @else
     <section class="card wiz-card">
         <div class="wiz-head"><div><h2>Import {{ $draft->school_year }}</h2><p>{{ number_format($rowCount,0,',','.') }} exportregels · stap {{ $step }} van {{ count($steps) }}</p></div><a class="btn btn-secondary" href="{{ route($routePrefix.'index',$params) }}">Opslaan en later verder</a></div>
@@ -33,7 +33,7 @@
                 @else<span>{{ $number }}. {{ $title }}</span>@endif
             @endforeach
         </nav>
-        <div class="wiz-progress"><div style="width:{{ (($draft->stage-1)/5)*100 }}%"></div></div>
+        <div class="wiz-progress"><div style="width:{{ (($draft->stage-1)/(count($steps)-1))*100 }}%"></div></div>
     </section>
     @if($step<6)
     <section class="card wiz-card">
@@ -220,6 +220,90 @@
         </form>
         @endif
     </section>
+    @elseif($step===6 || $step===7)
+    <section class="card wiz-card">
+        <h2>{{ $steps[$step] }} controleren</h2>
+        @if($reviewError)
+            <div class="wiz-notice wiz-red">{{ $reviewError }} Gebruik de vorige stappen om de koppelingen te herstellen.</div>
+        @elseif($plan)
+            @php
+                $counts=$plan['counts'];
+                $lessonReview=$plan['lessonReview'];
+                $sourceRows=$reviewRowsAll->groupBy(fn($row)=>$row['source']['lesson_id']);
+                $existingSources=collect($lessonReview['existingSources'])->keyBy('source_id');
+                $existingGroups=collect($lessonReview['existingGroups'])->keyBy('id');
+            @endphp
+            @if(!$lessonReview['sources'])
+                <div class="wiz-notice">Geen bruikbare les-ID's in deze import. Er worden geen lessen of lesgroepen afgeleid uit de oude export of overgeslagen regels. Je kunt deze controlestap bevestigen en doorgaan.</div>
+            @elseif($step===6)
+                <p>Elke DKO3-les-ID komt één keer voor, ook als meerdere vakken of leerjaren hetzelfde lesmoment delen. De oorspronkelijke roostertekst blijft behouden, ook bij meerdere tijdsblokken of eenmalige lessen.</p>
+                <div class="wiz-stats">
+                    <div><small>Bronlessen</small><strong>{{ count($lessonReview['sources']) }}</strong></div>
+                    <div><small>Nieuw</small><strong>{{ $counts['lessons_new'] }}</strong></div>
+                    <div><small>Gewijzigd</small><strong>{{ $counts['lessons_updated'] }}</strong></div>
+                    <div><small>Ongewijzigd</small><strong>{{ count($lessonReview['sources'])-$counts['lessons_new']-$counts['lessons_updated'] }}</strong></div>
+                </div>
+                <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Les-ID / benaming</th><th>Vak / leerjaren</th><th>Leerkracht</th><th>Vestiging / lokaal</th><th>Lesmoment</th><th>Leerlingen</th><th>Actie</th></tr></thead><tbody>
+                @foreach($lessonReview['sources'] as $sourceId=>$meta)
+                    @php
+                        $set=$sourceRows->get($sourceId,collect());
+                        $old=$existingSources->get($sourceId);
+                        $changed=$old && collect($meta)->contains(fn($value,$key)=>(string)$old->$key!==(string)$value);
+                        $teacher=$catalog['teachers']->get($meta['teacher_user_id']);
+                        $location=$catalog['locations']->get($meta['school_location_id']);
+                        $meeting=\App\Support\Dko3LessonSynchronizer::singleMeeting($meta['schedule']);
+                    @endphp
+                    <tr><td>{{ $sourceId }}<small>{{ $meta['name'] }}</small></td>
+                    <td>{{ $set->pluck('subject_id')->unique()->map(fn($id)=>$catalog['subjects']->get($id)?->name)->implode(' · ') }}<small>{{ $set->pluck('grade_code')->unique()->sort()->implode(' · ') }}</small></td>
+                    <td>{{ $teacher?->last_name }}, {{ $teacher?->first_name }}@if($meta['teachers_regular'])<small>Vast: {{ $meta['teachers_regular'] }}</small>@endif @if($meta['teachers_current'])<small>Actueel: {{ $meta['teachers_current'] }}</small>@endif</td>
+                    <td>{{ $location?->name }}<small>{{ $meta['room'] ?: 'Geen lokaal vermeld' }}</small></td>
+                    <td>{{ $meta['schedule'] ?: 'Geen lesmoment vermeld' }}@if($meeting['weekday']===null)<small>Originele tekst behouden</small>@endif @if($changed && $old->schedule!==$meta['schedule'])<small>Vorig: {{ $old->schedule }}</small>@endif</td>
+                    <td>{{ $set->pluck('student_id')->unique()->count() }}</td><td>{{ !$old?'Nieuw':($changed?'Bijwerken':'Ongewijzigd') }}</td></tr>
+                @endforeach
+                </tbody></table></div>
+            @else
+                <p>Voor elk KCJ-vak binnen een bronles wordt een afzonderlijke evaluatiegroep voorgesteld. ICJ-inschrijvingen krijgen een bronleskoppeling zonder verplichte KCJ-groep. Controleer de voorgestelde koppelingen en de leerlingen per groep.</p>
+                <div class="wiz-stats">
+                    <div><small>Nieuwe groepen</small><strong>{{ $counts['lesson_groups_new'] }}</strong></div>
+                    <div><small>Reeds gekoppeld</small><strong>{{ $counts['lesson_groups_existing'] }}</strong></div>
+                    <div><small>Exacte bestaande groepen koppelen</small><strong>{{ $counts['lesson_groups_adopted'] }}</strong></div>
+                    <div><small>Afwijkingen (niet koppelen)</small><strong>{{ $counts['lesson_groups_review'] }}</strong></div>
+                    <div><small>Nieuwe groepsleden</small><strong>{{ $counts['lesson_members_new'] }}</strong></div>
+                </div>
+                @if($plan['lessonWarnings'])
+                    <div class="wiz-notice wiz-orange"><strong>Afwijkende groepsindelingen</strong>@foreach($plan['lessonWarnings'] as $warning)<p>{{ $warning }}</p>@endforeach<p>Deze groepen worden niet automatisch verplaatst of overschreven. Controleer ze later via Lesgroepen; de bronles wordt wel bewaard.</p></div>
+                @endif
+                <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Les-ID / vak</th><th>Leerjaren</th><th>Leerlingen uit export</th><th>Artelynx-lesgroep</th><th>Actie</th></tr></thead><tbody>
+                @foreach($sourceRows as $sourceId=>$set)
+                    @foreach($set->groupBy('subject_id') as $subjectId=>$members)
+                        @php
+                            $subject=$catalog['subjects']->get($subjectId);
+                            $action=$lessonReview['groups'][$sourceId.'|'.$subjectId]??null;
+                            $group=$action?$existingGroups->get($action['group_id']):null;
+                            $individual=$subject->evaluation_type!=='kcj';
+                        @endphp
+                        <tr><td>{{ $sourceId }} · {{ $subject->name }}<small>{{ strtoupper($subject->evaluation_type) }}</small></td>
+                        <td>{{ $members->pluck('grade_code')->unique()->sort()->implode(' · ') }}</td>
+                        <td><details><summary>{{ $members->pluck('student_id')->unique()->count() }} leerlingen</summary>@foreach($members->unique(fn($row)=>$row['student_id'].'|'.$row['grade_code']) as $row)@php $student=$catalog['students']->get($row['student_id']); @endphp<small>{{ $student?->last_name }}, {{ $student?->first_name }} · {{ $row['grade_code'] }}</small>@endforeach</details></td>
+                        <td>{{ $group?->name ?? ($individual?'Niet vereist':($action?'Nieuwe groep':'Niet gekoppeld')) }}</td>
+                        <td>{{ $individual?'ICJ · bronles':(['new'=>'Aanmaken','existing'=>'Bestaande groep aanvullen','adopted'=>'Exacte groep koppelen'][$action['action']??'']??'Afwijking · behouden') }}</td></tr>
+                    @endforeach
+                @endforeach
+                </tbody></table></div>
+                <p>Niet-vermelde groepsleden blijven behouden ({{ $counts['lesson_members_preserved'] }}). Tijdelijke toegangsrechten worden niet automatisch toegekend.</p>
+            @endif
+            @if($plan['issues'])<div class="wiz-notice wiz-red">@foreach($plan['issues'] as $issue)<p>{{ $issue }}</p>@endforeach</div>@endif
+            @if($step===7 && !$lessonsConfirmed)<div class="wiz-notice wiz-orange">Het importplan is gewijzigd. Bevestig stap 6 opnieuw.</div>@endif
+            <form method="POST" action="{{ route($routePrefix.'save',$params+['draft'=>$draft->id]) }}">
+                @csrf
+                <input type="hidden" name="step" value="{{ $step }}">
+                <input type="hidden" name="revision" value="{{ $draft->revision }}">
+                <input type="hidden" name="plan_hash" value="{{ $plan['hash'] }}">
+                <label class="wiz-check"><input type="checkbox" name="confirm_review" value="1" required> {{ $step===6?'Ik heb de bronlessen en lesmomenten gecontroleerd.':'Ik bevestig de voorgestelde veilige groepskoppelingen; afwijkingen blijven behouden.' }}</label>
+                <div class="wiz-footer"><a class="btn btn-secondary" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>$step-1]) }}">Vorige stap</a><button type="submit" class="btn" @disabled(count($plan['issues'])>0 || ($step===7 && !$lessonsConfirmed))>Bevestigen en volgende stap</button></div>
+            </form>
+        @endif
+    </section>
     @else
     <section class="card wiz-card">
         <h2>Eindcontrole</h2>
@@ -256,6 +340,7 @@
             @if($counts['manual_conflicts'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['manual_conflicts'] }} exportregels bevatten een nieuwe combinatie bij een leerling met manueel beheerde toewijzingen.</strong><p>Controleer de gemarkeerde regels. De bestaande toewijzingen worden niet beëindigd of vervangen.</p></div>@endif
             @if($counts['existing_not_in_file'])<div class="wiz-notice wiz-orange"><strong>{{ $counts['existing_not_in_file'] }} bestaande lesgegevens voor dit schooljaar staan niet in dit bestand.</strong><p>Ze blijven behouden. Controleer gewijzigde leerkrachttoewijzingen afzonderlijk vóór evaluaties worden vrijgegeven.</p></div>@endif
             @if($plan['issues'])<div class="wiz-notice wiz-red">@foreach($plan['issues'] as $issue)<p>{{ $issue }}</p>@endforeach</div>@endif
+            @if(!$reviewValid)<div class="wiz-notice wiz-orange">De gegevens zijn gewijzigd sinds de vorige controle. <a href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>6]) }}">Bevestig lessen en lesgroepen opnieuw.</a></div>@endif
             <h3>Gecontroleerde toewijzingen ({{ $reviewRows->total() }})</h3>
             <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Excelrij</th><th>Leerling</th><th>Vak / domein</th><th>Graad / traject</th><th>Leerkracht</th><th>Vestiging</th><th>Actie</th></tr></thead><tbody>
                 @foreach($reviewRows as $row)
@@ -280,8 +365,8 @@
             <form method="POST" action="{{ route($routePrefix.'commit',$params+['draft'=>$draft->id]) }}">
                 @csrf<input type="hidden" name="revision" value="{{ $draft->revision }}"><input type="hidden" name="plan_hash" value="{{ $plan['hash'] }}">
                 @if($counts['manual_conflicts'])<label class="wiz-check"><input type="checkbox" name="confirm_manual_conflicts" value="1" required> Ik bevestig ook de nieuwe combinaties bij manueel beheerde leerlingtoewijzingen.</label>@endif
-                <label class="wiz-check"><input type="checkbox" name="confirm" value="1" required @disabled(count($plan['issues'])>0)> Ik heb de koppelingen en wijzigingen gecontroleerd.</label>
-                <div class="wiz-footer"><a class="btn btn-secondary" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>5]) }}">Vorige stap</a><button type="submit" class="btn" @disabled(count($plan['issues'])>0)>Definitief importeren</button></div>
+                <label class="wiz-check"><input type="checkbox" name="confirm" value="1" required @disabled(count($plan['issues'])>0 || !$reviewValid)> Ik heb de koppelingen en wijzigingen gecontroleerd.</label>
+                <div class="wiz-footer"><a class="btn btn-secondary" href="{{ route($routePrefix.'show',$params+['draft'=>$draft->id,'step'=>7]) }}">Vorige stap</a><button type="submit" class="btn" @disabled(count($plan['issues'])>0 || !$reviewValid)>Definitief importeren</button></div>
             </form>
         @endif
     </section>

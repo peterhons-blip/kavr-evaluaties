@@ -99,9 +99,12 @@ class Dko3SubjectWizardController extends Controller
                 $rows=$wizard->resolved($school,$payload,$draft->school_year);
                 $data['plan']=$wizard->plan($school,$draft->school_year,$rows);
                 $data['catalog']=$wizard->catalog($school);
+                $data['reviewRowsAll']=collect($rows)->reject(fn($row)=>in_array($row['source_line'],$data['plan']['protectedRows'],true))->filter(fn($row)=>isset($row['source']['lesson_id']));
+                $data['reviewValid']=hash_equals($data['plan']['hash'],$payload['reviews'][6]??'') && hash_equals($data['plan']['hash'],$payload['reviews'][7]??'');
+                $data['lessonsConfirmed']=hash_equals($data['plan']['hash'],$payload['reviews'][6]??'');
                 $page=max(1,min((int)$r->query('review_page',1),(int)ceil(count($rows)/50)));
                 $data['reviewRows']=new \Illuminate\Pagination\LengthAwarePaginator(array_slice($rows,($page-1)*50,50),count($rows),50,$page,[
-                    'path'=>$r->url(),'pageName'=>'review_page','query'=>$this->params($r,$school,['step'=>6]),
+                    'path'=>$r->url(),'pageName'=>'review_page','query'=>$this->params($r,$school,['step'=>$step]),
                 ]);
             } catch (ValidationException $e) { $data['reviewError']=$e->getMessage(); }
         }
@@ -111,7 +114,8 @@ class Dko3SubjectWizardController extends Controller
     public function save(Request $r,int $draft,Dko3SubjectImportWizard $wizard)
     {
         $school=$this->school($r);
-        $input=$r->validate(['step'=>['required','integer','min:1','max:5'],'revision'=>['required','integer','min:0'],
+        $input=$r->validate(['step'=>['required','integer','min:1','max:7'],'revision'=>['required','integer','min:0'],
+            'plan_hash'=>['nullable','string','size:64'],'confirm_review'=>['sometimes','accepted'],
             'answers'=>['nullable','array','max:25'],'answers.*'=>['array:choice,name,domain,type,discipline'],
             'grade_only_all'=>['nullable','boolean'],'answers.*.choice'=>['nullable','string','max:80'],'answers.*.name'=>['nullable','string','max:200'],
             'answers.*.domain'=>['nullable','integer'],'answers.*.type'=>['nullable','in:icj,kcj'],'answers.*.discipline'=>['nullable','string','max:120']]);
@@ -122,12 +126,30 @@ class Dko3SubjectWizardController extends Controller
             $record=$this->draft($r,$school,$draft,true);
             abort_unless($record->revision===(int)$input['revision'] && $step<=$record->stage,409);
             $old=$record->payload;
+            if ($step>=6) {
+                $rows=$wizard->resolved($school,$old,$record->school_year);
+                $plan=$wizard->plan($school,$record->school_year,$rows);
+                if ($plan['issues'] || empty($input['confirm_review']) || !hash_equals($plan['hash'],$input['plan_hash']??'')) {
+                    throw ValidationException::withMessages(['wizard'=>'Bevestig het actuele overzicht. Bij gewijzigde gegevens moet je het opnieuw controleren.']);
+                }
+                if ($step===7 && !hash_equals($plan['hash'],$old['reviews'][6]??'')) {
+                    throw ValidationException::withMessages(['wizard'=>'Controleer eerst stap 6 opnieuw: de importgegevens zijn gewijzigd.']);
+                }
+                $old['reviews'][$step]=$plan['hash'];
+                if ($step===6) unset($old['reviews'][7]);
+                $record->stage=$step+1;
+                $record->payload=$old;$record->revision++;$record->save();
+                AccessAudit::record('dko3.wizard.step.saved',$school,null,['draft_id'=>$record->id,'step'=>$step,'complete'=>true]);
+                return [$record->id,true];
+            }
             [$payload,$complete]=$wizard->saveStage($school,$step,$old,$record->school_year,$input['answers']??[],$canCreate,(bool)($input['grade_only_all']??false));
             if (($payload['maps'][$step]??[])!==($old['maps'][$step]??[])) {
                 for ($i=$step+1;$i<=5;$i++) unset($payload['maps'][$i]);
                 $record->stage=$step;
             }
-            $record->stage=$complete?max($record->stage,$step+1):$step;
+            // Any previous review must be repeated after editing a mapping step.
+            unset($payload['reviews']);
+            $record->stage=$complete?max(min($record->stage,6),$step+1):$step;
             $record->payload=$payload;$record->revision++;$record->save();
             AccessAudit::record('dko3.wizard.step.saved',$school,null,['draft_id'=>$record->id,'step'=>$step,'complete'=>$complete]);
             return [$record->id,$complete];
@@ -171,6 +193,10 @@ class Dko3SubjectWizardController extends Controller
                     'years_youth'=>$y,'years_adult'=>$a,'can_combine_with_fourth'=>false,'is_active'=>true]);
                 AccessAudit::record('dko3.wizard.domain_grade.created',$school,null,['grade_id'=>$model->id]);
             }
+            if ($record->stage>=6) {
+                $payload=$record->payload;unset($payload['reviews']);
+                $record->payload=$payload;$record->stage=$step;
+            }
             $record->revision++;$record->save();
         });
         return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$draft,'step'=>$step]))->with('success','Stamgegeven aangemaakt. Controleer nu de resterende koppelingen.');
@@ -190,6 +216,7 @@ class Dko3SubjectWizardController extends Controller
             abort_unless(isset($groups[$input['reset_key']]),404);
             // Empty stored choice explicitly suppresses automatic name matching.
             $payload['maps'][$step][$input['reset_key']]='';
+            unset($payload['reviews']);
             for ($i=$step+1;$i<=5;$i++) unset($payload['maps'][$i]);
             $record->stage=$step;$record->payload=$payload;$record->revision++;$record->save();
         });
@@ -206,6 +233,7 @@ class Dko3SubjectWizardController extends Controller
             abort_unless($record->revision===(int)$input['revision'] && (int)$input['step']<=$record->stage,409);
             $payload=$record->payload;
             for ($i=(int)$input['step'];$i<=5;$i++) unset($payload['maps'][$i]);
+            unset($payload['reviews']);
             $record->stage=(int)$input['step'];$record->payload=$payload;$record->revision++;$record->save();
         });
         return redirect()->route($this->name($r,'show'),$this->params($r,$school,['draft'=>$draft]));
@@ -218,10 +246,11 @@ class Dko3SubjectWizardController extends Controller
         $count=DB::transaction(function () use ($r,$school,$draft,$wizard,$data) {
             DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
             $record=$this->draft($r,$school,$draft,true);
-            abort_unless($record->stage===6 && $record->revision===(int)$data['revision'],409);
+            abort_unless($record->stage===8 && $record->revision===(int)$data['revision'],409);
             $rows=$wizard->resolved($school,$record->payload,$record->school_year);
             $plan=$wizard->plan($school,$record->school_year,$rows);
             if ($plan['issues'] || !hash_equals($plan['hash'],$data['plan_hash'])) throw ValidationException::withMessages(['wizard'=>'De databank is gewijzigd of bevat geblokkeerde inschrijvingen. Controleer het eindoverzicht opnieuw.']);
+            if (!hash_equals($plan['hash'],$record->payload['reviews'][6]??'') || !hash_equals($plan['hash'],$record->payload['reviews'][7]??'')) throw ValidationException::withMessages(['wizard'=>'Het importplan is gewijzigd. Bevestig lessen en lesgroepen opnieuw vanaf stap 6.']);
             if ($plan['manualConflicts'] && empty($data['confirm_manual_conflicts'])) throw ValidationException::withMessages(['wizard'=>'Bevestig de nieuwe combinaties bij leerlingen met manueel beheerde toewijzingen.']);
             $rows=array_values(array_filter($rows,fn($row)=>!in_array($row['source_line'],$plan['protectedRows'],true)));
             $wizard->commit($school,$record->school_year,$rows);

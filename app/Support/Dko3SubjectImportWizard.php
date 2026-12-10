@@ -8,7 +8,7 @@ use Illuminate\Validation\ValidationException;
 
 final class Dko3SubjectImportWizard
 {
-    public const STEPS = [1=>'Vestigingsplaatsen',2=>'Vakken en domeinen',3=>'Graden en leerjaren',4=>'Leerkrachten',5=>'Leerlingen',6=>'Eindcontrole'];
+    public const STEPS = [1=>'Vestigingsplaatsen',2=>'Vakken en domeinen',3=>'Graden en leerjaren',4=>'Leerkrachten',5=>'Leerlingen',6=>'Lessen en lesroosters',7=>'Lesgroepen en groepsindelingen',8=>'Eindcontrole'];
 
     public static function norm(string $text): string
     {
@@ -483,7 +483,7 @@ final class Dko3SubjectImportWizard
         $lessonPlan=app(Dko3LessonSynchronizer::class)->plan($school,$year,array_values(array_filter($rows,fn($row)=>!in_array($row['source_line'],$protectedRows,true))));
         $counts=array_merge($counts,$lessonPlan['counts']);
         $issues=array_values(array_unique(array_merge($issues,$lessonPlan['issues'])));
-        return ['counts'=>$counts,'issues'=>$issues,'lessonWarnings'=>$lessonPlan['warnings'],'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts,$subjectYears,$lessonPlan],JSON_THROW_ON_ERROR))];
+        return ['counts'=>$counts,'issues'=>$issues,'lessonWarnings'=>$lessonPlan['warnings'],'lessonReview'=>['sources'=>$lessonPlan['sources'],'groups'=>$lessonPlan['groups'],'existingSources'=>$lessonPlan['snapshot'][0]??[],'existingGroups'=>$lessonPlan['snapshot'][1]??[]],'rowStates'=>$rowStates,'protectedRows'=>$protectedRows,'manualConflicts'=>$manualConflicts,'hash'=>hash('sha256',json_encode([$rows,$counts,$issues,$rowStates,$protectedRows,$manualConflicts,$subjectYears,$lessonPlan],JSON_THROW_ON_ERROR))];
     }
 
     public function commit(School $school,string $year,array $rows): void
