@@ -48,6 +48,7 @@
         <div><h2>{{ $checks[$check][0] }}</h2><p>{{ $details->total() }} {{ $checks[$check][2] }} volgens de zoekfilter.</p></div>
         <a class="btn btn-secondary" href="{{ route($routeName,$params) }}">Details sluiten</a>
     </div>
+    @if($check==='ungrouped' && $school->is_active)<p><a class="btn" href="{{ route($prefix.'.data-quality.repair',$params) }}">Groepsgerichte herstelwizard openen</a></p>@endif
     <form class="dq-filters" method="GET" action="{{ route($routeName) }}#dq-details">
         @foreach($params as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
         <input type="hidden" name="check" value="{{ $check }}">

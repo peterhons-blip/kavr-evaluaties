@@ -44,6 +44,51 @@ class LessonGroupManagementTest extends TestCase
         return DB::table('lesson_groups')->where('school_id',$a['school']->id)->where('name',$name)->value('id');
     }
 
+    public function test_source_group_repair_and_reset_are_school_year_scoped_and_explicit(): void
+    {
+        $a=$this->fixture('REPAIR-A');$b=$this->fixture('REPAIR-B');
+        $school=$a['school'];$year='2026-2027';
+        $lesson=DB::table('dko3_lessons')->insertGetId(['school_id'=>$school->id,'school_year'=>$year,'source_id'=>'101','school_location_id'=>$a['location']->id,'teacher_user_id'=>$a['teacher']->id,'name'=>'Atelier bron','schedule'=>'wo 15:00-16:00 (wekelijks)','room'=>'L1','created_at'=>now(),'updated_at'=>now()]);
+        foreach(array_slice($a['assignments'],0,2) as $assignment) DB::table('dko3_lesson_assignments')->insert(['school_id'=>$school->id,'dko3_lesson_id'=>$lesson,'assignment_id'=>$assignment->id,'created_at'=>now(),'updated_at'=>now()]);
+        $this->actingAs($a['admin'])->withSession(['active_school_id'=>$school->id]);
+        $plan=$this->get(route('school.data-quality.repair',['school_year'=>$year]))->assertOk()->assertSee('Alle veilige koppelingen uitvoeren')->viewData('plan');
+        $this->assertSame(2,$plan['safeCount']);
+        $this->assertSame(2,$plan['missingCount']);
+        $url=route('school.data-quality.repair.apply');
+        $this->post($url,['school_year'=>$year,'hash'=>$plan['hash']])->assertSessionHasErrors('confirm');
+        $this->post($url,['school_year'=>$year,'hash'=>$plan['hash'],'confirm'=>1])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('lesson_groups',1);
+        $this->assertDatabaseCount('lesson_group_members',2);
+        $this->post($url,['school_year'=>$year,'hash'=>$plan['hash'],'confirm'=>1])->assertSessionHasErrors('repair');
+        $this->assertSame(0,app(\App\Support\Dko3GroupRepair::class)->inspect($school,$year)['missingCount']);
+        $preview=$this->get(route('school.data-quality.reset',['school_year'=>$year]))->assertOk()->viewData('preview');
+        $this->assertSame(3,$preview['counts']['student_subject_assignments']);
+        $reset=route('school.data-quality.reset.execute');
+        $this->post($reset,['school_year'=>$year,'hash'=>$preview['hash'],'confirm'=>'RESET'])->assertSessionHasErrors('backup');
+        $this->actingAs($b['admin'])->withSession(['active_school_id'=>$b['school']->id])->post($reset,['school_id'=>$school->id,'school_year'=>$year,'hash'=>$preview['hash'],'backup'=>1,'confirm'=>'RESET'])->assertNotFound();
+        $this->actingAs($a['teacher'])->withSession(['active_school_id'=>$school->id])->get(route('school.data-quality.repair'))->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.data-quality.repair',['school_id'=>$school->id,'school_year'=>$year]))->assertOk();
+        $this->post(route('platform.data-quality.reset.execute',['school_id'=>$school->id]),['school_year'=>$year,'hash'=>$preview['hash'],'backup'=>1,'confirm'=>'RESET'])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('lesson_groups',0);
+        $this->assertDatabaseCount('dko3_lessons',0);
+        $this->assertDatabaseCount('student_subject_assignments',3);
+        $this->assertDatabaseCount('students',6);
+        $this->assertDatabaseCount('student_school_years',6);
+        $this->assertDatabaseHas('education_subjects',['id'=>$a['subject']->id]);
+    }
+
+    public function test_simultaneous_source_lessons_are_recognized_but_unknown_times_are_not(): void
+    {
+        $rows=[
+            ['student_id'=>1,'subject_id'=>2,'grade_code'=>'3.1','location_id'=>3,'teacher_id'=>4,'source'=>['lesson_id'=>'10','schedule'=>'wo 15:00-16:00 (wekelijks)','room'=>'A']],
+            ['student_id'=>1,'subject_id'=>2,'grade_code'=>'3.1','location_id'=>3,'teacher_id'=>5,'source'=>['lesson_id'=>'11','schedule'=>'wo 15:00-16:00 (wekelijks)','room'=>'A']],
+        ];
+        $this->assertCount(1,\App\Support\Dko3CoTeaching::fromImport($rows));
+        $rows[1]['source']['room']='B';$this->assertSame([],\App\Support\Dko3CoTeaching::fromImport($rows));
+        $rows[1]['source']['room']='A';$rows[1]['source']['schedule']='onbekend';$this->assertSame([],\App\Support\Dko3CoTeaching::fromImport($rows));
+    }
+
     public function test_confirmed_groups_can_split_matching_assignments_and_keep_history(): void
     {
         $a=$this->fixture('LG-A');

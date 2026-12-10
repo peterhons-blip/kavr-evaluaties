@@ -23,6 +23,9 @@
             <button type="submit" class="btn">Bestand controleren</button>
         </form>
     </section>
+    @if($platform || \App\Support\SchoolAccess::allows(auth()->user(),$school,'school.settings'))
+    <section class="card wiz-card"><h2>Propere herimport</h2><p>Uitsluitend voor een bewuste reset van test- of lesgegevens per schooljaar. Controleer vooraf de back-up en de aantallen.</p><a class="btn btn-secondary" href="{{ route(($platform?'platform':'school').'.data-quality.reset',$params) }}">Lesgegevens resetten</a></section>
+    @endif
     <section class="card wiz-card"><h2>Hoe werkt de wizard?</h2><div class="wiz-flow">@foreach($steps as $number=>$title)<span>{{ $number }}. {{ $title }}</span>@endforeach</div><p>Bevestigde nieuwe vestigingen, vakken en leerjaren worden per stap aangemaakt. Leerlinginschrijvingen en leerkrachttoewijzingen worden pas bij de eindbevestiging opgeslagen. Annuleren laat reeds aangemaakte stamgegevens behouden.</p><p>De nieuwe werklijst gebruikt stamnummer én persoon-ID, vakcode en les-ID. Lesmomenten en lokalen worden bewaard. Controleer eerst de bronlessen en daarna de voorgestelde groepskoppelingen. Alles wordt pas bij de eindbevestiging definitief gekoppeld.</p></section>
 @else
     <section class="card wiz-card">
@@ -316,6 +319,10 @@
                     <div><small>Afwijkingen (niet koppelen)</small><strong>{{ $counts['lesson_groups_review'] }}</strong></div>
                     <div><small>Nieuwe groepsleden</small><strong>{{ $counts['lesson_members_new'] }}</strong></div>
                 </div>
+                @php $coTeaching=\App\Support\Dko3CoTeaching::fromImport($reviewRowsAll->all()); @endphp
+                @if($coTeaching)
+                    <div class="wiz-notice"><strong>Co-teaching herkend op basis van gelijktijdige lesmomenten</strong><p>{{ count($coTeaching) }} leerling-vakmomenten met meerdere leerkrachten op dezelfde locatie en hetzelfde lokaal. De bronkoppelingen blijven behouden; gezamenlijke groepsindelingen en bevoegdheden worden hier nog niet automatisch samengevoegd.</p></div>
+                @endif
                 @if($plan['lessonWarnings'])
                     <div class="wiz-notice wiz-orange"><strong>Afwijkende groepsindelingen</strong>@foreach($plan['lessonWarnings'] as $warning)<p>{{ $warning }}</p>@endforeach<p>Deze groepen worden niet automatisch verplaatst of overschreven. Controleer ze later via Lesgroepen; de bronles wordt wel bewaard.</p></div>
                 @endif

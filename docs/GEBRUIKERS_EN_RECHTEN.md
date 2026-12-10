@@ -106,3 +106,7 @@ Schoolbeheer: users.manage én students.manage én (groups.manage of school.sett
 ## DKO3-bronlessen en roosters (9 december 2026)
 
 De nieuwe lessenwerklijst gebruikt dezelfde importrechten: students.manage + (groups.manage of school.settings), of platformbeheerder met expliciete school. Leerlingenwerklijst vereist students.manage. Brongegevens en groepskoppelingen uitsluitend in bevestigde eindtransactie; tekstvelden met extra leerkrachten en interims verlenen geen extra bevoegdheden. Rooster in Mijn onderwijs volgt de bestaande persoonlijke actieve assignments en groepen, inclusief expliciet toegestane delegaties; geen inzage in andere academies of andere leerlingdossiers. Platformpreview blijft alleen-lezen.
+
+## Lesgegevensreset en herstelwizard
+
+Herstel vereist dezelfde rechten als Gegevenscontrole (students.manage en groups.manage of school.settings); reset vereist bovendien school.settings, of platformbeheerder met expliciete school. Actieve school, schooljaar, bevestiging en herberekende planhash onder schoollock verplicht. Co-teachingherkenning is informatief en kent geen extra inzagerechten toe.

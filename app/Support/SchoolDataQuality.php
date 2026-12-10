@@ -19,6 +19,7 @@ final class SchoolDataQuality
         'grade'=>['Onbekende of ongeldige graad / leerjaar','warning','toewijzingen','Actieve toewijzingen zonder geldige graadcode in de actieve domeinstructuur.'],
         'subject_grade'=>['Leerjaar niet ingesteld bij vak','warning','toewijzingen','Actieve vaktoewijzingen met een leerjaar dat niet in de bevestigde vakconfiguratie staat. Nog niet ingestelde vakken worden niet als fout aangemerkt.'],
         'goals'=>['Vak- en graadcombinaties zonder leerdoelen','warning','combinaties','Gebruikte vakken en graden waarvoor geen actief toepasselijk leerdoel met actieve kerncompetentie bestaat. Algemene doelen tellen mee.'],
+        'co_teaching'=>['Co-teaching herkend','info','leerling-vakmomenten','Dezelfde leerling volgt hetzelfde vak en leerjaar bij meerdere leerkrachten met hetzelfde eenduidige wekelijkse rooster, vestiging en lokaal.'],
         'parallel'=>['Meerdere leskoppelingen voor hetzelfde vak en leerjaar','info','combinaties','Kan bijvoorbeeld co-teaching of een vervanging zijn. Controleer of dit bewust is; verschillende graden of specialisatie worden niet als dubbel beschouwd.'],
     ];
 
@@ -123,8 +124,16 @@ final class SchoolDataQuality
                 ($g->evaluation_type===null || $g->evaluation_type===$a->evaluation_type));
             if (!$covered) $results['goals'][]=$row($subject($a).' · graad '.$grade,$a->domain_name.' · '.strtoupper($a->evaluation_type).' · '.$c['count'].' actieve toewijzingen','education.goals',['domain'=>$a->domain_id,'grade'=>$grade,'type'=>$a->evaluation_type]);
         }
+        $coTeaching=Dko3CoTeaching::fromStored($school,$year);
+        $coIds=collect($coTeaching)->flatMap(fn($set)=>array_keys($set['assignment_ids']))->flip();
+        foreach($coTeaching as $set) {
+            $results['co_teaching'][]=$row($set['student'],$set['subject'].' · '.implode(' + ',$set['teacher_ids']).' · '.$set['location'].' · '.$set['schedule'],'data-quality.repair',['school_year'=>$year]);
+        }
         foreach ($active->filter(fn($a)=>trim($a->grade_code??'')!=='')->groupBy(fn($a)=>$a->student_id.'|'.$a->subject_id.'|'.strtoupper(trim($a->grade_code))) as $duplicates) {
             if ($duplicates->count()<2) continue;
+            $ids=$duplicates->pluck('id')->map(fn($id)=>(int)$id)->all();
+            // Suppress a generic parallel warning only when one actual simultaneous set covers every assignment.
+            if (collect($coTeaching)->contains(fn($set)=>!array_diff($ids,array_keys($set['assignment_ids'])))) continue;
             $a=$duplicates->first();
             $results['parallel'][]=$row($person($a),$subject($a).' · '.$a->grade_code.' · '.$duplicates->count().' actieve koppelingen','assignments.index',['school_year'=>$year,'subject_id'=>$a->subject_id,'grade_code'=>$a->grade_code,'q'=>$a->last_name.' '.$a->first_name,'status'=>'active']);
         }
