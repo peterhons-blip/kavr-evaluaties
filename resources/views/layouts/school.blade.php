@@ -178,12 +178,10 @@
                 <a class="nav-link {{ $view==='overview'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year]) }}"><span class="nav-icon">⌂</span> Dashboard</a>
                 @if($canStudents)<a class="nav-link {{ $view==='students'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
                 @if($canGroups)<a class="nav-link {{ $view==='groups'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'groups']) }}"><span class="nav-icon">▦</span> Mijn lesgroepen</a>@endif
-                <span class="nav-disabled"><span class="nav-icon">✧</span> Evaluaties <span style="margin-left:auto;font-size:9px">BINNENKORT</span></span>
                 @if(!$teachingPreview && $schoolCanViewStudents)<a class="nav-link" href="{{ route('dashboard') }}"><span class="nav-icon">↩</span> Schoolbeheer</a>@endif
             @else
             <div class="nav-label">ALGEMEEN</div>
             <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><span class="nav-icon">⌂</span> Dashboard</a>
-            <span class="nav-disabled"><span class="nav-icon">✧</span> Evaluaties <span style="margin-left:auto;font-size:9px">BINNENKORT</span></span>
             @if($schoolCanTeach)
                 <div class="nav-label">MIJN ONDERWIJS</div>
                 @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'students.view'))<a class="nav-link" href="{{ route('school.my-teaching.index',['view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
@@ -194,8 +192,8 @@
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'students.manage') &&
                 (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.manage') || $schoolCanManageSettings))
-                <a class="nav-link {{ request()->routeIs('school.assignments.*') ? 'active' : '' }}" href="{{ route('school.assignments.index') }}"><span class="nav-icon">▤</span> Vaktoewijzingen</a>
                 <a class="nav-link {{ request()->routeIs('school.lesson-groups.*') ? 'active' : '' }}" href="{{ route('school.lesson-groups.index') }}"><span class="nav-icon">▦</span> Lesgroepen</a>
+                <a class="nav-link {{ request()->routeIs('school.assignments.*') ? 'active' : '' }}" href="{{ route('school.assignments.index') }}"><span class="nav-icon">▤</span> Vaktoewijzingen</a>
                 @if(\App\Support\TeachingDelegations::canManage(auth()->user(),$school,false))
                 <a class="nav-link {{ request()->routeIs('school.delegations.*') ? 'active' : '' }}" href="{{ route('school.delegations.index') }}"><span class="nav-icon">⇄</span> Vervangingen &amp; co-teaching</a>
                 @endif

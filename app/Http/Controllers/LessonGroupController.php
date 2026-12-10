@@ -222,7 +222,7 @@ class LessonGroupController extends Controller
             ->join('students as s',fn($j)=>$j->on('s.id','=','y.student_id')->on('s.school_id','=','gm.school_id'))
             ->where('gm.school_id',$school->id)->where('gm.lesson_group_id',$group)
             ->orderBy('s.last_name')->orderBy('s.first_name')
-            ->get(['gm.*','a.grade_code','a.ended_at as assignment_ended','s.last_name','s.first_name','s.dko3_stamnummer']);
+            ->get(['gm.*','a.grade_code','a.ended_at as assignment_ended','s.last_name','s.first_name','s.dko3_stamnummer','s.id as student_id','s.deleted_at as student_deleted']);
         $selected=$members->whereNull('ended_at')->pluck('student_subject_assignment_id')->map(fn($id)=>(int)$id)->all();
         return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson','coTeachers','shared'))->header('Cache-Control','private, no-store');
     }

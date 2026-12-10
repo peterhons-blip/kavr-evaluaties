@@ -72,7 +72,7 @@
             @endphp
             <tr>
                 @if($school->is_active)<td>@unless($row->ended_at)<input type="checkbox" class="va-select" form="va-bulk" name="assignment_ids[]" value="{{ $row->id }}" aria-label="Selecteer toewijzing {{ $row->id }}">@endunless</td>@endif
-                <td>@if(!$row->student_deleted)<a class="va-student" href="{{ route($platform?'platform.students.edit':'school.students.edit',$params+['student'=>$row->student_id]) }}">{{ $row->student_last }}, {{ $row->student_first }}</a>@else<strong>{{ $row->student_last }}, {{ $row->student_first }}</strong>@endif<small>{{ $row->dko3_stamnummer }}</small></td>
+                <td>@if(!$row->student_deleted && ($platform || \App\Support\SchoolAccess::allows(auth()->user(),$school,'students.view')))<a class="va-student" href="{{ route($platform?'platform.students.show':'school.students.show',$params+['student'=>$row->student_id,'school_year'=>$row->school_year]) }}">{{ $row->student_last }}, {{ $row->student_first }}</a>@else<strong>{{ $row->student_last }}, {{ $row->student_first }}</strong>@endif<small>{{ $row->dko3_stamnummer }}</small></td>
                 <td>{{ $row->domain_name }}</td><td><strong>{{ $row->subject_name }}</strong>@if($row->discipline)<small>{{ $row->discipline }}</small>@endif</td>
                 <td>{{ $row->grade_code?:'—' }}</td><td>{{ $row->teacher_last?($row->teacher_last.', '.$row->teacher_first):'Niet beschikbaar' }}</td><td>{{ $row->location_name??'Niet beschikbaar' }}</td>
                 <td><span class="va-type">{{ strtoupper($row->evaluation_type) }}</span></td><td>{{ $row->school_year }}</td>

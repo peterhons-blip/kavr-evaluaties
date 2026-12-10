@@ -69,6 +69,7 @@ final class Dko3CoTeaching
             $sets[$key]['teacher_ids'][$r->teacher_user_id]=trim($r->teacher_first.' '.$r->teacher_last);
             $sets[$key]['source_ids'][$lesson->source_id]=true;
             $sets[$key]['assignment_ids'][$r->id]=true;
+            $sets[$key]['student_id']=$r->student_id;
             $sets[$key]['student']=trim($r->first_name.' '.$r->last_name);
             $sets[$key]['subject']=$r->subject_name;$sets[$key]['schedule']=$lesson->schedule;$sets[$key]['location']=$lesson->location_name;$sets[$key]['room']=$lesson->room;
         }

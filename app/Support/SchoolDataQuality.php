@@ -45,13 +45,13 @@ final class SchoolDataQuality
             ->where('s.is_active',true)->whereNull('s.deleted_at')->orderBy('s.last_name')->orderBy('s.first_name')
             ->get(['s.id','s.first_name','s.last_name']);
         $pupilsWithAssignments=$active->pluck('student_id')->map(fn($v)=>(int)$v)->flip();
-        $row=fn($label,$detail,$route,$params)=>compact('label','detail','route','params');
+        $row=fn($label,$detail,$route,$params,$studentId=null)=>compact('label','detail','route','params','studentId');
         $person=fn($a)=>trim($a->last_name.', '.$a->first_name,', ');
         $subject=fn($a)=>$a->subject_name.($a->discipline?' · '.$a->discipline:'');
         $context=fn($a)=>$subject($a).' · '.($a->grade_code?:'Graad onbekend').' · '.($a->location_name??'Vestiging onbekend').' · '.(trim(($a->teacher_last??'').', '.($a->teacher_first??''),', ')?:'Leerkracht onbekend');
-        $assignmentRow=fn($a,$message='')=>$row($person($a),$context($a).($message?' — '.$message:''),'assignments.edit',['assignment'=>$a->id]);
+        $assignmentRow=fn($a,$message='')=>$row($person($a),$context($a).($message?' — '.$message:''),'assignments.edit',['assignment'=>$a->id],$a->deleted_at?null:$a->student_id);
         foreach ($pupils as $p) {
-            if (!$pupilsWithAssignments->has((int)$p->id)) $results['no_assignment'][]=$row($person($p),'Geen actieve vaktoewijzing','students.edit',['student'=>$p->id]);
+            if (!$pupilsWithAssignments->has((int)$p->id)) $results['no_assignment'][]=$row($person($p),'Geen actieve vaktoewijzing','students.show',['student'=>$p->id,'school_year'=>$year],$p->id);
         }
         foreach ($rows as $a) {
             if (!$a->teacher_active || !$a->member_id || !$a->member_active || $a->member_hidden)
@@ -99,8 +99,8 @@ final class SchoolDataQuality
         $combinations=[];
         foreach ($active as $a) {
             $links=$validByAssignment->get($a->id,collect());
-            if ($a->evaluation_type==='kcj' && $links->isEmpty()) $results['ungrouped'][]=$row($person($a),$context($a),'lesson-groups.index',['school_year'=>$year,'teacher_id'=>$a->teacher_user_id,'subject_id'=>$a->subject_id,'location_id'=>$a->school_location_id]);
-            if ($links->count()>1) $results['multiple_groups'][]=$row($person($a),$context($a).' — '.$links->pluck('group_name')->implode(', '),'assignments.edit',['assignment'=>$a->id]);
+            if ($a->evaluation_type==='kcj' && $links->isEmpty()) $results['ungrouped'][]=$row($person($a),$context($a),'lesson-groups.index',['school_year'=>$year,'teacher_id'=>$a->teacher_user_id,'subject_id'=>$a->subject_id,'location_id'=>$a->school_location_id],$a->student_id);
+            if ($links->count()>1) $results['multiple_groups'][]=$row($person($a),$context($a).' — '.$links->pluck('group_name')->implode(', '),'assignments.edit',['assignment'=>$a->id],$a->student_id);
             $code=strtoupper(trim($a->grade_code??''));
             $validCode=preg_match('/^([1-4CS])\.([1-9])$/D',$code,$parts);
             $config=$validCode?$grades->get($a->domain_id.'|'.$parts[1]):null;
@@ -126,7 +126,7 @@ final class SchoolDataQuality
         }
         $coTeaching=Dko3CoTeaching::fromStored($school,$year);
         foreach($coTeaching as $set) {
-            $results['co_teaching'][]=$row($set['student'],$set['subject'].' · '.implode(' + ',$set['teacher_ids']).' · '.$set['location'].' · '.$set['schedule'],'data-quality.repair',['school_year'=>$year]);
+            $results['co_teaching'][]=$row($set['student'],$set['subject'].' · '.implode(' + ',$set['teacher_ids']).' · '.$set['location'].' · '.$set['schedule'],'data-quality.repair',['school_year'=>$year],$set['student_id']);
         }
         foreach ($active->filter(fn($a)=>trim($a->grade_code??'')!=='')->groupBy(fn($a)=>$a->student_id.'|'.$a->subject_id.'|'.strtoupper(trim($a->grade_code))) as $duplicates) {
             if ($duplicates->count()<2) continue;
@@ -134,7 +134,7 @@ final class SchoolDataQuality
             // Suppress a generic parallel warning only when one actual simultaneous set covers every assignment.
             if (collect($coTeaching)->contains(fn($set)=>!array_diff($ids,array_keys($set['assignment_ids'])))) continue;
             $a=$duplicates->first();
-            $results['parallel'][]=$row($person($a),$subject($a).' · '.$a->grade_code.' · '.$duplicates->count().' actieve koppelingen','assignments.index',['school_year'=>$year,'subject_id'=>$a->subject_id,'grade_code'=>$a->grade_code,'q'=>$a->last_name.' '.$a->first_name,'status'=>'active']);
+            $results['parallel'][]=$row($person($a),$subject($a).' · '.$a->grade_code.' · '.$duplicates->count().' actieve koppelingen','assignments.index',['school_year'=>$year,'subject_id'=>$a->subject_id,'grade_code'=>$a->grade_code,'q'=>$a->last_name.' '.$a->first_name,'status'=>'active'],$a->student_id);
         }
         return ['results'=>$results,'students'=>$pupils->count(),'assignments'=>$active->count(),'groups'=>$groups->count()];
     }
