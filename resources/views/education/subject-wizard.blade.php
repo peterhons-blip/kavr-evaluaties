@@ -51,7 +51,7 @@
             <div><small>Geblokkeerd</small><strong class="{{ count($blocked)?'wiz-red':'' }}">{{ count($blocked) }}</strong></div>
         </div>
         @if($step===1)<p>Gebruik bestaande vestigingen. Ontbrekende vestigingen kunnen met hun naam worden aangemaakt; adresgegevens vul je indien nodig later aan in Vestigingsplaatsen.</p>@endif
-        @if($step===2)<p>Maak alleen ontbrekende vakken aan. Bij de nieuwe werklijst worden het domein en de aanbevolen evaluatievorm uit de officiële vaknaam voorgesteld. Controleer deze; bestaande evaluatievormen worden niet stilzwijgend aangepast. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>
+        @if($step===2)<p>Maak alleen ontbrekende vakken aan. Het domein komt uit de DKO3-werklijst. Artelynx stelt de evaluatievorm (ICJ/KCJ) voor op basis van de officiële DKO3-vaknaam: Instrument = ICJ, overige vakken = KCJ. Controleer deze; bestaande evaluatievormen worden niet stilzwijgend aangepast. Een ontbrekend domein kun je hieronder toevoegen of via Domeinen en vakken beheren.</p>
             @php $typeMismatches=collect($groups)->filter(fn($g)=>$g['typeMismatch']??false); @endphp
         @endif
         @if($step===3)<p>Geldige leerjaarcodes uit DKO3 worden automatisch herkend. Je hoeft geen studierichting te kiezen. Controleer alleen ontbrekende of ongeldige graden en bevestig het overzicht om verder te gaan.</p>@endif
@@ -112,16 +112,16 @@
             @if($step===2 && $typeMismatches->isNotEmpty())
                 <div class="wiz-notice">
                     <div class="wiz-match-head"><strong>{{ $typeMismatches->count() }} bestaande vakken met afwijkende evaluatievorm</strong><button type="button" class="btn btn-secondary" id="wiz-apply-types">Alle mogelijke voorstellen overnemen</button></div>
-                    <p>Kies per vak of je de huidige evaluatievorm behoudt of de voorgestelde vorm overneemt. Opslaan past de vakcatalogus meteen aan; bestaande lesgroepen worden niet verwijderd.</p>
-                    <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Vak / officiële DKO3-naam</th><th>Huidig</th><th>Voorgesteld</th><th>Jouw keuze</th></tr></thead><tbody>
+                    <p>De DKO3-export bevat geen afzonderlijke ICJ/KCJ-keuze. Artelynx berekent het voorstel op basis van de officiële vaknaam in het importbestand. Kies of je de huidige instelling in Artelynx behoudt of het importvoorstel overneemt. Bij opslaan wordt de vakcatalogus meteen aangepast; bestaande lesgroepen worden niet verwijderd.</p>
+                    <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Vak / officiële DKO3-naam</th><th>Huidig in Artelynx</th><th>Voorstel op basis van DKO3-import</th><th>Jouw keuze</th></tr></thead><tbody>
                     @foreach($typeMismatches as $key=>$g)
                         @php $subject=$catalog['subjects']->get((int)$g['target']); @endphp
                         <tr><td><strong>{{ $subject->name }}</strong><small>{{ $g['row']['official_subject'] }}</small></td>
                             <td>{{ strtoupper($subject->evaluation_type) }}</td><td>{{ strtoupper($g['suggestedType']) }}</td>
                             <td><select class="wiz-type-choice" name="evaluation_choices[{{ $key }}]" aria-label="Evaluatievorm voor {{ $subject->name }}">
                                 <option value="">Maak een keuze…</option>
-                                <option value="keep:{{ $g['typeSignature'] }}" @selected(old('evaluation_choices.'.$key,$g['typeKept']?'keep:'.$g['typeSignature']:'')==='keep:'.$g['typeSignature'])>Huidige {{ strtoupper($subject->evaluation_type) }} behouden</option>
-                                <option value="apply:{{ $g['typeSignature'] }}" @disabled($g['typeChangeBlocked']) @selected(old('evaluation_choices.'.$key)==='apply:'.$g['typeSignature'])>Overnemen: {{ strtoupper($g['suggestedType']) }}</option>
+                                <option value="keep:{{ $g['typeSignature'] }}" @selected(old('evaluation_choices.'.$key,$g['typeKept']?'keep:'.$g['typeSignature']:'')==='keep:'.$g['typeSignature'])>Artelynx behouden: {{ strtoupper($subject->evaluation_type) }}</option>
+                                <option value="apply:{{ $g['typeSignature'] }}" @disabled($g['typeChangeBlocked']) @selected(old('evaluation_choices.'.$key)==='apply:'.$g['typeSignature'])>Importvoorstel overnemen: {{ strtoupper($g['suggestedType']) }}</option>
                             </select>
                             @if($g['typeChangeBlocked'])<small class="wiz-orange">Actieve KCJ-lesgroepen: eerst groepsindeling controleren. Wijzigen is hier geblokkeerd.</small>@endif</td>
                         </tr>
