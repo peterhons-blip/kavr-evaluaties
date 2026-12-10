@@ -57,7 +57,28 @@ class Dko3SubjectWizardController extends Controller
         $school=$this->school($r);
         $drafts=Dko3SubjectImportDraft::where('school_id',$school->id)->where('user_id',$r->user()->id)
             ->where('status','draft')->where('updated_at','>=',now()->subDays(7))->orderByDesc('updated_at')->get(['id','school_year','stage','updated_at']);
-        return view('education.subject-wizard',$this->base($r,$school)+['drafts'=>$drafts,'draft'=>null]);
+        // Show only import metadata belonging to this school; never load the encrypted payload.
+        $history=DB::table('dko3_subject_import_drafts as imp')
+            ->leftJoin('users as author','author.id','=','imp.user_id')
+            ->where('imp.school_id',$school->id)
+            ->where(fn($q)=>$q->whereIn('imp.status',['committed','cancelled','expired'])
+                ->orWhere(fn($q)=>$q->where('imp.status','draft')->where('imp.updated_at','<',now()->subDays(7))))
+            ->orderByDesc('imp.updated_at')->orderByDesc('imp.id')
+            ->paginate(15,['imp.id','imp.school_year','imp.status','imp.stage','imp.updated_at','author.first_name','author.last_name'],'history_page')->withQueryString();
+        // Audit rows retain actual processed counts for completed imports, including past imports.
+        $audit=DB::table('access_audit_events')->where('school_id',$school->id)
+            ->where('action','dko3.subject_wizard.committed')
+            ->where(function($q)use($history){
+                $q->whereRaw('1 = 0');
+                foreach($history->getCollection()->pluck('id') as $id)$q->orWhere('details->draft_id',(int)$id);
+            })
+            ->orderByDesc('id')->get(['details']);
+        $historyCounts=[];
+        foreach($audit as $event){
+            $details=json_decode($event->details??'',true);
+            if(is_array($details) && isset($details['draft_id']))$historyCounts[$details['draft_id']]??=$details;
+        }
+        return view('education.subject-wizard',$this->base($r,$school)+['drafts'=>$drafts,'draft'=>null,'history'=>$history,'historyCounts'=>$historyCounts]);
     }
 
     public function start(Request $r)

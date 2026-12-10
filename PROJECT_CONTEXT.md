@@ -398,3 +398,7 @@ Regressietests controleren gezamenlijke groepsimport en herimport, secundaire le
 ### Navigatie en leerlingdossier
 
 Lesgroepen staat vóór Vaktoewijzingen in beide beheeromgevingen. Grijze Evaluaties-placeholder verwijderd uit schoolbeheer en Mijn onderwijs; toekomstige evaluatiemodule krijgt een afzonderlijke menusectie. Leerlingnamen bij vaktoewijzingen, gegevenscontrole, groepsdetail en herstelwizard linken naar raadpleegbaar leerlingdossier met schooljaar en schoolcontext waar toegestaan. Expliciete bewerk- en controleacties blijven afzonderlijk. Geen extra dossierrechten voor gewone leerkrachten.
+
+### Evaluatiemenu, personeel en importhistoriek
+
+Beide beheeromgevingen tonen de aparte secties EVALUATIES (uitsluitend inactieve roadmap-items) en PERSONEEL (Personeelsleden, Lesopdrachten). Mijn onderwijs toont enkel passende toekomstige evaluatie-items op basis van de bestaande rechten, zonder nieuwe routes of bevoegdheden. DKO3-lessenimport startpagina toont gepagineerde schoolgebonden afgeronde, geannuleerde en verlopen importregistraties met datum, uitvoerder, status en beschikbare aantallen uit auditlog. Geen payloads geladen; bestaande eigen hervatbare concepten blijven afzonderlijk. Geen migratie. Tests Dko3SubjectImportWizardTest.

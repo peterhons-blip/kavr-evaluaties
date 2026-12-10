@@ -178,6 +178,7 @@
                 <a class="nav-link {{ $view==='overview'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year]) }}"><span class="nav-icon">⌂</span> Dashboard</a>
                 @if($canStudents)<a class="nav-link {{ $view==='students'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
                 @if($canGroups)<a class="nav-link {{ $view==='groups'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'groups']) }}"><span class="nav-icon">▦</span> Mijn lesgroepen</a>@endif
+                @include('partials.evaluation-navigation',['evaluationNavTeaching'=>true])
                 @if(!$teachingPreview && $schoolCanViewStudents)<a class="nav-link" href="{{ route('dashboard') }}"><span class="nav-icon">↩</span> Schoolbeheer</a>@endif
             @else
             <div class="nav-label">ALGEMEEN</div>
@@ -241,14 +242,19 @@
                 @endforeach
             @endif
 
-            @if ($schoolCanViewUsers || $schoolCanManageRoles || $schoolCanManageSettings)
-                <div class="nav-label">BEHEER</div>
+            @include('partials.evaluation-navigation',['evaluationNavTeaching'=>false])
+
+            @if ($schoolCanViewUsers)
+                <div class="nav-label">PERSONEEL</div>
                 @if ($schoolCanViewUsers)
                     <a class="nav-link {{ request()->routeIs('school.members.*') ? 'active' : '' }}" href="{{ route('school.members.index') }}"><span class="nav-icon">♙</span> Personeelsleden</a>
                 @endif
                 @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'users.view') && $schoolCanViewStudents && (\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.manage') || $schoolCanManageSettings))
                     <a class="nav-link {{ request()->routeIs('school.staff-teaching.*') ? 'active' : '' }}" href="{{ route('school.staff-teaching.index') }}"><span class="nav-icon">▤</span> Lesopdrachten</a>
                 @endif
+            @endif
+            @if ($schoolCanManageRoles || $schoolCanManageSettings)
+                <div class="nav-label">BEHEER</div>
                 @if ($schoolCanManageSettings)
                     <a class="nav-link {{ request()->routeIs('school.locations.*') ? 'active' : '' }}" href="{{ route('school.locations.index') }}"><span class="nav-icon">⌖</span> Vestigingsplaatsen</a>
                     <a class="nav-link {{ request()->routeIs('school.settings.*') ? 'active' : '' }}" href="{{ route('school.settings.edit') }}"><span class="nav-icon">⚙</span> Schoolinstellingen</a>

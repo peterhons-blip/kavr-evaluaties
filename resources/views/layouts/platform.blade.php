@@ -609,16 +609,6 @@
 
         </a>
 
-        <!-- Gebruikersbeheer -->
-        <a href="{{ route('platform.users.index') }}"
-           class="nav-item {{ request()->routeIs('platform.users.*') ? 'active' : '' }}">
-            <span class="nav-icon">♙</span>
-            <span class="nav-text">Personeelsleden</span>
-        </a>
-        <a href="{{ route('platform.staff-teaching.index') }}" class="nav-item {{ request()->routeIs('platform.staff-teaching.*') ? 'active' : '' }}">
-            <span class="nav-icon">▤</span><span class="nav-text">Lesopdrachten</span>
-        </a>
-
         <a href="{{ route('platform.students.index') }}"
            class="nav-item {{ request()->routeIs('platform.students.*') ? 'active' : '' }}">
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
@@ -674,6 +664,18 @@
             <span class="nav-icon">{{ $nav[1] }}</span><span class="nav-text">{{ $nav[0] }}</span>
         </a>
         @endforeach
+
+        @include('partials.evaluation-navigation',['evaluationNavPlatform'=>true])
+
+        <div class="menu-label">PERSONEEL</div>
+        <a href="{{ route('platform.users.index') }}"
+           class="nav-item {{ request()->routeIs('platform.users.*') ? 'active' : '' }}">
+            <span class="nav-icon">♙</span>
+            <span class="nav-text">Personeelsleden</span>
+        </a>
+        <a href="{{ route('platform.staff-teaching.index') }}" class="nav-item {{ request()->routeIs('platform.staff-teaching.*') ? 'active' : '' }}">
+            <span class="nav-icon">▤</span><span class="nav-text">Lesopdrachten</span>
+        </a>
 
         <div class="menu-label">BEHEER</div>
 

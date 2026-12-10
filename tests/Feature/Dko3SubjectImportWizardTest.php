@@ -55,6 +55,24 @@ class Dko3SubjectImportWizardTest extends TestCase
         return $wizard->groups($step,$draft->fresh()->payload,$wizard->catalog($school),$draft->school_year);
     }
 
+    public function test_import_history_is_school_scoped_and_contains_existing_audit_counts(): void
+    {
+        $school=$this->academy('HISTORY-A');$other=$this->academy('HISTORY-B');
+        $admin=$this->member($school,'school_admin',['first_name'=>'Import','last_name'=>'Beheerder']);
+        $colleague=$this->member($school,'school_admin',['first_name'=>'Andere','last_name'=>'Beheerder']);
+        $foreign=$this->member($other,'school_admin',['first_name'=>'Buitenlandse','last_name'=>'Historiek']);
+        $done=Dko3SubjectImportDraft::create(['school_id'=>$school->id,'user_id'=>$colleague->id,'school_year'=>'2026-2027','stage'=>8,'status'=>'committed','payload'=>null]);
+        Dko3SubjectImportDraft::create(['school_id'=>$school->id,'user_id'=>$admin->id,'school_year'=>'2025-2026','stage'=>3,'status'=>'cancelled','payload'=>null]);
+        Dko3SubjectImportDraft::create(['school_id'=>$other->id,'user_id'=>$foreign->id,'school_year'=>'2026-2027','stage'=>8,'status'=>'committed','payload'=>null]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        \App\Support\AccessAudit::record('dko3.subject_wizard.committed',$school,null,['draft_id'=>$done->id,'school_year'=>'2026-2027','rows'=>1107,'new_assignments'=>321]);
+        $page=$this->get(route('school.education.wizard.index'))->assertOk()->assertSee('Historiek DKO3-lessenimport')->assertSee('Andere Beheerder')->assertSee('Afgerond')->assertSee('Geannuleerd')->assertSee('1.107')->assertSee('321')->assertDontSee('Buitenlandse Historiek');
+        $this->assertSame(2,$page->viewData('history')->total());
+        $page->assertSeeInOrder(['ONDERWIJSAANBOD','EVALUATIES','PERSONEEL','BEHEER'])->assertSee('Individuele evaluaties (ICJ)')->assertSee('Klassikale evaluaties (KCJ)')->assertSee('DKO3-export');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.education.wizard.index',['school_id'=>$school->id]))->assertOk()->assertSee('1.107')->assertSeeInOrder(['ONDERWIJSAANBOD','EVALUATIES','PERSONEEL','BEHEER'])->assertDontSee('Buitenlandse Historiek');
+    }
+
     public function test_stages_create_master_data_and_only_commit_student_assignments_at_end(): void
     {
         $school=$this->academy('WIZ-A');

@@ -23,6 +23,19 @@
             <button type="submit" class="btn">Bestand controleren</button>
         </form>
     </section>
+    <section class="card wiz-card" id="importhistoriek">
+        <div class="wiz-head"><div><h2>Historiek DKO3-lessenimport</h2><p>Eerdere afgeronde, geannuleerde en verlopen imports voor {{ $school->name }}.</p></div><small>{{ $history->total() }} registraties</small></div>
+        <div class="wiz-scroll"><table class="wiz-table"><thead><tr><th>Datum / tijd</th><th>Schooljaar</th><th>Uitgevoerd door</th><th>Status</th><th>Verwerkte regels</th><th>Nieuwe toewijzingen</th></tr></thead><tbody>
+            @forelse($history as $item)
+                @php $status=$item->status==='draft'?'expired':$item->status; $counts=$historyCounts[$item->id]??[]; @endphp
+                <tr><td>{{ \Illuminate\Support\Carbon::parse($item->updated_at)->format('d/m/Y H:i') }}</td><td>{{ $item->school_year }}</td><td>{{ trim(($item->first_name??'').' '.($item->last_name??'')) ?: 'Onbekend' }}</td>
+                <td><span class="{{ $status==='committed'?'wiz-green':($status==='cancelled'?'wiz-orange':'') }}">{{ ['committed'=>'Afgerond','cancelled'=>'Geannuleerd','expired'=>'Verlopen'][$status]??$status }}</span></td>
+                <td>{{ isset($counts['rows'])?number_format($counts['rows'],0,',','.'):'—' }}</td><td>{{ isset($counts['new_assignments'])?number_format($counts['new_assignments'],0,',','.'):'—' }}</td></tr>
+            @empty<tr><td colspan="6">Nog geen eerdere importregistraties.</td></tr>@endforelse
+        </tbody></table></div>
+        {{ $history->fragment('importhistoriek')->links('vendor.pagination.artelynx') }}
+        <p>Deze historiek blijft behouden bij een lesgegevensreset. Aantallen zijn alleen zichtbaar wanneer ze in de bestaande auditlog beschikbaar zijn. Er worden geen oorspronkelijke bestanden of leerlinggegevens getoond.</p>
+    </section>
     @if($platform || \App\Support\SchoolAccess::allows(auth()->user(),$school,'school.settings'))
     <section class="card wiz-card"><h2>Propere herimport</h2><p>Uitsluitend voor een bewuste reset van test- of lesgegevens per schooljaar. Controleer vooraf de back-up en de aantallen.</p><a class="btn btn-secondary" href="{{ route(($platform?'platform':'school').'.data-quality.reset',$params) }}">Lesgegevens resetten</a></section>
     @endif
