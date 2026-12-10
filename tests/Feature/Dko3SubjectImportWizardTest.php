@@ -68,9 +68,9 @@ class Dko3SubjectImportWizardTest extends TestCase
         \App\Support\AccessAudit::record('dko3.subject_wizard.committed',$school,null,['draft_id'=>$done->id,'school_year'=>'2026-2027','rows'=>1107,'new_assignments'=>321]);
         $page=$this->get(route('school.education.wizard.index'))->assertOk()->assertSee('Historiek DKO3-lessenimport')->assertSee('Andere Beheerder')->assertSee('Afgerond')->assertSee('Geannuleerd')->assertSee('1.107')->assertSee('321')->assertDontSee('Buitenlandse Historiek');
         $this->assertSame(2,$page->viewData('history')->total());
-        $page->assertSeeInOrder(['LEERLINGEN','ONDERWIJSAANBOD','EVALUATIES','PERSONEEL','Vervangingen &amp; co-teaching','BEHEER'],false)->assertSee('Individuele evaluaties (ICJ)')->assertSee('Klassikale evaluaties (KCJ)')->assertSee('DKO3-export');
+        $page->assertSeeInOrder(['Leerlingen','Onderwijsaanbod','Evaluaties','Personeel','Vervangingen &amp; co-teaching','Beheer'],false)->assertSee('Individuele evaluaties (ICJ)')->assertSee('Klassikale evaluaties (KCJ)')->assertSee('DKO3-export');
         $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
-        $this->actingAs($platform)->get(route('platform.education.wizard.index',['school_id'=>$school->id]))->assertOk()->assertSee('1.107')->assertSeeInOrder(['LEERLINGEN','ONDERWIJSAANBOD','EVALUATIES','PERSONEEL','Vervangingen &amp; co-teaching','BEHEER'],false)->assertDontSee('Buitenlandse Historiek');
+        $this->actingAs($platform)->get(route('platform.education.wizard.index',['school_id'=>$school->id]))->assertOk()->assertSee('1.107')->assertSeeInOrder(['Leerlingen','Onderwijsaanbod','Evaluaties','Personeel','Vervangingen &amp; co-teaching','Beheer'],false)->assertDontSee('Buitenlandse Historiek');
     }
 
     public function test_stages_create_master_data_and_only_commit_student_assignments_at_end(): void

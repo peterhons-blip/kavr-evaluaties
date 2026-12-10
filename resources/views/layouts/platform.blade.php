@@ -584,8 +584,6 @@
     <nav class="sidebar-menu"
          aria-label="Platformnavigatie">
 
-        <div class="menu-label">ALGEMEEN</div>
-
         <!-- Dashboard -->
         <a href="{{ route('platform.dashboard') }}"
            class="nav-item {{ request()->routeIs('platform.dashboard') ? 'active' : '' }}"
@@ -593,7 +591,7 @@
                aria-current="page"
            @endif>
 
-            <span class="nav-icon">▦</span>
+            <span class="nav-icon">@include('partials.navigation-icon',['kind'=>'dashboard'])</span>
             <span class="nav-text">Dashboard</span>
 
         </a>
@@ -605,12 +603,12 @@
                aria-current="page"
            @endif>
 
-            <span class="nav-icon">🏫</span>
+            <span class="nav-icon">@include('partials.navigation-icon',['kind'=>'schools'])</span>
             <span class="nav-text">Scholen</span>
 
         </a>
 
-        <x-nav-section label="LEERLINGEN" icon="♙" section="students" :active="request()->routeIs('platform.students.*','platform.lesson-groups.*','platform.assignments.*','platform.data-quality.*','platform.education.imports*','platform.education.wizard.*')">
+        <x-nav-section label="Leerlingen" icon="♙" section="students" :active="request()->routeIs('platform.students.*','platform.lesson-groups.*','platform.assignments.*','platform.data-quality.*','platform.education.imports*','platform.education.wizard.*')">
         <a href="{{ route('platform.students.index') }}"
            class="nav-item {{ request()->routeIs('platform.students.*') ? 'active' : '' }}">
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
@@ -633,7 +631,7 @@
         </a>
 
         </x-nav-section>
-        <x-nav-section label="ONDERWIJSAANBOD" icon="◇" section="education" :active="request()->routeIs('platform.education.index','platform.education.programs','platform.education.goals*','platform.education.competencies.*')">
+        <x-nav-section label="Onderwijsaanbod" icon="◇" section="education" :active="request()->routeIs('platform.education.index','platform.education.programs','platform.education.goals*','platform.education.competencies.*')">
         @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
         <a href="{{ route('platform.education.index', ['school_id'=>request('school_id'),'view'=>$catalogKey]) }}"
            class="nav-item {{ request()->routeIs('platform.education.index') && request('view','all')===$catalogKey ? 'active' : '' }}"
@@ -670,7 +668,7 @@
         </x-nav-section>
         @include('partials.evaluation-navigation',['evaluationNavPlatform'=>true])
 
-        <x-nav-section label="PERSONEEL" icon="♙" section="personnel" :active="request()->routeIs('platform.users.*','platform.staff-teaching.*','platform.delegations.*')">
+        <x-nav-section label="Personeel" icon="♙" section="personnel" :active="request()->routeIs('platform.users.*','platform.staff-teaching.*','platform.delegations.*')">
         <a href="{{ route('platform.users.index') }}"
            class="nav-item {{ request()->routeIs('platform.users.*') ? 'active' : '' }}">
             <span class="nav-icon">♙</span>
@@ -683,7 +681,7 @@
         <a href="{{ route('platform.delegations.index',['school_id'=>request('school_id')]) }}" class="nav-item {{ request()->routeIs('platform.delegations.*') ? 'active' : '' }}"><span class="nav-icon">⇄</span><span class="nav-text">Vervangingen &amp; co-teaching</span></a>
 
         </x-nav-section>
-        <x-nav-section label="BEHEER" icon="⚙" section="management" :active="request()->routeIs('platform.permissions.*','platform.audit.*','platform.settings.*')">
+        <x-nav-section label="Beheer" icon="⚙" section="management" :active="request()->routeIs('platform.permissions.*','platform.audit.*','platform.settings.*')">
 
         <a href="{{ route('platform.permissions.index') }}"
            class="nav-item {{ request()->routeIs('platform.permissions.*') ? 'active' : '' }}">
@@ -716,7 +714,7 @@
         </a>
 
         </x-nav-section>
-        <x-nav-section label="TECHNISCH BEHEER" icon="▥" section="technical" :active="request()->routeIs('platform.operations.*')">
+        <x-nav-section label="Technisch beheer" icon="▥" section="technical" :active="request()->routeIs('platform.operations.*')">
         <a href="{{ route('platform.operations.performance') }}" class="nav-item {{ request()->routeIs('platform.operations.performance') ? 'active' : '' }}"><span class="nav-icon">▥</span><span class="nav-text">Systeemprestaties</span></a>
         <a href="{{ route('platform.operations.security') }}" class="nav-item {{ request()->routeIs('platform.operations.security') ? 'active' : '' }}"><span class="nav-icon">◈</span><span class="nav-text">Beveiliging</span></a>
         <a href="{{ route('platform.operations.tasks') }}" class="nav-item {{ request()->routeIs('platform.operations.tasks') ? 'active' : '' }}"><span class="nav-icon">◷</span><span class="nav-text">Geplande taken</span></a>

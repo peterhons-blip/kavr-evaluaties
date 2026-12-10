@@ -25,7 +25,7 @@
     }
 @endphp
 @if($evaluationNavItems)
-    <x-nav-section label="EVALUATIES" icon="✧" section="evaluations">
+    <x-nav-section label="Evaluaties" icon="✧" section="evaluations">
     @foreach($evaluationNavItems as $evaluationLabel=>$evaluationIcon)
         @if($evaluationNavPlatform)
             <span class="nav-item disabled" aria-disabled="true" title="{{ $evaluationLabel }} — Nog niet beschikbaar"><span class="nav-icon" aria-hidden="true">{{ $evaluationIcon }}</span><span class="nav-text">{{ $evaluationLabel }}</span></span>

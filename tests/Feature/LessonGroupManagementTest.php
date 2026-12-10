@@ -442,8 +442,10 @@ class LessonGroupManagementTest extends TestCase
         $this->assertSame(1,$summary['source_lessons']);
         $this->assertSame(1,$summary['scheduled_assignments']);
         $this->assertSame(1,$summary['weekdays'][3]);
-        $this->get(route('school.students.index'))->assertOk()->assertSee('data-nav-section="students" name="artelynx-navigation" open',false);
-        $this->get(route('school.members.index'))->assertOk()->assertSee('data-nav-section="personnel" name="artelynx-navigation" open',false);
+        $studentsMenu=$this->get(route('school.students.index'))->assertOk();
+        $staffMenu=$this->get(route('school.members.index'))->assertOk();
+        $this->assertMatchesRegularExpression('/<details\\b[^>]*data-nav-section="students"[^>]*\\sopen(?:\\s|=|>)/',$studentsMenu->getContent());
+        $this->assertMatchesRegularExpression('/<details\\b[^>]*data-nav-section="personnel"[^>]*\\sopen(?:\\s|=|>)/',$staffMenu->getContent());
         $a['assignments'][2]->update(['ended_at'=>now()]);
         $data=$this->get(route('dashboard'))->assertOk()->viewData('education');
         $this->assertSame(2,$data['assignments']);

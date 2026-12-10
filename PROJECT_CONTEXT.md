@@ -408,3 +408,5 @@ De navigatie is verder gegroepeerd: LEERLINGEN (Leerlingen, Lesgroepen, Vaktoewi
 ### Compacte navigatie en uitgebreid dashboard
 
 Gedeelde Blade-component nav-section met native details/summary (naamgroep voor accordeon, actieve routes server-side open; geen JS of opslag). Behoud bestaande links/rechten; dashboard direct bereikbaar. Tablet en mobiel tonen categorielabels. Schooldashboard toont DKO3-bronlessen, dekking van ingevulde lesmomenten per toewijzing, ontbrekende bronkoppelingen, gezamenlijke bronlesgroepen, laatste import en weekdagverdeling; complexe momenten apart. Platformdashboard toont deze kerncijfers per actieve academie uit het bestaande overzicht (maximaal acht), schooljaar expliciet. Persoonlijk dashboard toont alleen eigen bronlessen. Geen migratie. Tests LessonGroupManagementTest.
+
+Menuverfijning: normale schrijfwijze, gedeelde eenvoudige SVG-lijniconen voor hoofdcategorieën, compactere uitlijning en geen overbodige Algemeen-kop. Accordeon en rechten blijven ongewijzigd. Regressietest van open-attribuut controleert semantisch op de HTML-tag in plaats van exacte spaties.

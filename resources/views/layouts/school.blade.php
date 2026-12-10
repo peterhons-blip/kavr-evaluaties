@@ -175,24 +175,23 @@
         </a>
         <nav class="nav" aria-label="Schoolnavigatie">
             @if($teachingMode)
-                <x-nav-section label="MIJN ONDERWIJS" icon="⌂" section="my-teaching" :active="true">
-                <a class="nav-link {{ $view==='overview'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year]) }}"><span class="nav-icon">⌂</span> Dashboard</a>
+                <x-nav-section label="Mijn onderwijs" icon="⌂" section="my-teaching" :active="true">
+                <a class="nav-link {{ $view==='overview'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year]) }}"><span class="nav-icon">@include('partials.navigation-icon',['kind'=>'dashboard'])</span> Dashboard</a>
                 @if($canStudents)<a class="nav-link {{ $view==='students'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
                 @if($canGroups)<a class="nav-link {{ $view==='groups'?'active':'' }}" href="{{ route($teachingRoute,$teachingParams+['school_year'=>$year,'view'=>'groups']) }}"><span class="nav-icon">▦</span> Mijn lesgroepen</a>@endif
                 </x-nav-section>
                 @include('partials.evaluation-navigation',['evaluationNavTeaching'=>true])
                 @if(!$teachingPreview && $schoolCanViewStudents)<a class="nav-link" href="{{ route('dashboard') }}"><span class="nav-icon">↩</span> Schoolbeheer</a>@endif
             @else
-            <div class="nav-label">ALGEMEEN</div>
-            <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><span class="nav-icon">⌂</span> Dashboard</a>
+            <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><span class="nav-icon">@include('partials.navigation-icon',['kind'=>'dashboard'])</span> Dashboard</a>
             @if($schoolCanTeach)
-                <x-nav-section label="MIJN ONDERWIJS" icon="⌂" section="my-teaching" :active="request()->routeIs('school.my-teaching.*')">
+                <x-nav-section label="Mijn onderwijs" icon="⌂" section="my-teaching" :active="request()->routeIs('school.my-teaching.*')">
                 @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'students.view'))<a class="nav-link" href="{{ route('school.my-teaching.index',['view'=>'students']) }}"><span class="nav-icon">♙</span> Mijn leerlingen</a>@endif
                 @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.view'))<a class="nav-link" href="{{ route('school.my-teaching.index',['view'=>'groups']) }}"><span class="nav-icon">▦</span> Mijn lesgroepen</a>@endif
                 </x-nav-section>
             @endif
             @if ($schoolCanViewStudents || \App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.manage'))
-                <x-nav-section label="LEERLINGEN" icon="♙" section="students" :active="request()->routeIs('school.students.*','school.lesson-groups.*','school.assignments.*','school.data-quality.*','school.education.imports*','school.education.wizard.*')">
+                <x-nav-section label="Leerlingen" icon="♙" section="students" :active="request()->routeIs('school.students.*','school.lesson-groups.*','school.assignments.*','school.data-quality.*','school.education.imports*','school.education.wizard.*')">
             @if ($schoolCanViewStudents)
                 <a class="nav-link {{ request()->routeIs('school.students.*') ? 'active' : '' }}" href="{{ route('school.students.index') }}"><span class="nav-icon">♙</span> Leerlingen</a>
             @endif
@@ -211,7 +210,7 @@
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
-                <x-nav-section label="ONDERWIJSAANBOD" icon="◇" section="education" :active="request()->routeIs('school.education.index','school.education.programs','school.education.goals*','school.education.competencies.*')">
+                <x-nav-section label="Onderwijsaanbod" icon="◇" section="education" :active="request()->routeIs('school.education.index','school.education.programs','school.education.goals*','school.education.competencies.*')">
                 @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
                     <a class="nav-link {{ request()->routeIs('school.education.index') && request('view','all')===$catalogKey ? 'active' : '' }}"
                        href="{{ route('school.education.index', ['view'=>$catalogKey]) }}"
@@ -247,7 +246,7 @@
             @include('partials.evaluation-navigation',['evaluationNavTeaching'=>false])
 
             @if ($schoolCanViewUsers || \App\Support\TeachingDelegations::canManage(auth()->user(),$school,false))
-                <x-nav-section label="PERSONEEL" icon="♙" section="personnel" :active="request()->routeIs('school.members.*','school.staff-teaching.*','school.delegations.*')">
+                <x-nav-section label="Personeel" icon="♙" section="personnel" :active="request()->routeIs('school.members.*','school.staff-teaching.*','school.delegations.*')">
                 @if ($schoolCanViewUsers)
                     <a class="nav-link {{ request()->routeIs('school.members.*') ? 'active' : '' }}" href="{{ route('school.members.index') }}"><span class="nav-icon">♙</span> Personeelsleden</a>
                 @endif
@@ -260,7 +259,7 @@
                 </x-nav-section>
             @endif
             @if ($schoolCanManageRoles || $schoolCanManageSettings)
-                <x-nav-section label="BEHEER" icon="⚙" section="management" :active="request()->routeIs('school.locations.*','school.settings.*','school.roles.*')">
+                <x-nav-section label="Beheer" icon="⚙" section="management" :active="request()->routeIs('school.locations.*','school.settings.*','school.roles.*')">
                 @if ($schoolCanManageSettings)
                     <a class="nav-link {{ request()->routeIs('school.locations.*') ? 'active' : '' }}" href="{{ route('school.locations.index') }}"><span class="nav-icon">⌖</span> Vestigingsplaatsen</a>
                     <a class="nav-link {{ request()->routeIs('school.settings.*') ? 'active' : '' }}" href="{{ route('school.settings.edit') }}"><span class="nav-icon">⚙</span> Schoolinstellingen</a>
