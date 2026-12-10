@@ -256,14 +256,16 @@ class StudentController extends Controller
     }
 
     /** Read-only, school-wide student dossier; ordinary teachers use My Teaching. */
-    public function show(Request $request, Student $student): View
+    public function show(Request $request, Student $student)
     {
         $school=$this->school($request,'students.view');
         abort_unless((int)$student->school_id===(int)$school->id,404);
         if (!$this->isPlatform($request) && !SchoolAccess::allows($request->user(),$school,'students.manage')) {
-            return $this->teachingDossier($request,$school,$student,$request->user(),false,false);
+            $view=$this->teachingDossier($request,$school,$student,$request->user(),false,false);
+        } else {
+            $view=$this->dossier($request,$school,$student,null,$this->base($request,$school));
         }
-        return $this->dossier($request,$school,$student,null,$this->base($request,$school));
+        return response()->view('students.show',$view->getData())->header('Cache-Control','private, no-store');
     }
 
     /** Personal, read-only pupil dossier; access is rechecked for each selected school year. */

@@ -59,6 +59,7 @@
         @if($invalid->isNotEmpty())<p class="lg-error">{{ $invalid->count() }} eerdere groepsleden hebben geen passende actieve vaktoewijzing meer. Ze staan onder historiek en worden bij opslaan uit de actuele samenstelling gehaald.</p>@endif
         <form method="POST" action="{{ route($prefix.'roster',$params+['group'=>$g->id]) }}" id="lg-roster">
             @csrf
+            <input type="hidden" name="roster_hash" value="{{ $rosterHash }}">
             <div class="lg-head"><label><input id="lg-select-all" type="checkbox"> Alle huidige regels selecteren</label><span id="lg-selection"></span><input id="lg-search" type="search" placeholder="Zoek in huidige groepsleden"></div>
             <div class="lg-scroll"><table class="lg-table"><thead><tr><th></th><th>Leerling</th><th>Stamnummer</th><th>Graad</th><th>Status</th></tr></thead><tbody>
             @forelse($eligible->filter(fn($v)=>in_array((int)$v->id,$selected,true))->groupBy(fn($v)=>$shared?$v->student_id.'|'.$v->grade_code:$v->id) as $set)

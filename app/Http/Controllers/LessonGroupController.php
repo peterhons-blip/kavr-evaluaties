@@ -224,7 +224,8 @@ class LessonGroupController extends Controller
             ->orderBy('s.last_name')->orderBy('s.first_name')
             ->get(['gm.*','a.grade_code','a.ended_at as assignment_ended','s.last_name','s.first_name','s.dko3_stamnummer','s.id as student_id','s.deleted_at as student_deleted']);
         $selected=$members->whereNull('ended_at')->pluck('student_subject_assignment_id')->map(fn($id)=>(int)$id)->all();
-        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson','coTeachers','shared'))->header('Cache-Control','private, no-store');
+        $rosterHash=$this->rosterHash($selected);
+        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson','coTeachers','shared','rosterHash'))->header('Cache-Control','private, no-store');
     }
 
     private function addPlan(School $school,object $g,int $studentId): array
@@ -264,7 +265,7 @@ class LessonGroupController extends Controller
     {
         $school=$this->school($r,true);
         $f=$r->validate(['student_id'=>['required','integer','min:1'],'hash'=>['required','string','size:64'],'assignment_id'=>['nullable','integer','min:1'],
-            'grade_code'=>['nullable','regex:/^[1-4CS]\.[1-9]$/iD'],'confirm'=>['required','accepted'],'move'=>['nullable','accepted'],'create_assignment'=>['nullable','accepted']]);
+            'grade_code'=>['nullable','regex:/^[1-4CS]\.[1-9]$/iD'],'confirm'=>['required','accepted'],'move'=>['sometimes','accepted'],'create_assignment'=>['sometimes','accepted']]);
         DB::transaction(function()use($school,$group,$f,$manager){
             $locked=School::whereKey($school->id)->lockForUpdate()->firstOrFail();abort_unless($locked->is_active,403);
             $g=$this->record($locked,$group,true);abort_if($g->archived_at,409);
@@ -311,17 +312,25 @@ class LessonGroupController extends Controller
         return $this->go($r,$school,$group,'Groepsgegevens bijgewerkt.');
     }
 
+    private function rosterHash(array $ids): string
+    {
+        $ids=array_map('intval',$ids);sort($ids,SORT_NUMERIC);
+        return hash('sha256',json_encode($ids,JSON_THROW_ON_ERROR));
+    }
+
     public function roster(Request $r,int $group)
     {
         $school=$this->school($r,true);
-        $data=$r->validate(['assignment_ids'=>['nullable','array','max:1000'],'assignment_ids.*'=>['required','integer','min:1','distinct'],'confirm'=>['required','accepted']]);
+        $data=$r->validate(['assignment_ids'=>['nullable','array','max:1000'],'assignment_ids.*'=>['required','integer','min:1','distinct'],'roster_hash'=>['nullable','string','size:64'],'confirm'=>['required','accepted']]);
         $ids=array_map('intval',$data['assignment_ids']??[]);
-        DB::transaction(function()use($school,$group,$ids){
+        DB::transaction(function()use($school,$group,$ids,$data){
             DB::table('schools')->where('id',$school->id)->lockForUpdate()->first();
             $g=$this->record($school,$group,true);abort_if($g->archived_at,409);
             $eligible=$this->matching($this->available($school,$group),$g)->whereIn('a.id',$ids)->pluck('a.id')->map(fn($id)=>(int)$id)->all();
             if (count($eligible)!==count($ids)) throw ValidationException::withMessages(['assignment_ids'=>'Een leerlingtoewijzing is niet meer beschikbaar, hoort niet bij deze groep of zit al in een andere actieve groep. Vernieuw de pagina.']);
             $existing=DB::table('lesson_group_members')->where('school_id',$school->id)->where('lesson_group_id',$group)->get()->keyBy('student_subject_assignment_id');
+            if(isset($data['roster_hash']) && !hash_equals($this->rosterHash($existing->whereNull('ended_at')->pluck('student_subject_assignment_id')->all()),$data['roster_hash']))
+                throw ValidationException::withMessages(['assignment_ids'=>'De groepssamenstelling is ondertussen gewijzigd. Vernieuw de pagina.']);
             foreach ($existing as $id=>$member) {
                 if (!$member->ended_at && !in_array((int)$id,$ids,true)) {
                     DB::table('lesson_group_members')->where('id',$member->id)->update(['ended_at'=>now(),'updated_at'=>now()]);

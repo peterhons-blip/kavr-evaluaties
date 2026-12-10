@@ -40,7 +40,7 @@
         <p>Geen passende actieve vaktoewijzing. Maak indien nodig een nieuwe aan voor dit vak, deze vestiging en de primaire leerkracht. Andere vaktoewijzingen blijven behouden. Een eerder beëindigde toewijzing moet je eerst bewust herstellen in Vaktoewijzingen.</p>
         <form method="POST" action="{{ route($prefix.'students.store',$params+['group'=>$g->id]) }}">@csrf
             <input type="hidden" name="student_id" value="{{ $plan['student']->id }}"><input type="hidden" name="hash" value="{{ $plan['hash'] }}">
-            <div class="lg-fields"><label>Leerjaar<input name="grade_code" required maxlength="3" pattern="[1-4CS cs]\.[1-9]" placeholder="bv. 2.1" value="{{ old('grade_code') }}"></label></div>
+            <div class="lg-fields"><label>Leerjaar<input name="grade_code" required maxlength="3" pattern="[1-4CcSs]\.[1-9]" placeholder="bv. 2.1" value="{{ old('grade_code') }}"></label></div>
             <label class="lg-confirm"><input type="checkbox" name="create_assignment" value="1" required> Nieuwe vaktoewijzing aanmaken (en vak-/domeininschrijving indien nodig).</label>
             <label class="lg-confirm"><input type="checkbox" name="confirm" value="1" required> Leerling toevoegen aan de groep.</label><button class="btn">Aanmaken en toevoegen</button>
         </form>
