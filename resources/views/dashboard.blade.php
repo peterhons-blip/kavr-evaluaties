@@ -37,6 +37,24 @@
 </div>
 <div class="ad-grid">
     <section class="ad-panel">
+        <div class="ad-head"><h2>DKO3-lessen en roosters</h2><a class="ad-link" href="{{ route('school.education.wizard.index') }}">Importhistoriek ›</a></div>
+        <div class="ad-row"><div>Unieke actieve DKO3-bronlessen<small>Bron-ID's blijven afzonderlijk bij co-teaching</small></div><strong>{{ $fmt($education['source_lessons']) }}</strong></div>
+        <div class="ad-row"><div>Vaktoewijzingen met vermeld lesmoment</div><strong>{{ $fmt($education['scheduled_assignments']) }} / {{ $fmt($education['assignments']) }}</strong></div>
+        <div class="ad-bar"><span style="width:{{ 100*$education['scheduled_assignments']/max(1,$education['assignments']) }}%"></span></div>
+        <div class="ad-row"><div>Actieve vaktoewijzingen zonder bronles</div><strong>{{ $fmt($education['assignments']-$education['source_assignments']) }}</strong></div>
+        <div class="ad-row"><div>Lesgroepen met gezamenlijke bronlessen</div><strong>{{ $fmt($education['co_teaching_groups']) }}</strong></div>
+        <div class="ad-row"><div>Laatste afgeronde lessenimport</div><strong>{{ $education['last_import']?\Illuminate\Support\Carbon::parse($education['last_import'])->format('d/m/Y H:i'):'Nog geen' }}</strong></div>
+        <p>Een gekoppelde bronles kan een complex of niet-wekelijks lesmoment bevatten.</p>
+    </section>
+    <section class="ad-panel">
+        <div class="ad-head"><h2>Lesmomenten per weekdag</h2></div>
+        @foreach(['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'] as $index=>$day)
+            <div class="ad-row"><div>{{ $day }}</div><strong>{{ $fmt($education['weekdays'][$index+1]) }}</strong></div>
+            <div class="ad-bar"><span style="width:{{ 100*$education['weekdays'][$index+1]/max(1,max($education['weekdays'])) }}%"></span></div>
+        @endforeach
+        <p>{{ $fmt($education['other_lessons']) }} bronlessen met een complex, onbekend of niet-wekelijks moment. Grafiek telt bronles-ID's, niet leerlingen of lesuren.</p>
+    </section>
+    <section class="ad-panel">
         <div class="ad-head"><h2>Snelle gegevenscontrole</h2><a class="ad-link" href="{{ route('school.data-quality.index',$yearParams) }}">Alle controles ›</a></div>
         @foreach([
             ['no_assignment','Leerlingen zonder actieve vaktoewijzing','warning'],

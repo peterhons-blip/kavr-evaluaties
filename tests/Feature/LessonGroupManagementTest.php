@@ -435,6 +435,15 @@ class LessonGroupManagementTest extends TestCase
         $this->assertSame(1,$data['ungrouped']);
         $this->assertSame(0,$data['empty_groups']);
         $this->assertSame(3,(int)$data['domains']->first()->students);
+        $this->assertSame(0,$data['source_lessons']);
+        $lesson=DB::table('dko3_lessons')->insertGetId(['school_id'=>$a['school']->id,'school_year'=>'2026-2027','source_id'=>'DASH-101','school_location_id'=>$a['location']->id,'teacher_user_id'=>$a['teacher']->id,'name'=>'Atelier','schedule'=>'wo 15:00-16:00 (wekelijks)','room'=>'L1','created_at'=>now(),'updated_at'=>now()]);
+        DB::table('dko3_lesson_assignments')->insert(['school_id'=>$a['school']->id,'dko3_lesson_id'=>$lesson,'assignment_id'=>$a['assignments'][0]->id,'created_at'=>now(),'updated_at'=>now()]);
+        $summary=$this->get(route('dashboard'))->assertOk()->assertSee('DKO3-lessen en roosters')->assertSee('Lesmomenten per weekdag')->viewData('education');
+        $this->assertSame(1,$summary['source_lessons']);
+        $this->assertSame(1,$summary['scheduled_assignments']);
+        $this->assertSame(1,$summary['weekdays'][3]);
+        $this->get(route('school.students.index'))->assertOk()->assertSee('data-nav-section="students" name="artelynx-navigation" open',false);
+        $this->get(route('school.members.index'))->assertOk()->assertSee('data-nav-section="personnel" name="artelynx-navigation" open',false);
         $a['assignments'][2]->update(['ended_at'=>now()]);
         $data=$this->get(route('dashboard'))->assertOk()->viewData('education');
         $this->assertSame(2,$data['assignments']);
@@ -447,6 +456,8 @@ class LessonGroupManagementTest extends TestCase
         $response=$this->get(route('platform.dashboard'))->assertOk();
         $this->assertSame(3,$response->viewData('stats')['students_active']);
         $this->assertSame(1,$response->viewData('stats')['schools_active']);
+        $this->assertSame(1,$response->viewData('educationBySchool')->count());
+        $this->assertSame(1,$response->viewData('educationBySchool')->get($a['school']->id)['source_lessons']);
     }
 
     public function test_staff_teaching_directory_summarizes_and_filters_school_assignments(): void

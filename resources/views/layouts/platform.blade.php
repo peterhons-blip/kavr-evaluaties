@@ -552,6 +552,7 @@
     </style>
 
     @include('partials.teaching-preview-dropdown-styles')
+    @include('partials.accordion-navigation-styles')
     @stack('styles')
 </head>
 
@@ -609,7 +610,7 @@
 
         </a>
 
-        <div class="menu-label">LEERLINGEN</div>
+        <x-nav-section label="LEERLINGEN" icon="♙" section="students" :active="request()->routeIs('platform.students.*','platform.lesson-groups.*','platform.assignments.*','platform.data-quality.*','platform.education.imports*','platform.education.wizard.*')">
         <a href="{{ route('platform.students.index') }}"
            class="nav-item {{ request()->routeIs('platform.students.*') ? 'active' : '' }}">
             <span class="nav-icon">♙</span><span class="nav-text">Leerlingen</span>
@@ -631,7 +632,8 @@
             <span class="nav-icon">⇩</span><span class="nav-text">Leerling-vakken importeren</span>
         </a>
 
-        <div class="menu-label">ONDERWIJSAANBOD</div>
+        </x-nav-section>
+        <x-nav-section label="ONDERWIJSAANBOD" icon="◇" section="education" :active="request()->routeIs('platform.education.index','platform.education.programs','platform.education.goals*','platform.education.competencies.*')">
         @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
         <a href="{{ route('platform.education.index', ['school_id'=>request('school_id'),'view'=>$catalogKey]) }}"
            class="nav-item {{ request()->routeIs('platform.education.index') && request('view','all')===$catalogKey ? 'active' : '' }}"
@@ -665,9 +667,10 @@
         </a>
         @endforeach
 
+        </x-nav-section>
         @include('partials.evaluation-navigation',['evaluationNavPlatform'=>true])
 
-        <div class="menu-label">PERSONEEL</div>
+        <x-nav-section label="PERSONEEL" icon="♙" section="personnel" :active="request()->routeIs('platform.users.*','platform.staff-teaching.*','platform.delegations.*')">
         <a href="{{ route('platform.users.index') }}"
            class="nav-item {{ request()->routeIs('platform.users.*') ? 'active' : '' }}">
             <span class="nav-icon">♙</span>
@@ -679,7 +682,8 @@
 
         <a href="{{ route('platform.delegations.index',['school_id'=>request('school_id')]) }}" class="nav-item {{ request()->routeIs('platform.delegations.*') ? 'active' : '' }}"><span class="nav-icon">⇄</span><span class="nav-text">Vervangingen &amp; co-teaching</span></a>
 
-        <div class="menu-label">BEHEER</div>
+        </x-nav-section>
+        <x-nav-section label="BEHEER" icon="⚙" section="management" :active="request()->routeIs('platform.permissions.*','platform.audit.*','platform.settings.*')">
 
         <a href="{{ route('platform.permissions.index') }}"
            class="nav-item {{ request()->routeIs('platform.permissions.*') ? 'active' : '' }}">
@@ -711,12 +715,14 @@
             <span class="nav-text">Platforminstellingen</span>
         </a>
 
-        <div class="menu-label">TECHNISCH BEHEER</div>
+        </x-nav-section>
+        <x-nav-section label="TECHNISCH BEHEER" icon="▥" section="technical" :active="request()->routeIs('platform.operations.*')">
         <a href="{{ route('platform.operations.performance') }}" class="nav-item {{ request()->routeIs('platform.operations.performance') ? 'active' : '' }}"><span class="nav-icon">▥</span><span class="nav-text">Systeemprestaties</span></a>
         <a href="{{ route('platform.operations.security') }}" class="nav-item {{ request()->routeIs('platform.operations.security') ? 'active' : '' }}"><span class="nav-icon">◈</span><span class="nav-text">Beveiliging</span></a>
         <a href="{{ route('platform.operations.tasks') }}" class="nav-item {{ request()->routeIs('platform.operations.tasks') ? 'active' : '' }}"><span class="nav-icon">◷</span><span class="nav-text">Geplande taken</span></a>
         <a href="{{ route('platform.operations.backups') }}" class="nav-item {{ request()->routeIs('platform.operations.backups') ? 'active' : '' }}"><span class="nav-icon">▣</span><span class="nav-text">Back-ups</span></a>
 
+        </x-nav-section>
     </nav>
 
     <!-- SIDEBAR FOOTER -->

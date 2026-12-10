@@ -32,6 +32,7 @@
             <a href="{{ $url(['view'=>'students']) }}"><small>Unieke leerlingen</small><strong>{{ $counts['students'] }}</strong></a>
             <a href="{{ $url(['view'=>'students','type'=>'icj']) }}"><small>Individuele toewijzingen (ICJ)</small><strong>{{ $counts['icj'] }}</strong></a>
             <a href="{{ $url(['view'=>'students','type'=>'kcj']) }}"><small>Klassikale toewijzingen (KCJ)</small><strong>{{ $counts['kcj'] }}</strong></a>
+            <a href="#mt-rooster"><small>DKO3-bronlessen in mijn rooster</small><strong>{{ $lessonSchedule->count() }}</strong></a>
             @endif
             @if($canGroups)<a href="{{ $url(['view'=>'groups']) }}"><small>Mijn lesgroepen</small><strong>{{ $counts['groups'] }}</strong></a>@endif
         </div>
@@ -77,7 +78,7 @@
         @else<p>Je hebt geen recht om leerlinggegevens te bekijken.</p>@endif
     @endif
 </div>
-@if($view==='overview' && $canStudents)@include('students.partials.dko3-timetable')@endif
+@if($view==='overview' && $canStudents)<div id="mt-rooster">@include('students.partials.dko3-timetable')</div>@endif
 @if($canGroups && ($view==='overview'||($view==='groups'&&!$group)))
 <div class="card mt-card">
     <div class="mt-head"><h2>Mijn lesgroepen</h2>@if($view==='overview')<a class="btn btn-secondary" href="{{ $url(['view'=>'groups']) }}">Alle lesgroepen</a>@endif</div>

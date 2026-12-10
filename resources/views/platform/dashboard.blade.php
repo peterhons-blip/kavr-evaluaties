@@ -34,6 +34,23 @@
         </tbody></table></div>
         <p>De aantallen per academie zijn actuele dossier- en schoolkoppelingstatistieken, niet beperkt tot één schooljaar.</p>
     </section>
+    <section class="ad-panel ad-wide">
+        <div class="ad-head"><div><h2>Onderwijsgegevens per academie</h2><p>Meest recente geregistreerde schooljaar per actieve academie uit het overzicht hierboven.</p></div></div>
+        <div class="ad-scroll"><table class="ad-table"><thead><tr><th>Academie / schooljaar</th><th>Ingeschreven</th><th>Actieve toewijzingen</th><th>ICJ / KCJ</th><th>Lesgroepen</th><th>DKO3-bronlessen</th><th>Roosterdekking</th><th>KCJ zonder groep</th><th>Laatste import</th></tr></thead><tbody>
+            @forelse($educationBySchool as $schoolId=>$data)
+                @php $academy=$recentSchools->firstWhere('id',$schoolId);$params=['school_id'=>$schoolId]+($data['year']?['school_year'=>$data['year']]:[]); @endphp
+                <tr><td><strong>{{ $academy->name }}</strong><small>{{ $data['year']?:'Geen schooljaar' }}</small></td>
+                    <td>{{ $fmt($data['enrolled']) }}</td>
+                    <td><a class="ad-link" href="{{ route('platform.assignments.index',$params+['status'=>'active']) }}">{{ $fmt($data['assignments']) }}</a></td>
+                    <td>{{ $fmt($data['icj']) }} / {{ $fmt($data['kcj']) }}</td>
+                    <td><a class="ad-link" href="{{ route('platform.lesson-groups.index',$params) }}">{{ $fmt($data['groups']) }}</a></td>
+                    <td>{{ $fmt($data['source_lessons']) }}</td><td>{{ $data['assignments']?round(100*$data['scheduled_assignments']/$data['assignments']).'%':'—' }}</td>
+                    <td><a class="ad-link {{ $data['ungrouped']?'ad-warn':'ad-good' }}" href="{{ route('platform.data-quality.index',$params+['check'=>'ungrouped']) }}">{{ $fmt($data['ungrouped']) }}</a></td>
+                    <td><a class="ad-link" href="{{ route('platform.education.wizard.index',['school_id'=>$schoolId]) }}">{{ $data['last_import']?\Illuminate\Support\Carbon::parse($data['last_import'])->format('d/m/Y'):'Geen' }}</a></td></tr>
+            @empty<tr><td colspan="9">Geen actieve academies.</td></tr>@endforelse
+        </tbody></table></div>
+        <p>Roosterdekking is het aandeel actieve toewijzingen met een ingevuld DKO3-lesmoment, niet de volledigheid van alle roosters.</p>
+    </section>
     <section class="ad-panel">
         <div class="ad-head"><h2>Technische werking</h2><a class="ad-link" href="{{ route('platform.operations.performance') }}">Systeemprestaties ›</a></div>
         <a class="ad-row" href="{{ route('platform.operations.backups') }}"><div><strong>Laatste databankback-up</strong><small>{{ $backup ? $ageLabel($backup['age']).' geleden · lokaal '.$backup['local'].' / extern '.$backup['external'] : 'Nog geen status beschikbaar' }}</small></div><strong class="{{ $backupOk?'ad-good':'ad-warn' }}">{{ $backupOk?'Geslaagd':(!$backup?'Onbekend':(!$backupFresh?'Verouderd':'Controleren')) }} ›</strong></a>

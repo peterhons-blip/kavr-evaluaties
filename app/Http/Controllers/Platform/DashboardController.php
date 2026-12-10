@@ -31,6 +31,9 @@ class DashboardController extends Controller
             'locations as active_locations_count'=>fn($q)=>$q->where('school_locations.is_active',true),
             'users as active_members_count'=>fn($q)=>$q->where('users.is_active',true)->where('school_user.is_active',true)->whereNull('school_user.dko3_hidden_at'),
         ])->orderByDesc('is_active')->orderBy('name')->limit(8)->get();
+        // Bounded to the academies shown on the dashboard, each with its own latest school year.
+        $educationBySchool=$recentSchools->filter(fn($school)=>$school->is_active)
+            ->mapWithKeys(fn($school)=>[$school->id=>app(\App\Support\SchoolDashboardSummary::class)->education($school)]);
         $recentEvents=DB::table('access_audit_events as a')->leftJoin('schools as s','s.id','=','a.school_id')
             ->orderByDesc('a.created_at')->orderByDesc('a.id')->limit(6)->get(['a.action','a.created_at','s.name as school_name']);
         $health=$ops->health();
@@ -39,7 +42,7 @@ class DashboardController extends Controller
         $healthFresh=$health && $health['age']<=900;
         $backupFresh=$backup && $backup['age']<=max(1,(int)config('artelynx_operations.backup_max_age_hours',26))*3600;
         $tasksFresh=$tasks && $tasks['age']<=900;
-        return response()->view('platform.dashboard',compact('stats','recentSchools','recentEvents','health','backup','tasks','healthFresh','backupFresh','tasksFresh'))
+        return response()->view('platform.dashboard',compact('stats','recentSchools','educationBySchool','recentEvents','health','backup','tasks','healthFresh','backupFresh','tasksFresh'))
             ->header('Cache-Control','private, no-store');
     }
 }

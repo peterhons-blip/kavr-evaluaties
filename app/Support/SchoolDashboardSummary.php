@@ -14,7 +14,7 @@ final class SchoolDashboardSummary
         $year=DB::table('student_school_years')->where('school_id',$id)->max('school_year');
         $groupYear=DB::table('lesson_groups')->where('school_id',$id)->max('school_year');
         $year=max($year??'', $groupYear??'');
-        $summary=['year'=>$year,'enrolled'=>0,'students'=>0,'assignments'=>0,'teachers'=>0,'icj'=>0,'kcj'=>0,'ungrouped'=>0,'groups'=>0,'empty_groups'=>0,'no_assignment'=>0,'attention'=>0,'domains'=>collect(),'locations'=>collect()];
+        $summary=['year'=>$year,'enrolled'=>0,'students'=>0,'assignments'=>0,'teachers'=>0,'icj'=>0,'kcj'=>0,'ungrouped'=>0,'groups'=>0,'empty_groups'=>0,'no_assignment'=>0,'attention'=>0,'domains'=>collect(),'locations'=>collect(),'subjects'=>0,'source_lessons'=>0,'scheduled_assignments'=>0,'source_assignments'=>0,'co_teaching_groups'=>0,'weekdays'=>array_fill(1,7,0),'other_lessons'=>0,'last_import'=>null];
         if (!$year) return $summary;
         $base=TeachingAssignments::base($school)->where('y.school_year',$year);
         $active=TeachingAssignments::active(clone $base);
@@ -33,6 +33,22 @@ final class SchoolDashboardSummary
             ->groupBy('d.id','d.name')->orderByDesc('students')->orderBy('d.name')->get();
         $summary['locations']=(clone $active)->select('l.id','l.name')->selectRaw('COUNT(DISTINCT s.id) AS students, COUNT(*) AS assignments')
             ->groupBy('l.id','l.name')->orderByDesc('students')->orderBy('l.name')->limit(6)->get();
+        $summary['subjects']=(clone $active)->distinct()->count('v.id');
+        $lessonRows=Dko3LessonSynchronizer::lessonRows($active);
+        $summary['source_assignments']=$lessonRows->pluck('assignment_id')->unique()->count();
+        $summary['scheduled_assignments']=$lessonRows->filter(fn($r)=>trim((string)$r->schedule)!=='')->pluck('assignment_id')->unique()->count();
+        $sourceLessons=$lessonRows->unique('lesson_id');
+        $summary['source_lessons']=$sourceLessons->count();
+        foreach($sourceLessons as $lesson){
+            $day=Dko3LessonSynchronizer::singleMeeting((string)$lesson->schedule)['weekday'];
+            if($day===null)$summary['other_lessons']++;
+            else $summary['weekdays'][$day]++;
+        }
+        $summary['co_teaching_groups']=DB::table('lesson_group_source_aliases as ca')
+            ->join('lesson_groups as lg',fn($j)=>$j->on('lg.id','=','ca.lesson_group_id')->on('lg.school_id','=','ca.school_id'))
+            ->where('ca.school_id',$id)->where('lg.school_year',$year)->whereNull('lg.archived_at')
+            ->whereIn('lg.id',(clone $grouped)->select('lg.id'))->distinct()->count('lg.id');
+        $summary['last_import']=DB::table('dko3_subject_import_drafts')->where('school_id',$id)->where('school_year',$year)->where('status','committed')->max('updated_at');
         return $summary;
     }
 }
