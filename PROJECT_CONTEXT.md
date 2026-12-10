@@ -416,3 +416,5 @@ Bij Lesopdrachten tonen de vaklabels ICJ/KCJ per vak. De gedeelde DKO3-roosterta
 ### Leerling toevoegen vanuit lesgroep en persoonlijk leerlingdossier
 
 Beide beheerdersomgevingen: huidig groepsrooster afzonderlijk van zoekscherm voor actieve leerlingen van dezelfde school. Selecteer een passende toewijzing of bevestig aanmaak met leerjaar via SubjectAssignmentManager (actief schooljaar vereist). Expliciete verplaatsing sluit vorige passende groepslidmaatschappen af; bronroosters blijven ongewijzigd. Schoollock, planhash, audit, geen automatische secundaire co-teachingtoewijzing. Leerkrachten kunnen voor eigen actief gekoppelde leerlingen het volledige onderwijsdossier per bevoegd schooljaar raadplegen via Mijn onderwijs, ook in read-only preview. Geen bewerkknop of toegang tot andere leerlingen/evaluaties.
+
+Leerling toevoegen gebeurt via een uitklapbaar paneel boven de groepsleden in hetzelfde groepsdetail, met zoek- en selectieparameters op de show-route. Oude toevoeg-URL verwijst door naar het paneel. Na bevestiging wordt de actuele groepssamenstelling opnieuw geladen; bestaande validatie, schoolscoping, audit en rechten blijven ongewijzigd.

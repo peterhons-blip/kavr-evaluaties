@@ -51,9 +51,11 @@ class LessonGroupManagementTest extends TestCase
         $g1=$this->createGroup($a,'Oude groep');$g2=$this->createGroup($a,'Nieuwe groep');
         $this->post(route('school.lesson-groups.roster',['group'=>$g1]),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>1])->assertSessionHasNoErrors();
         $students=Student::where('school_id',$a['school']->id)->orderBy('id')->get();
-        $url=route('school.lesson-groups.students.add',['group'=>$g2]);
+        $url=route('school.lesson-groups.show',['group'=>$g2]);
+        $this->get(route('school.lesson-groups.students.add',['group'=>$g2]))->assertRedirect($url.'?add_student=1#lg-add-student');
+        $this->get($url)->assertOk()->assertSee('id="lg-add-student"',false)->assertViewHas('addOpen',false);
         $post=route('school.lesson-groups.students.store',['group'=>$g2]);
-        $this->get($url.'?q=Leerling')->assertOk()->assertSee('Leerling ADD-A 2')->assertDontSee('Leerling ADD-B');
+        $this->get($url.'?add_student=1&q=Leerling')->assertOk()->assertViewHas('addOpen',true)->assertSee('Leerling ADD-A 2')->assertDontSee('Leerling ADD-B');
         $plan=$this->get($url.'?student_id='.$students[0]->id)->assertOk()->assertSee('Oude groep')->viewData('plan');
         $payload=['student_id'=>$students[0]->id,'assignment_id'=>$a['assignments'][0]->id,'hash'=>$plan['hash'],'confirm'=>1];
         $this->post($post,$payload)->assertSessionHasErrors('move');
@@ -70,7 +72,7 @@ class LessonGroupManagementTest extends TestCase
         $foreign=Student::where('school_id',$b['school']->id)->first();
         $this->get($url.'?student_id='.$foreign->id)->assertNotFound();
         $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
-        $this->actingAs($platform)->get(route('platform.lesson-groups.students.add',['school_id'=>$a['school']->id,'group'=>$g2,'q'=>'Leerling']))->assertOk()->assertDontSee('Leerling ADD-B');
+        $this->actingAs($platform)->get(route('platform.lesson-groups.show',['school_id'=>$a['school']->id,'group'=>$g2,'add_student'=>1,'q'=>'Leerling']))->assertOk()->assertDontSee('Leerling ADD-B');
         $colleague=User::factory()->create(['first_name'=>'Andere','last_name'=>'Pianodocent','is_active'=>true,'is_platform_admin'=>false]);
         $a['school']->users()->attach($colleague->id,['role'=>'teacher','is_active'=>true]);
         $a['assignments'][2]->update(['teacher_user_id'=>$colleague->id]);
@@ -224,7 +226,7 @@ class LessonGroupManagementTest extends TestCase
         $this->assertDatabaseCount('lesson_group_members',0);
         $url=fn($id)=>route('school.lesson-groups.roster',['group'=>$id]);
         $this->get(route('school.lesson-groups.show',['group'=>$g1]))->assertOk()->assertSee('Leerling toevoegen')->assertDontSee('Leerling LG-A 2');
-        $this->get(route('school.lesson-groups.students.add',['group'=>$g1,'q'=>'Leerling LG-A']))->assertOk()->assertSee('Leerling LG-A 0')->assertSee('Leerling LG-A 1')->assertSee('Leerling LG-A 2');
+        $this->get(route('school.lesson-groups.show',['group'=>$g1,'add_student'=>1,'q'=>'Leerling LG-A']))->assertOk()->assertSee('Leerling LG-A 0')->assertSee('Leerling LG-A 1')->assertSee('Leerling LG-A 2');
         $this->post($url($g1),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasNoErrors();
         $this->post($url($g2),['assignment_ids'=>[$a['assignments'][0]->id],'confirm'=>'1'])->assertSessionHasErrors('assignment_ids');
         $this->post($url($g2),['assignment_ids'=>[$a['assignments'][2]->id],'confirm'=>'1'])->assertSessionHasErrors('assignment_ids');

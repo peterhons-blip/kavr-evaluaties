@@ -1,25 +1,21 @@
-@extends($layout)
-@section('title','Leerling toevoegen')
-@section('page-title','Lesgroepen')
-@section('content')
-<div class="page-header"><h1>Leerling toevoegen</h1><p>{{ $g->name }} · {{ $g->school_year }} · {{ $subject->name }} · {{ $teacher?->full_name }} · {{ $location->name }}</p></div>
-<div class="card lg-card">
-    <div class="lg-head"><h2>Zoek een leerling in de academie</h2><a class="btn btn-secondary" href="{{ route($prefix.'show',$params+['group'=>$g->id]) }}">Terug naar lesgroep</a></div>
-    @foreach($errors->all() as $error)<p class="lg-error">{{ $error }}</p>@endforeach
-    <form method="GET" action="{{ route($prefix.'students.add',['group'=>$g->id]) }}" class="lg-head">
+<details class="lg-add-panel" id="lg-add-student" @if($addOpen) open @endif>
+    <summary><span class="lg-add-plus" aria-hidden="true">+</span> Leerling toevoegen <span class="lg-add-hint">Zoeken in de volledige academie</span><svg class="lg-add-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+    <div class="lg-add-body">
+    <p>Zoek op naam of stamnummer. Selecteer een leerling om de mogelijke groepskoppeling te bekijken.</p>
+    <form method="GET" action="{{ route($prefix.'show',['group'=>$g->id]) }}#lg-add-student" class="lg-add-search">
+        <input type="hidden" name="add_student" value="1">
         @foreach($params as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
         <input name="q" type="search" minlength="2" maxlength="120" required value="{{ $search }}" placeholder="Naam of stamnummer" aria-label="Zoek leerling"><button class="btn">Zoeken</button>
     </form>
     @if(mb_strlen($search)>=2)
     <div class="lg-scroll"><table class="lg-table"><thead><tr><th>Leerling</th><th>Stamnummer</th><th></th></tr></thead><tbody>
-    @forelse($pupils as $pupil)<tr><td>{{ $pupil->full_name }}</td><td>{{ $pupil->dko3_stamnummer }}</td><td><a class="btn btn-secondary" href="{{ route($prefix.'students.add',$params+['group'=>$g->id,'q'=>$search,'student_id'=>$pupil->id]) }}">Selecteren</a></td></tr>
+    @forelse($pupils as $pupil)<tr><td>{{ $pupil->full_name }}</td><td>{{ $pupil->dko3_stamnummer }}</td><td><a class="btn btn-secondary" href="{{ route($prefix.'show',$params+['group'=>$g->id,'add_student'=>1,'q'=>$search,'student_id'=>$pupil->id]).'#lg-add-student' }}">Selecteren</a></td></tr>
     @empty<tr><td colspan="3">Geen actieve leerlingen gevonden.</td></tr>@endforelse
     </tbody></table></div><p>Maximaal 50 resultaten. Verfijn zo nodig je zoekopdracht.</p>
     @endif
-</div>
 @if($plan)
-<div class="card lg-card">
-    <h2>{{ $plan['student']->full_name }}</h2>
+<div class="lg-add-selection">
+    <div class="lg-head"><h3>{{ $plan['student']->full_name }}</h3><a href="{{ route($prefix.'show',$params+['group'=>$g->id,'add_student'=>1,'q'=>$search]).'#lg-add-student' }}">Andere leerling kiezen</a></div>
     @if(!$plan['year'] || $plan['year']->status!=='enrolled')
         <p>Deze leerling heeft geen actieve inschrijving voor {{ $g->school_year }}. Controleer eerst het leerlingdossier.</p>
     @elseif($plan['matches']->isNotEmpty())
@@ -48,5 +44,5 @@
     @endif
 </div>
 @endif
-@include('students.lesson-group-styles')
-@endsection
+    </div>
+</details>

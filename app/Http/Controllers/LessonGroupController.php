@@ -225,7 +225,24 @@ class LessonGroupController extends Controller
             ->get(['gm.*','a.grade_code','a.ended_at as assignment_ended','s.last_name','s.first_name','s.dko3_stamnummer','s.id as student_id','s.deleted_at as student_deleted']);
         $selected=$members->whereNull('ended_at')->pluck('student_subject_assignment_id')->map(fn($id)=>(int)$id)->all();
         $rosterHash=$this->rosterHash($selected);
-        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson','coTeachers','shared','rosterHash'))->header('Cache-Control','private, no-store');
+        $addOpen=false;$search='';$pupils=collect();$plan=null;
+        if(!$g->archived_at && $school->is_active){
+            $f=$r->validate(['add_student'=>['nullable','in:1'],'q'=>['nullable','string','max:120'],'student_id'=>['nullable','integer','min:1']]);
+            $addOpen=isset($f['add_student']) || isset($f['q']) || isset($f['student_id']);
+            if($addOpen) {
+                $search=trim($f['q']??'');
+                if(mb_strlen($search)>=2){
+                    $q=\App\Models\Student::where('school_id',$school->id)->where('is_active',true);
+                    foreach(preg_split('/[\s,]+/u',$search,-1,PREG_SPLIT_NO_EMPTY) as $term){
+                        $like='%'.addcslashes($term,'%_\\').'%';
+                        $q->where(fn($q)=>$q->where('first_name','like',$like)->orWhere('last_name','like',$like)->orWhere('dko3_stamnummer','like',$like));
+                    }
+                    $pupils=$q->orderBy('last_name')->orderBy('first_name')->limit(50)->get();
+                }
+                if(isset($f['student_id']))$plan=$this->addPlan($school,$g,$f['student_id']);
+            }
+        }
+        return response()->view('students.lesson-group-detail',$base+compact('g','subject','location','teacher','eligible','members','selected','sourceLesson','coTeachers','shared','rosterHash','addOpen','search','pupils','plan'))->header('Cache-Control','private, no-store');
     }
 
     private function addPlan(School $school,object $g,int $studentId): array
@@ -241,24 +258,13 @@ class LessonGroupController extends Controller
         return compact('student','year','matches','members','hash');
     }
 
+    /** Retain old bookmarks, but always use the inline panel on the group detail. */
     public function addStudent(Request $r,int $group)
     {
         $school=$this->school($r,true);$g=$this->record($school,$group);abort_if($g->archived_at,409);
         $f=$r->validate(['q'=>['nullable','string','max:120'],'student_id'=>['nullable','integer','min:1']]);
-        $search=trim($f['q']??'');$pupils=collect();$plan=null;
-        if(mb_strlen($search)>=2){
-            $q=\App\Models\Student::where('school_id',$school->id)->where('is_active',true);
-            foreach(preg_split('/[\s,]+/u',$search,-1,PREG_SPLIT_NO_EMPTY) as $term){
-                $like='%'.addcslashes($term,'%_\\').'%';
-                $q->where(fn($q)=>$q->where('first_name','like',$like)->orWhere('last_name','like',$like)->orWhere('dko3_stamnummer','like',$like));
-            }
-            $pupils=$q->orderBy('last_name')->orderBy('first_name')->limit(50)->get();
-        }
-        if(isset($f['student_id']))$plan=$this->addPlan($school,$g,$f['student_id']);
-        $subject=EducationSubject::where('school_id',$school->id)->findOrFail($g->education_subject_id);
-        $teacher=$school->users()->where('users.id',$g->teacher_user_id)->first();
-        $location=SchoolLocation::where('school_id',$school->id)->findOrFail($g->school_location_id);
-        return response()->view('students.lesson-group-add',$this->base($r,$school)+compact('g','subject','teacher','location','search','pupils','plan'))->header('Cache-Control','private, no-store');
+        $base=$this->base($r,$school);
+        return redirect()->to(route($base['prefix'].'show',$base['params']+['group'=>$group,'add_student'=>1]+$f).'#lg-add-student');
     }
 
     public function storeStudent(Request $r,int $group,\App\Support\SubjectAssignmentManager $manager)

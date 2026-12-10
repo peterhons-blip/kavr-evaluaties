@@ -46,7 +46,7 @@
 </div>
 @endif
 <div class="card lg-card">
-    <div class="lg-head"><h2>Leerlingen in deze groep</h2>@if(!$g->archived_at && $school->is_active)<a class="btn" href="{{ route($prefix.'students.add',$params+['group'=>$g->id]) }}">+ Leerling toevoegen</a>@endif</div>
+    <div class="lg-head"><h2>Leerlingen in deze groep</h2><small>{{ $members->whereNull('ended_at')->pluck('student_id')->unique()->count() }} leerlingen</small></div>
     @if($shared)<p>Co-teaching · per leerling worden de actieve leerkrachttoewijzingen afzonderlijk bewaard. Een leerkracht ziet uitsluitend de eigen leerlingen.</p>@endif
     @php
         $eligibleIds=$eligible->pluck('id')->map(fn($id)=>(int)$id)->all();
@@ -55,7 +55,8 @@
     @if($g->archived_at || !$school->is_active)
         <p>Historische samenstelling; geen actieve groepsrechten.</p>
     @else
-        <p>Vink huidige groepsleden uit om ze te verwijderen. Gebruik Leerling toevoegen om alle actieve leerlingen van de academie te doorzoeken. De vaktoewijzing blijft behouden.</p>
+        @include('students.lesson-group-add')
+        <p>Vink huidige groepsleden uit om ze te verwijderen. De vaktoewijzing blijft behouden.</p>
         @if($invalid->isNotEmpty())<p class="lg-error">{{ $invalid->count() }} eerdere groepsleden hebben geen passende actieve vaktoewijzing meer. Ze staan onder historiek en worden bij opslaan uit de actuele samenstelling gehaald.</p>@endif
         <form method="POST" action="{{ route($prefix.'roster',$params+['group'=>$g->id]) }}" id="lg-roster">
             @csrf
