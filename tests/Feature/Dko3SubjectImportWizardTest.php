@@ -426,6 +426,8 @@ class Dko3SubjectImportWizardTest extends TestCase
         $this->get(route('school.students.edit',['student'=>$one->id]))->assertOk()->assertSee('18:45-19:45 en 20:00-22:00');
         $dossier=$this->get(route('school.students.show',['student'=>$one->id]))->assertOk()->assertSee('Lesgroepen')->assertSee('Lesrooster')->assertSee('18:45-19:45 en 20:00-22:00')->assertSee('L1')->assertSee('Muziekatelier');
         $this->assertCount(1,$dossier->viewData('timetable'));
+        $dossier->assertSee('Klassikaal (KCJ)');
+        $this->assertSame(['kcj'],$dossier->viewData('timetable')->first()['evaluation_types']);
         $this->assertCount(2,$dossier->viewData('groups')->unique('id'));
         $this->get(route('school.staff-teaching.show',['user'=>$teacher->id]))->assertOk()->assertSee('Lesrooster uit DKO3')->assertSee('18:45-19:45 en 20:00-22:00');
         $this->actingAs($teacher)->withSession(['active_school_id'=>$school->id])

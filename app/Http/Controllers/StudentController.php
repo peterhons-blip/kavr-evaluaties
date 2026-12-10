@@ -292,6 +292,7 @@ class StudentController extends Controller
                 return ['name'=>$first->name,'source_id'=>$first->source_id,'schedule'=>$first->schedule,'room'=>$first->room,
                     'location'=>$first->location_name,'teacher'=>trim(($assignment?->first_name??'').' '.($assignment?->last_name??'')),
                     'subjects'=>$set->pluck('subject_name')->unique()->sort()->implode(' · '),
+                    'evaluation_types'=>$assignments->whereIn('id',$set->pluck('assignment_id'))->pluck('evaluation_type')->filter(fn($type)=>in_array($type,['icj','kcj'],true))->unique()->sort()->values()->all(),
                     'sort'=>\App\Support\Dko3LessonSynchronizer::singleMeeting($first->schedule)];
             })->sortBy(fn($row)=>sprintf('%02d|%s|%s',$row['sort']['weekday']??8,$row['sort']['starts_at']??'99:99:99',$row['schedule']))->values();
         }
