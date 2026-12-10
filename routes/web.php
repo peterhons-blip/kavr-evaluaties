@@ -146,9 +146,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/school/vervangingen/{delegation}/beeindigen', [TeachingDelegationController::class, 'revoke'])->whereNumber('delegation')->name('school.delegations.revoke');
         Route::get('/school/gegevenscontrole', SchoolDataQualityController::class)->name('school.data-quality.index');
         Route::get('/school/gegevenscontrole/lesgroepen-herstellen', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'repair'])->name('school.data-quality.repair');
-        Route::post('/school/gegevenscontrole/lesgroepen-herstellen', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'apply'])->middleware('throttle:10,1')->name('school.data-quality.repair.apply');
+        Route::post('/school/gegevenscontrole/lesgroepen-herstellen', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'apply'])->middleware('throttle:10,1,dko3-repair')->name('school.data-quality.repair.apply');
         Route::get('/school/gegevenscontrole/lesgegevens-resetten', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'reset'])->name('school.data-quality.reset');
-        Route::post('/school/gegevenscontrole/lesgegevens-resetten', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'executeReset'])->middleware('throttle:3,1')->name('school.data-quality.reset.execute');
+        Route::post('/school/gegevenscontrole/lesgegevens-resetten', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'executeReset'])->middleware('throttle:3,1,dko3-reset')->name('school.data-quality.reset.execute');
         Route::get('/school/inloggen-als', TeachingPreviewSelectorController::class)->name('school.teaching.choose');
         Route::get('/school/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('school.staff-teaching.show');
         Route::get('/school/personeel/{user}/bekijken-als', [MyTeachingController::class, 'preview'])->whereNumber('user')->name('school.teaching.preview');
@@ -280,9 +280,9 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::post('/vervangingen/{delegation}/beeindigen', [TeachingDelegationController::class, 'revoke'])->whereNumber('delegation')->name('delegations.revoke');
         Route::get('/gegevenscontrole', SchoolDataQualityController::class)->name('data-quality.index');
         Route::get('/gegevenscontrole/lesgroepen-herstellen', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'repair'])->name('data-quality.repair');
-        Route::post('/gegevenscontrole/lesgroepen-herstellen', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'apply'])->middleware('throttle:10,1')->name('data-quality.repair.apply');
+        Route::post('/gegevenscontrole/lesgroepen-herstellen', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'apply'])->middleware('throttle:10,1,dko3-repair')->name('data-quality.repair.apply');
         Route::get('/gegevenscontrole/lesgegevens-resetten', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'reset'])->name('data-quality.reset');
-        Route::post('/gegevenscontrole/lesgegevens-resetten', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'executeReset'])->middleware('throttle:3,1')->name('data-quality.reset.execute');
+        Route::post('/gegevenscontrole/lesgegevens-resetten', [\App\Http\Controllers\Dko3LessonMaintenanceController::class,'executeReset'])->middleware('throttle:3,1,dko3-reset')->name('data-quality.reset.execute');
         Route::get('/inloggen-als', TeachingPreviewSelectorController::class)->name('teaching.choose');
         Route::get('/personeel/{user}/lesopdracht', [StaffTeachingController::class, 'show'])->whereNumber('user')->name('staff-teaching.show');
         Route::get('/personeel/{user}/bekijken-als', [MyTeachingController::class, 'preview'])->whereNumber('user')->name('teaching.preview');
