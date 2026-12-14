@@ -122,3 +122,5 @@ DKO3-personeelsimport blijft platformbeheer. Het stamboeknummer is schoolgebonde
 Personeelsleden kunnen met users.manage of platformbeheer per expliciete school worden gearchiveerd en hersteld. Geen hard delete van account of lidmaatschap; bestaande schoolgegevens en andere academies blijven behouden. Eigen account en platformadmins geblokkeerd. Manuele archivering gebruikt dezelfde toegangsguard als DKO3-uitstroom; herstel en herimport kunnen toegang opnieuw activeren.
 
 Volledige DKO3-uitstroom: teacher, administration, coordinator, director en eerder DKO3-beheerde schoolkoppelingen vallen in scope; platformadmins en overige handmatige niet-personeelskoppelingen niet. Preview en commit hanteren exact dezelfde lijst. Geen wijziging van globale accountstatus of andere academies.
+
+Dashboardstatistiek actieve toegang: actief globaal account met platformbeheerrechten of minstens één actieve niet-gearchiveerde koppeling aan een actieve academie, één keer geteld per account. Dit is geen telling van daadwerkelijke aanmeldingen of ingestelde wachtwoorden. User::withEnvironmentAccess wordt ook in het platformoverzicht gebruikt.

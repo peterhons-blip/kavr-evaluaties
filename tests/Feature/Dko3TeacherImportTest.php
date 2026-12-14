@@ -475,6 +475,31 @@ class Dko3TeacherImportTest extends TestCase
         $this->assertDatabaseHas('school_user',['school_id'=>$a->id,'user_id'=>$person->id,'is_active'=>true,'staff_manually_archived_at'=>null,'dko3_hidden_at'=>null]);
     }
 
+    public function test_platform_dashboard_counts_distinct_users_with_active_environment_access(): void
+    {
+        $school=$this->school('COUNT-A');$other=$this->school('COUNT-B');$inactive=$this->school('COUNT-C');
+        $inactive->update(['is_active'=>false]);
+        $admin=User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);
+        $active=User::factory()->create(['is_platform_admin'=>false,'is_active'=>true,'email'=>'count-active@example.test','must_change_password'=>true]);
+        foreach([$school,$other] as $s)$active->schools()->attach($s->id,['role'=>'teacher','is_active'=>true]);
+        $archived=User::factory()->create(['is_platform_admin'=>false,'is_active'=>true,'email'=>'count-archived@example.test']);
+        $archived->schools()->attach($school->id,['role'=>'teacher','is_active'=>false,'dko3_hidden_at'=>now()]);
+        $disabled=User::factory()->create(['is_platform_admin'=>false,'is_active'=>true,'email'=>'count-disabled@example.test']);
+        $disabled->schools()->attach($school->id,['role'=>'teacher','is_active'=>false]);
+        $closed=User::factory()->create(['is_platform_admin'=>false,'is_active'=>true,'email'=>'count-closed@example.test']);
+        $closed->schools()->attach($inactive->id,['role'=>'teacher','is_active'=>true]);
+        $globalOff=User::factory()->create(['is_platform_admin'=>false,'is_active'=>false,'email'=>'count-global-off@example.test']);
+        $globalOff->schools()->attach($school->id,['role'=>'teacher','is_active'=>true]);
+        $standalone=User::factory()->create(['is_platform_admin'=>false,'is_active'=>true,'email'=>'count-standalone@example.test']);
+        $response=$this->actingAs($admin)->get(route('platform.dashboard'))->assertOk()->assertSee('Gebruikers met actieve toegang');
+        $this->assertSame(7,$response->viewData('stats')['users_total']);
+        $this->assertSame(2,$response->viewData('stats')['users_active']);
+        $list=$this->get(route('platform.users.index',['access'=>'active']))->assertOk()->assertSee($active->email);
+        $this->assertSame(2,$list->viewData('users')->total());
+        foreach([$archived,$disabled,$closed,$globalOff,$standalone] as $person)$list->assertDontSee($person->email);
+        $this->assertSame(2,$this->get(route('platform.users.index',['access'=>'active']),['X-Requested-With'=>'XMLHttpRequest'])->assertOk()->viewData('users')->total());
+    }
+
     public function test_bulk_deactivation_will_not_disable_the_current_administrator(): void
     {
         $admin = User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);

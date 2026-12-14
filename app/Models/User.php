@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -101,6 +102,15 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendPasswordResetNotification($token): void
     {
         $this->notify((new \App\Notifications\NederlandseWachtwoordReset($token))->locale('nl'));
+    }
+
+    /** Accounts with access to at least one active environment; not a login-history metric. */
+    public function scopeWithEnvironmentAccess(Builder $query): Builder
+    {
+        return $query->where('users.is_active',true)->where(fn($q)=>$q
+            ->where('users.is_platform_admin',true)
+            ->orWhereHas('schools',fn($s)=>$s->where('schools.is_active',true)
+                ->where('school_user.is_active',true)->whereNull('school_user.dko3_hidden_at')));
     }
 
     public function isPlatformAdmin(): bool

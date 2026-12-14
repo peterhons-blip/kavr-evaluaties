@@ -26,6 +26,7 @@ class UserController extends Controller
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
             'school_status' => ['nullable', Rule::in(['current','all','active', 'inactive'])],
             'password' => ['nullable', Rule::in(['not_set', 'set', 'unknown'])],
+            'access' => ['nullable', Rule::in(['active'])],
             'per_page' => ['nullable', Rule::in(['20','50','100'])],
             'sort' => ['nullable', Rule::in(['name','role','platform','account','password'])],
             'direction' => ['nullable', Rule::in(['asc','desc'])],
@@ -37,6 +38,7 @@ class UserController extends Controller
         $statusFilter = $filters['status'] ?? '';
         $schoolStatusFilter = $filters['school_status'] ?? 'current';
         $passwordFilter = $filters['password'] ?? '';
+        $accessFilter = $filters['access'] ?? '';
         $perPage = (int)($filters['per_page'] ?? 20);
         $sort = $filters['sort'] ?? '';
         $direction = $filters['direction'] ?? 'asc';
@@ -44,6 +46,7 @@ class UserController extends Controller
         // Combineer school en rol op DEZELFDE koppeling, zodat rollen van
         // een tweede school geen foutieve matches opleveren.
         $users = User::query()
+            ->when($accessFilter==='active',fn($q)=>$q->withEnvironmentAccess())
             ->with(['schools' => fn ($q) => $q->select('schools.id', 'schools.name')])
             ->when($search !== '', function ($query) use ($search) {
                 $term = '%' . addcslashes($search, '%_\\\\') . '%';
@@ -131,7 +134,7 @@ class UserController extends Controller
         }
 
         return view('platform.users.index', compact(
-            'users', 'search', 'schoolId', 'roleFilter', 'statusFilter', 'schoolStatusFilter', 'passwordFilter', 'perPage', 'schools', 'roles', 'sort', 'direction'
+            'users', 'search', 'schoolId', 'roleFilter', 'statusFilter', 'schoolStatusFilter', 'passwordFilter', 'accessFilter', 'perPage', 'schools', 'roles', 'sort', 'direction'
         ));
     }
 

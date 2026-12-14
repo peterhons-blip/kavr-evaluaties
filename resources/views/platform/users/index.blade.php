@@ -82,6 +82,10 @@
             </select>
         </label>
 
+        <label class="um-field">
+            <span>Toegang tot Artelynx</span>
+            <select name="access" id="um-access"><option value="">Alle accounts</option><option value="active" @selected($accessFilter==='active')>Actieve toegang</option></select>
+        </label>
         <label class="um-field um-field-password">
             <span>Wachtwoord</span>
             <select name="password" id="um-password">
@@ -338,6 +342,7 @@
         role.value = '';
         form.querySelector('#um-status').value = '';
         form.querySelector('#um-school-status').value = '';
+        form.querySelector('#um-access').value = '';
         form.querySelector('#um-password').value = '';
         form.querySelector('#um-per-page').value = '20';
         form.querySelector('input[name=sort]').value = '';

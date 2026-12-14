@@ -18,7 +18,7 @@ class DashboardController extends Controller
             'schools_total'=>School::count(),
             'schools_active'=>School::where('is_active',true)->count(),
             'users_total'=>User::count(),
-            'users_active'=>User::where('is_active',true)->count(),
+            'users_active'=>User::withEnvironmentAccess()->count(),
             'students_active'=>Student::where('is_active',true)->whereIn('school_id',clone $activeSchools)->count(),
             'locations_total'=>SchoolLocation::whereIn('school_id',clone $activeSchools)->where('is_active',true)->count(),
         ];

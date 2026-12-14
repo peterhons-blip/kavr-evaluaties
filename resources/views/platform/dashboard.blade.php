@@ -16,7 +16,7 @@
 <div class="ad-section"><h2>Artelynx in cijfers</h2><small>Actuele stamgegevens</small></div>
 <div class="ad-metrics">
     <a class="ad-metric" href="{{ route('platform.schools.index') }}"><small>Academies</small><strong>{{ $fmt($stats['schools_active']) }}</strong><span>Actieve scholen</span><small>{{ $fmt($stats['schools_total']) }} geregistreerd · {{ $fmt($stats['schools_total']-$stats['schools_active']) }} inactief</small></a>
-    <a class="ad-metric" href="{{ route('platform.users.index') }}"><small>Accounts</small><strong>{{ $fmt($stats['users_active']) }}</strong><span>Actieve gebruikers</span><small>{{ $fmt($stats['users_total']) }} globale accounts</small></a>
+    <a class="ad-metric" href="{{ route('platform.users.index',['access'=>'active']) }}"><small>Accounts</small><strong>{{ $fmt($stats['users_active']) }}</strong><span>Gebruikers met actieve toegang</span><small>{{ $fmt($stats['users_total']) }} geregistreerd · {{ $fmt($stats['users_total']-$stats['users_active']) }} zonder actieve toegang</small></a>
     <a class="ad-metric" href="{{ route('platform.students.index') }}"><small>Leerlingen</small><strong>{{ $fmt($stats['students_active']) }}</strong><span>Actieve leerlingendossiers</span><small>In actieve academies, niet ontdubbeld tussen scholen</small></a>
     <div class="ad-metric"><small>Locaties</small><strong>{{ $fmt($stats['locations_total']) }}</strong><span>Actieve vestigingsplaatsen</span><small>In actieve academies</small></div>
     <a class="ad-metric" href="{{ route('platform.audit.logins') }}"><small>Gebruik · laatste 7 dagen</small><strong>{{ $fmt($stats['users_7d']) }}</strong><span>Aangemelde gebruikers</span><small>{{ $fmt($stats['logins_7d']) }} geslaagde aanmeldingen</small></a>
@@ -28,11 +28,11 @@
             @forelse($recentSchools as $school)
                 <tr><td><strong>{{ $school->name }}</strong><small>{{ $school->code }}</small></td>
                     <td class="{{ $school->is_active?'ad-good':'ad-warn' }}">{{ $school->is_active?'Actief':'Inactief' }}</td>
-                    <td>{{ $fmt($school->active_students_count) }}</td><td>{{ $fmt($school->active_members_count) }}</td><td>{{ $fmt($school->active_locations_count) }}</td>
+                    <td>{{ $fmt($school->active_students_count) }}</td><td>{{ $school->is_active?$fmt($school->active_members_count):'—' }}</td><td>{{ $fmt($school->active_locations_count) }}</td>
                     <td><a class="ad-link" href="{{ route('platform.schools.edit',$school) }}">Beheren</a> <a class="ad-link" href="{{ route('platform.data-quality.index',['school_id'=>$school->id]) }}">Gegevenscontrole</a></td></tr>
             @empty<tr><td colspan="6" class="ad-empty">Nog geen academies geregistreerd.</td></tr>@endforelse
         </tbody></table></div>
-        <p>De aantallen per academie zijn actuele dossier- en schoolkoppelingstatistieken, niet beperkt tot één schooljaar.</p>
+        <p>De aantallen per academie zijn actuele dossier- en schoolkoppelingstatistieken, niet beperkt tot één schooljaar. Een inactieve academie verleent geen schooltoegang. De accounttegel telt unieke gebruikers met toegang tot een actieve academie of Platformbeheer, ook als zij hun wachtwoord nog moeten instellen.</p>
     </section>
     <section class="ad-panel ad-wide">
         <div class="ad-head"><div><h2>Onderwijsgegevens per academie</h2><p>Meest recente geregistreerde schooljaar per actieve academie uit het overzicht hierboven.</p></div></div>
