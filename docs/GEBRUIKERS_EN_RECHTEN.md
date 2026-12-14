@@ -124,3 +124,5 @@ Personeelsleden kunnen met users.manage of platformbeheer per expliciete school 
 Volledige DKO3-uitstroom: teacher, administration, coordinator, director en eerder DKO3-beheerde schoolkoppelingen vallen in scope; platformadmins en overige handmatige niet-personeelskoppelingen niet. Preview en commit hanteren exact dezelfde lijst. Geen wijziging van globale accountstatus of andere academies.
 
 Dashboardstatistiek actieve toegang: actief globaal account met platformbeheerrechten of minstens één actieve niet-gearchiveerde koppeling aan een actieve academie, één keer geteld per account. Dit is geen telling van daadwerkelijke aanmeldingen of ingestelde wachtwoorden. User::withEnvironmentAccess wordt ook in het platformoverzicht gebruikt.
+
+Leerplankaders: dezelfde bestaande lees-/schrijfrechten als losse doelen (groups.view voor lezen, groups.manage of school.settings voor schrijven, platformbeheer met gekozen school). Alle objecten schoolgebonden; publicatie vergrendelt inhoud en schooljaarkoppeling kan niet overschreven worden. Geen nieuwe leerling- of evaluatierechten.

@@ -187,4 +187,47 @@ class LearningGoalsAdministrationTest extends TestCase
         $this->actingAs($platform)->get(route('platform.education.goals',$filters+['school_id'=>$school->id]))
             ->assertOk()->assertSee('Je speelt muziek.')->assertDontSee('Je vertelt verhalen.')->assertDontSee('Verborgen doel');
     }
+
+    public function test_versioned_curriculum_preserves_many_to_many_references_and_tenant_scope(): void
+    {
+        $school=$this->academy('CURRICULUM-A');$other=$this->academy('CURRICULUM-B');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $foreign=EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        $comp=CoreCompetency::create(['school_id'=>$school->id,'code'=>'1.0','name'=>'Gedrevenheid','is_active'=>true]);
+        $admin=$this->administrator($school);$this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
+        $prefix='school.education.goals.curriculum';
+        $this->get(route($prefix))->assertOk()->assertSee('Leerplankaders en rapportzinnen');
+        $data=['education_domain_id'=>$domain->id,'framework'=>'GO!','version_label'=>'2026'];
+        $this->post(route($prefix.'.store'),array_replace($data,['education_domain_id'=>$foreign->id]))->assertNotFound();
+        $this->post(route($prefix.'.store'),$data)->assertSessionHasNoErrors();
+        $version=\Illuminate\Support\Facades\DB::table('curriculum_versions')->value('id');
+        $this->post(route($prefix.'.tracks',['version'=>$version]),['grade_code'=>'4','name'=>'Creërend Muzikant','expected_objectives'=>2])->assertSessionHasNoErrors();
+        $this->post(route($prefix.'.tracks',['version'=>$version]),['grade_code'=>'4','name'=>'Vertolkend Muzikant','expected_objectives'=>2])->assertSessionHasNoErrors();
+        $tracks=\Illuminate\Support\Facades\DB::table('curriculum_tracks')->orderBy('id')->pluck('id');
+        foreach($tracks as $track){
+            $url=route($prefix.'.paste',['version'=>$version,'track'=>$track]);
+            $payload=['core_competency_id'=>$comp->id,'kind'=>'objectives','text'=>"1 toont aandacht.\n2 toont nieuwsgierigheid."];
+            $this->post($url,$payload)->assertSessionHasNoErrors();
+            $this->post($url,$payload)->assertSessionHasNoErrors();
+            $this->post($url,['core_competency_id'=>$comp->id,'kind'=>'sentences','text'=>"1. Je luistert en kijkt. (1, 2)\n2. Fout. (99)"])->assertSessionHasErrors('text');
+            $this->assertSame(0,\Illuminate\Support\Facades\DB::table('curriculum_sentences')->where('curriculum_track_id',$track)->count());
+            $this->post($url,['core_competency_id'=>$comp->id,'kind'=>'sentences','text'=>"1. Je luistert en kijkt. (1, 2)\n2. Je blijft nieuwsgierig. (2)"])->assertSessionHasNoErrors();
+        }
+        $this->assertDatabaseCount('curriculum_objectives',4);
+        $this->assertDatabaseCount('curriculum_sentences',4);
+        $this->assertDatabaseCount('curriculum_sentence_objectives',6);
+        $this->get(route($prefix,['version_id'=>$version,'track_id'=>$tracks[0]]))->assertOk()->assertSee('Creërend Muzikant')->assertSee('Vertolkend Muzikant')->assertSee('Doelen: 1, 2');
+        $this->post(route($prefix.'.year',['version'=>$version]),['school_year'=>'2026-2027','confirm'=>1])->assertSessionHasErrors('version');
+        $this->post(route($prefix.'.publish',['version'=>$version]),['confirm'=>1])->assertSessionHasNoErrors();
+        $this->post(route($prefix.'.paste',['version'=>$version,'track'=>$tracks[0]]),['core_competency_id'=>$comp->id,'kind'=>'objectives','text'=>'1 gewijzigd.'])->assertSessionHasErrors('version');
+        $this->post(route($prefix.'.year',['version'=>$version]),['school_year'=>'2026-2027','confirm'=>1])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('curriculum_school_years',['school_id'=>$school->id,'school_year'=>'2026-2027','curriculum_version_id'=>$version]);
+        $teacher=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
+        $teacher->schools()->attach($school->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($teacher)->post(route($prefix.'.store'),$data)->assertForbidden();
+        $this->actingAs($this->administrator($other))->withSession(['active_school_id'=>$other->id])->get(route($prefix,['version_id'=>$version]))->assertNotFound();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.education.goals.curriculum',['school_id'=>$school->id,'version_id'=>$version]))->assertOk()->assertSee('Gepubliceerd');
+        $this->get(route('platform.education.goals.curriculum',['school_id'=>$other->id,'version_id'=>$version]))->assertNotFound();
+    }
 }

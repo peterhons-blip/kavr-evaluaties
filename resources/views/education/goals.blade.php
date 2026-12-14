@@ -32,6 +32,11 @@
 @endif
 
 <div class="card lg-section">
+    <div class="lg-heading"><div><h2>Leerplankaders en rapportzinnen</h2><p>Beheer officiële genummerde leerplandoelen, gekoppelde rapportzinnen en versies per domein en graadtraject. Gebruik dit voor de nieuwe GO!- en OVSG-leerplannen. De bestaande losse leerdoelen blijven hieronder behouden.</p></div>
+        <a class="btn" href="{{ route($platform?'platform.education.goals.curriculum':'school.education.goals.curriculum',$platform?['school_id'=>$school->id]:[]) }}">Leerplankaders beheren</a></div>
+</div>
+
+<div class="card lg-section">
     <div class="lg-heading">
         <div>
             <h2>Kerncompetenties</h2>

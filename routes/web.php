@@ -95,6 +95,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
         // DKO-onderwijsaanbod: domeinen en vakken binnen de actieve school.
         Route::get('/school/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'index'])->name('school.education.goals');
+        Route::get('/school/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'index'])->name('school.education.goals.curriculum');
+        Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'storeVersion'])->name('school.education.goals.curriculum.store');
+        Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten', [\App\Http\Controllers\CurriculumController::class, 'storeTrack'])->whereNumber('version')->name('school.education.goals.curriculum.tracks');
+        Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten/{track}/plakken', [\App\Http\Controllers\CurriculumController::class, 'paste'])->whereNumber(['version','track'])->name('school.education.goals.curriculum.paste');
+        Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen/{version}/publiceren', [\App\Http\Controllers\CurriculumController::class, 'publish'])->whereNumber('version')->name('school.education.goals.curriculum.publish');
+        Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen/{version}/schooljaar', [\App\Http\Controllers\CurriculumController::class, 'assignYear'])->whereNumber('version')->name('school.education.goals.curriculum.year');
         Route::post('/school/onderwijsaanbod/kerncompetenties', [LearningGoalController::class, 'storeCompetency'])->name('school.education.competencies.store');
         Route::put('/school/onderwijsaanbod/kerncompetenties/{competency}', [LearningGoalController::class, 'updateCompetency'])->name('school.education.competencies.update');
         Route::post('/school/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'storeGoal'])->name('school.education.goals.store');
@@ -234,6 +240,12 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
 
         // Platformbeheer: hetzelfde schoolgebonden onderwijsaanbod met academiekeuze.
         Route::get('/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'index'])->name('education.goals');
+        Route::get('/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'index'])->name('education.goals.curriculum');
+        Route::post('/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'storeVersion'])->name('education.goals.curriculum.store');
+        Route::post('/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten', [\App\Http\Controllers\CurriculumController::class, 'storeTrack'])->whereNumber('version')->name('education.goals.curriculum.tracks');
+        Route::post('/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten/{track}/plakken', [\App\Http\Controllers\CurriculumController::class, 'paste'])->whereNumber(['version','track'])->name('education.goals.curriculum.paste');
+        Route::post('/onderwijsaanbod/leerdoelen/leerplannen/{version}/publiceren', [\App\Http\Controllers\CurriculumController::class, 'publish'])->whereNumber('version')->name('education.goals.curriculum.publish');
+        Route::post('/onderwijsaanbod/leerdoelen/leerplannen/{version}/schooljaar', [\App\Http\Controllers\CurriculumController::class, 'assignYear'])->whereNumber('version')->name('education.goals.curriculum.year');
         Route::post('/onderwijsaanbod/kerncompetenties', [LearningGoalController::class, 'storeCompetency'])->name('education.competencies.store');
         Route::put('/onderwijsaanbod/kerncompetenties/{competency}', [LearningGoalController::class, 'updateCompetency'])->name('education.competencies.update');
         Route::post('/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'storeGoal'])->name('education.goals.store');

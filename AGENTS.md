@@ -186,3 +186,7 @@ Expliciete nieuwe functionele regel: een leerkracht met students.view en minsten
 ## DKO3-personeelsidentiteit
 
 KA-VR verplicht schooldomein ka-vr.be; andere scholen optioneel eigen voorkeursdomein. Raadpleeg alle e-mailkolommen, kies bij twijfel expliciet. Bewaar alleen gekozen loginadres en schoolgebonden stamboeknummer (nooit rijksregisternummer), geen privé-adressen/bankgegevens. Gebruik Dko3TeacherIdentityPlan voor preview en commit onder schoollock, behoud account-ID, blokkeer dubbelzinnige identiteit en globale adreswijzigingen bij meerdere scholen/platformadmin. Gegenereerde mailbox nooit als geverifieerd beschouwen.
+
+## Leerplankaders en rapportzinnen
+
+Gebruik curriculum_versions/tracks/objectives/sentences/pivot, schoolgebonden. Doelnummer uniek per traject; rapportzinnummer per competentie/traject. CM/VM is een leerplantraject, niet muziekstijl. Gepubliceerde inhoud en vastgelegde schooljaarkoppelingen nooit overschrijven; nieuwe versie maken. Leerlinggebonden doelopvolging en keuze van traject nog niet geïmplementeerd; toekomstige evaluaties moeten de juiste gepubliceerde versie/traject expliciet vastleggen en afzonderlijk aangeboden/bereikt registreren. Legacy learning_goals intact.
