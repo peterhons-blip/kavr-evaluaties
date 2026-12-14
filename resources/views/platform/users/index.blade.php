@@ -74,9 +74,9 @@
         <label class="um-field">
             <span>Schoolstatus</span>
             <select name="school_status" id="um-school-status">
+                <option value="">Standaard (huidig per academie)</option>
                 <option value="current" @selected($schoolStatusFilter==='current')>Huidige personeelsleden</option>
                 <option value="all" @selected($schoolStatusFilter==='all')>Inclusief gearchiveerden</option>
-                <option value="">Alle schoolstatussen</option>
                 <option value="active" @selected($schoolStatusFilter === 'active')>Actief</option>
                 <option value="inactive" @selected($schoolStatusFilter === 'inactive')>Inactief (ook niet meer in DKO3)</option>
             </select>
@@ -337,6 +337,7 @@
         school.value = '';
         role.value = '';
         form.querySelector('#um-status').value = '';
+        form.querySelector('#um-school-status').value = '';
         form.querySelector('#um-password').value = '';
         form.querySelector('#um-per-page').value = '20';
         form.querySelector('input[name=sort]').value = '';
