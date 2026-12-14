@@ -293,7 +293,7 @@ final class Dko3TeacherSpreadsheet
                 if(isset($seen[$email])){$errors[]='Rij '.($i+1).': dubbel account-e-mailadres '.$email.'.';continue;}
                 $seen[$email]=true;$options=[$email];
             }
-            $details[]=['line'=>$i+1,'staff_number'=>$number?:null,'source_emails'=>$sourceEmails,'email_options'=>$options,'suggested_email'=>$suggested,'email_review'=>$review,'notice'=>$notice];
+            $details[]=['line'=>$i+1,'staff_number'=>$number!==''?$number:null,'source_emails'=>$sourceEmails,'email_options'=>$options,'suggested_email'=>$suggested,'email_review'=>$review,'notice'=>$notice];
             $out[] = [
                 'first_name' => mb_substr($first, 0, 100),
                 'last_name' => mb_substr($last, 0, 100),

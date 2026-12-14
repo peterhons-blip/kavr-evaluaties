@@ -38,7 +38,7 @@ final class Dko3TeacherIdentityPlan
         $used=[];$plan=[];
         foreach($rows as $row){
             $number=$row['staff_number'];
-            $numberMember=$number?$members->firstWhere('dko3_staff_number',$number):null;
+            $numberMember=$number!==null?$members->first(fn($member)=>$member->dko3_staff_number===$number):null;
             $byNumber=$numberMember?$schoolUsers->get($numberMember->user_id):null;
             $actual=User::whereIn(DB::raw('LOWER(email)'),$domain?$row['source_emails']:[$row['email']])->get();
             $candidate=null;$reason='Nieuw account';$nameOnly=false;
@@ -56,14 +56,16 @@ final class Dko3TeacherIdentityPlan
                 if($same->count()===1){$candidate=$same->first();$reason='Zelfde naam in deze academie; bevestiging vereist';$nameOnly=true;}
             }
             $member=$candidate?$members->get($candidate->id):null;
-            if($number && $member?->dko3_staff_number && $number!==$member->dko3_staff_number)
+            if($number!==null && $member?->dko3_staff_number!==null && $number!==$member->dko3_staff_number)
                 self::fail($row,'Het bestaande account heeft een ander stamboeknummer.');
             if($candidate && isset($used[$candidate->id]))self::fail($row,'Twee exportregels verwijzen naar hetzelfde account.');
             if($candidate)$used[$candidate->id]=true;
             $old=$candidate?mb_strtolower($candidate->email):null;
             $options=$row['email_options'];
             // A previously confirmed school address can be retained if absent in this export.
-            if($domain && $old && str_ends_with($old,'@'.$domain) && $row['email_review'] && !in_array($old,$options,true))$options[]=$old;
+            $missingSchoolAddress=$domain && !collect($row['source_emails'])->contains(fn($email)=>str_ends_with($email,'@'.$domain));
+            $existingSchoolAddress=$missingSchoolAddress && $old && str_ends_with($old,'@'.$domain);
+            if($existingSchoolAddress && !in_array($old,$options,true))$options[]=$old;
             $otherSchools=$candidate?$candidate->schools()->where('schools.id','!=',$school->id)->count():0;
             $blockedChanges=$candidate && ($otherSchools>0 || $candidate->is_platform_admin);
             $unavailable=[];
@@ -73,7 +75,7 @@ final class Dko3TeacherIdentityPlan
             }
             $options=array_values(array_diff($options,$unavailable));
             if(!$options)self::fail($row,'Geen veilig beschikbaar e-mailadres. Een bestaand account of andere schoolkoppeling verhindert de wijziging; controleer dit handmatig.');
-            $default=$row['email'];
+            $default=$existingSchoolAddress?$old:$row['email'];
             if(!in_array($default,$options,true))$default='';
             // If several school addresses lack a clear match, the administrator must choose.
             $review=$row['email_review'] || $nameOnly || ($candidate && $default!==$old) || count($unavailable)>0 || $default==='';

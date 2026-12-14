@@ -26,13 +26,13 @@ class Dko3TeacherImportController extends Controller
         return view('platform.users.import', compact('schools'));
     }
 
-    public function preview(Request $request): View|RedirectResponse
+    public function preview(Request $request): \Illuminate\Http\Response|RedirectResponse
     {
         $data = $request->validate([
             'school_id' => ['required','integer','exists:schools,id'],
             'mode' => ['required', \Illuminate\Validation\Rule::in(['update_only', 'full'])],
             'file' => ['required','file','max:5120','mimes:xlsx,csv,txt'],
-            'preferred_domain'=>['nullable','string','max:253','regex:/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/iD'],
+            'preferred_domain'=>['nullable','string','max:253','regex:/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/iD'],
         ]);
         $school = School::findOrFail($data['school_id']);
         abort_unless($school->is_active,403);
@@ -96,13 +96,13 @@ class Dko3TeacherImportController extends Controller
         return $snapshot;
     }
 
-    private function renderPreview(School $school,array $preview,string $token,string $mode,?string $domain): View
+    private function renderPreview(School $school,array $preview,string $token,string $mode,?string $domain): \Illuminate\Http\Response
     {
         $rows=$preview['plan'];$stats=$preview['stats'];$missing=$preview['missing'];
-        return view('platform.users.import-preview',compact('school','stats','rows','missing','token','mode','domain'));
+        return response()->view('platform.users.import-preview',compact('school','stats','rows','missing','token','mode','domain'))->header('Cache-Control','private, no-store');
     }
 
-    public function review(Request $request): View|RedirectResponse
+    public function review(Request $request): \Illuminate\Http\Response|RedirectResponse
     {
         $token=(string)$request->session()->get('dko3_import_token','');
         $snapshot=$this->snapshot($request,$token);
@@ -191,7 +191,7 @@ class Dko3TeacherImportController extends Controller
                     : 'teacher';
 
                 $profile = [];
-                if($item['staff_number'])$profile['dko3_staff_number']=$item['staff_number'];
+                if($item['staff_number']!==null)$profile['dko3_staff_number']=$item['staff_number'];
                 foreach ([
                     'dko3_roles', 'dko3_active_assignments',
                     'dko3_subject_groups', 'dko3_locations', 'dko3_subjects',
