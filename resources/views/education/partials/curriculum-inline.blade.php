@@ -75,7 +75,10 @@
                     @forelse($official as $obj)
                         <div class="cu-line cu-objective" id="cu-objective-{{ $obj->id }}" tabindex="-1">
                             <span class="cu-num">{{ $obj->number }}</span><div>{{ $obj->description }}
-                            @unless($cuCovered->contains($obj->id))<small>Nog geen gekoppelde evaluatiezin</small>@endunless
+                            @php($linkedSentences=$report->filter(fn($sentence)=>$cu['links']->get($sentence->id,collect())->contains('curriculum_objective_id',$obj->id)))
+                            @if($linkedSentences->isEmpty())<small>Nog geen gekoppelde evaluatiezin</small>@else
+                                <small class="cu-refs">Evaluatiezinnen: @foreach($linkedSentences as $linked)<a href="#cu-sentence-{{ $linked->id }}" aria-label="Bekijk evaluatiezin {{ $linked->number }}">{{ $linked->number }}</a>@endforeach</small>
+                            @endif
                             </div>
                         </div>
                     @empty<p class="cu-empty">Nog geen officiële doelen.</p>@endforelse
@@ -84,7 +87,7 @@
                     <h4>Evaluatiezinnen</h4>
                     @forelse($report as $sentence)
                         @php($refs=$cu['links']->get($sentence->id,collect())->map(fn($link)=>$cuById->get($link->curriculum_objective_id))->filter()->sortBy('number'))
-                        <div class="cu-line"><span class="cu-num">{{ $sentence->number }}.</span><div>{{ $sentence->description }}
+                        <div class="cu-line cu-objective" id="cu-sentence-{{ $sentence->id }}" tabindex="-1"><span class="cu-num">{{ $sentence->number }}.</span><div>{{ $sentence->description }}
                             <small class="cu-refs">Doelen: {{ $refs->pluck('number')->implode(', ') }}
                                 @foreach($refs as $ref)<a data-cu-ref href="#cu-objective-{{ $ref->id }}" aria-label="Bekijk officieel doel {{ $ref->number }}">{{ $ref->number }}</a>@endforeach
                             </small>

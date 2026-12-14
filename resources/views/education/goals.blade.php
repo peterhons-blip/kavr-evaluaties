@@ -78,24 +78,24 @@
 <div class="card lg-section">
     <div class="lg-heading">
         <div><h2>Leerdoelen per domein en graad</h2><p>Kies domein en graad. Plak de officiële doelen en evaluatiezinnen per kerncompetentie.</p></div>
-        <span>{{ $goals->total() + $curriculum['reports']->count() }} evaluatiezinnen / losse doelen</span>
+        
     </div>
 
-    <div class="lg-nav-label">1. Domein <small>(aantallen over alle graden)</small></div>
+    <div class="lg-nav-label">1. Domein</div>
     <nav class="lg-grade-tabs lg-domain-tabs" aria-label="Leerdoelen per domein">
         @php($domainBase = ($platform ? ['school_id'=>$school->id] : []) + \Illuminate\Support\Arr::only($filters, ['q','competency','type','status','grade']))
-        <a class="{{ empty($filters['domain']) ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase) }}">Alle domeinen <small>{{ $domainCounts->sum() }}</small></a>
+        <a class="{{ empty($filters['domain']) ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase) }}">Alle domeinen</a>
         @foreach($domains as $domain)
-            <a class="{{ (string)($filters['domain'] ?? '') === (string)$domain->id ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase + ['domain'=>$domain->id]) }}">{{ $domain->name }} <small>{{ $domainCounts->get($domain->id,0) }}</small></a>
+            <a class="{{ (string)($filters['domain'] ?? '') === (string)$domain->id ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase + ['domain'=>$domain->id]) }}">{{ $domain->name }}</a>
         @endforeach
-        <a class="{{ ($filters['domain'] ?? '') === 'general' ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase + ['domain'=>'general']) }}">Domeinoverstijgend <small>{{ $domainCounts->get('general',0) }}</small></a>
+        <a class="{{ ($filters['domain'] ?? '') === 'general' ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $domainBase + ['domain'=>'general']) }}">Domeinoverstijgend</a>
     </nav>
-    <div class="lg-nav-label">2. Graad <small>(binnen gekozen domein)</small></div>
+    <div class="lg-nav-label">2. Graad</div>
     <nav class="lg-grade-tabs" aria-label="Leerdoelen per graad">
-        @php($gradeBase = ($platform ? ['school_id'=>$school->id] : []) + \Illuminate\Support\Arr::only($filters, ['q','competency','domain','type','status']))
-        <a class="{{ empty($filters['grade']) ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $gradeBase) }}">Alle <small>{{ $gradeCounts->sum() }}</small></a>
+        @php($gradeBase = ($platform ? ['school_id'=>$school->id] : []) + \Illuminate\Support\Arr::only($filters, ['q','competency','domain','type','status']) + ($curriculum['version']?['version_id'=>$curriculum['version']->id]:[]))
+        <a class="{{ empty($filters['grade']) ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $gradeBase) }}">Alle</a>
         @foreach($gradeLabels as $gradeKey=>$gradeLabel)
-            <a class="{{ (string)($filters['grade'] ?? '') === (string)$gradeKey ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $gradeBase + ['grade'=>$gradeKey]) }}">{{ $gradeLabel }} <small>{{ $gradeCounts->get($gradeKey,0) }}</small></a>
+            <a class="{{ (string)($filters['grade'] ?? '') === (string)$gradeKey ? 'lg-grade-selected' : '' }}" href="{{ route($platform ? 'platform.education.goals' : 'school.education.goals', $gradeBase + ['grade'=>$gradeKey]) }}">{{ $gradeLabel }}</a>
         @endforeach
     </nav>
 
