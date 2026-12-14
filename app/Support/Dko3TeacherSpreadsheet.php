@@ -170,7 +170,7 @@ final class Dko3TeacherSpreadsheet
             'full_name' => ['naam', 'volledige naam'],
             'first_name' => ['voornaam', 'firstname', 'first name', 'roepnaam'],
             'last_name' => ['familienaam', 'achternaam', 'lastname', 'last name'],
-            'email' => ['e-mailadres account', 'email account', 'email', 'e mail', 'emailadres', 'e mailadres', 'mailadres', 'mail'],
+            'email' => ['e-mailadres account', 'email account', 'account e-mail', 'account e-mailadres', 'email', 'e mail', 'emailadres', 'e mailadres', 'mailadres', 'mail'],
             'transactional_emails' => [
                 'e-mailadressen transactioneel (gescheiden door komma)',
                 'e-mailadressen transactioneel (gescheiden door puntkomma)',
@@ -221,7 +221,7 @@ final class Dko3TeacherSpreadsheet
         $emailColumns=[];
         foreach($rows[$headerLine] as $column=>$header){
             $key=self::key((string)$header);
-            if(str_starts_with($key,'email') || in_array($key,['mail','mailadres'],true))$emailColumns[]=$column;
+            if(str_starts_with($key,'email') || str_starts_with($key,'accountemail') || in_array($key,['mail','mailadres'],true))$emailColumns[]=$column;
         }
         foreach (array_slice($rows, $headerLine + 1, null, true) as $i => $row) {
             $value = static fn (string $field) => isset($headers[$field])

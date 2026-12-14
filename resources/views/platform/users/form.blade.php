@@ -92,6 +92,13 @@
         <button class="btn" type="submit">Personeelslid opslaan</button>
     </div>
 </form>
+@if($user->exists && !$user->is(auth()->user()) && !$user->is_platform_admin && $user->schools->isNotEmpty())
+<div class="card uf-card"><h2>Personeelslid verwijderen uit een academie</h2><p class="uf-help">Verwijdering archiveert uitsluitend de gekozen schoolkoppeling. Andere academies, lesgegevens en historiek blijven behouden.</p>
+@foreach($user->schools as $academy)
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e1e8ee"><span>{{ $academy->name }}</span>
+    @include('partials.staff-archive-action',['person'=>$user,'academy'=>$academy,'archived'=>(bool)$academy->pivot->dko3_hidden_at,'platformArchive'=>true])</div>
+@endforeach
+</div>@endif
 @endsection
 @push('styles')
 <style>

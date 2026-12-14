@@ -78,6 +78,12 @@
         </form>
     </div>
 </div>
+@if(!$member->is(auth()->user()) && !$member->is_platform_admin)
+<div class="card pe-card pe-container">
+    <h2>Personeelslid verwijderen</h2><p>Verwijdert de medewerker uit de huidige personeelslijst van {{ $school->name }} en schakelt de schooltoegang uit. Lesopdrachten en historiek blijven bewaard.</p>
+    @include('partials.staff-archive-action',['person'=>$member,'academy'=>$school,'archived'=>false,'platformArchive'=>false])
+</div>
+@endif
 @endsection
 @push('styles')
 <style>

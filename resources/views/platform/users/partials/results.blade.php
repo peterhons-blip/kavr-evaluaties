@@ -34,7 +34,7 @@
                                 <strong>{{ $school->name }}</strong>
                                 <span>{{ $displayRole?->name ?? $school->pivot->role }}</span>
                                 @if($school->pivot->dko3_hidden_at)
-                                    <em>Niet meer in DKO3 (gearchiveerd)</em>
+                                    <em>{{ $school->pivot->staff_manually_archived_at?'Manueel verwijderd (gearchiveerd)':'Niet meer in DKO3 (gearchiveerd)' }}</em>
                                 @elseif(! $school->pivot->is_active)
                                     <em>Schoolkoppeling inactief</em>
                                 @endif
@@ -93,6 +93,13 @@
                             <a class="btn btn-secondary" href="{{ route('platform.users.edit', $user) }}">Bewerken</a>
                             @if($user->schools->isNotEmpty())
                                 <a class="btn btn-secondary" href="{{ route('platform.staff-teaching.show',['user'=>$user->id]+($selectedMembership?['school_id'=>$selectedMembership->id]:[])) }}">Lesopdracht</a>
+                            @endif
+                            @if(!$user->is(auth()->user()) && !$user->is_platform_admin)
+                                @if($selectedMembership)
+                                    @include('partials.staff-archive-action',['person'=>$user,'academy'=>$selectedMembership,'archived'=>(bool)$selectedMembership->pivot->dko3_hidden_at,'platformArchive'=>true])
+                                @elseif($user->schools->count()===1)
+                                    @include('partials.staff-archive-action',['person'=>$user,'academy'=>$user->schools->first(),'archived'=>(bool)$user->schools->first()->pivot->dko3_hidden_at,'platformArchive'=>true])
+                                @endif
                             @endif
                             <form method="POST" action="{{ route('platform.users.setup-link', $user) }}"
                                   onsubmit="return confirm('Een beveiligde instellink versturen?');">

@@ -24,7 +24,7 @@ class UserController extends Controller
             'school_id' => ['nullable', 'integer', 'exists:schools,id'],
             'role' => ['nullable', 'string', 'max:30'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
-            'school_status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'school_status' => ['nullable', Rule::in(['current','all','active', 'inactive'])],
             'password' => ['nullable', Rule::in(['not_set', 'set', 'unknown'])],
             'per_page' => ['nullable', Rule::in(['20','50','100'])],
             'sort' => ['nullable', Rule::in(['name','role','platform','account','password'])],
@@ -35,7 +35,7 @@ class UserController extends Controller
         $schoolId = isset($filters['school_id']) ? (int) $filters['school_id'] : null;
         $roleFilter = $filters['role'] ?? '';
         $statusFilter = $filters['status'] ?? '';
-        $schoolStatusFilter = $filters['school_status'] ?? '';
+        $schoolStatusFilter = $filters['school_status'] ?? ($schoolId!==null?'current':'');
         $passwordFilter = $filters['password'] ?? '';
         $perPage = (int)($filters['per_page'] ?? 20);
         $sort = $filters['sort'] ?? '';
@@ -62,9 +62,8 @@ class UserController extends Controller
                     if ($roleFilter !== '') {
                         $membership->where('school_user.role', $roleFilter);
                     }
-                    if ($schoolStatusFilter !== '') {
-                        $membership->where('school_user.is_active', $schoolStatusFilter === 'active');
-                    }
+                    if(in_array($schoolStatusFilter,['current','active'],true))$membership->whereNull('school_user.dko3_hidden_at');
+                    if(in_array($schoolStatusFilter,['active','inactive'],true))$membership->where('school_user.is_active',$schoolStatusFilter==='active');
                 });
             })
             ->when($statusFilter !== '', fn ($query) => $query->where('is_active', $statusFilter === 'active'))
@@ -316,6 +315,9 @@ class UserController extends Controller
                     $sync[(int) $schoolId][$field] = $membership[$field];
                 }
             }
+        }
+        foreach($user->schools()->wherePivotNotNull('dko3_hidden_at')->get() as $archived){
+            $sync[$archived->id]=['role'=>$archived->pivot->role,'is_active'=>false];
         }
         $user->schools()->sync($sync);
     }

@@ -407,6 +407,39 @@ class Dko3TeacherImportTest extends TestCase
         $this->assertDatabaseMissing('users',['email'=>'noor.voorbeeld@ka-vr.be']);
     }
 
+    public function test_staff_archive_is_school_scoped_reversible_and_preserves_identity(): void
+    {
+        $a=$this->school('KA-VR');$b=$this->school('OTHER');
+        $admin=User::factory()->create(['is_platform_admin'=>false,'is_active'=>true]);
+        $person=User::factory()->create(['first_name'=>'Noor','last_name'=>'Voorbeeld','email'=>'noor.voorbeeld@ka-vr.be','is_active'=>true]);
+        $admin->schools()->attach($a->id,['role'=>'school_admin','is_active'=>true]);
+        foreach([$a,$b] as $school)$person->schools()->attach($school->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($admin)->withSession(['active_school_id'=>$a->id]);
+        $this->get(route('school.members.index'))->assertOk()->assertSee('Verwijderen');
+        $url=route('school.members.archive',$person);
+        $this->post($url)->assertSessionHasErrors('confirm');
+        $this->post($url,['confirm'=>1])->assertRedirect(route('school.members.index'));
+        $this->assertDatabaseHas('school_user',['school_id'=>$a->id,'user_id'=>$person->id,'is_active'=>false]);
+        $this->assertNotNull(\Illuminate\Support\Facades\DB::table('school_user')->where('school_id',$a->id)->where('user_id',$person->id)->value('staff_manually_archived_at'));
+        $this->assertDatabaseHas('school_user',['school_id'=>$b->id,'user_id'=>$person->id,'is_active'=>true,'dko3_hidden_at'=>null]);
+        $this->assertTrue($person->fresh()->is_active);
+        $this->get(route('school.members.index'))->assertOk()->assertDontSee('noor.voorbeeld@ka-vr.be');
+        $this->get(route('school.members.index',['status'=>'inactive']))->assertOk()->assertSee('Manueel verwijderd (gearchiveerd)')->assertSee('Herstellen');
+        $this->post(route('school.members.restore',$person),['confirm'=>1])->assertRedirect();
+        $this->assertDatabaseHas('school_user',['school_id'=>$a->id,'user_id'=>$person->id,'is_active'=>true,'dko3_hidden_at'=>null,'staff_manually_archived_at'=>null]);
+        $this->post(route('school.members.archive',$admin),['confirm'=>1])->assertSessionHasErrors('user');
+        $outsider=User::factory()->create(['is_active'=>true]);
+        $b->users()->attach($outsider->id,['role'=>'teacher','is_active'=>true]);
+        $this->post(route('school.members.archive',$outsider),['confirm'=>1])->assertNotFound();
+        $platform=User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);
+        $this->actingAs($platform)->post(route('platform.users.archive',['user'=>$person->id,'school_id'=>$a->id]),['confirm'=>1])->assertRedirect(route('platform.users.index',['school_id'=>$a->id]));
+        $this->get(route('platform.users.index',['school_id'=>$a->id]))->assertOk()->assertDontSee('noor.voorbeeld@ka-vr.be');
+        $this->get(route('platform.users.index',['school_id'=>$a->id,'school_status'=>'inactive']))->assertOk()->assertSee('Manueel verwijderd (gearchiveerd)');
+        $this->post(route('platform.users.import.preview'),['school_id'=>$a->id,'mode'=>'update_only','file'=>UploadedFile::fake()->createWithContent('dko3.csv',"naam;account e-mail;e-mailadressen transactioneel\nVoorbeeld, Noor;noor.voorbeeld@ka-vr.be;\n")])->assertOk();
+        $this->post(route('platform.users.import.commit'),['token'=>session('dko3_import_token'),'confirm'=>1])->assertRedirect(route('platform.users.index',['school_id'=>$a->id]));
+        $this->assertDatabaseHas('school_user',['school_id'=>$a->id,'user_id'=>$person->id,'is_active'=>true,'staff_manually_archived_at'=>null,'dko3_hidden_at'=>null]);
+    }
+
     public function test_bulk_deactivation_will_not_disable_the_current_administrator(): void
     {
         $admin = User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);

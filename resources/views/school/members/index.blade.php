@@ -17,7 +17,7 @@
     <form method="GET" action="{{ route('school.members.index') }}" class="sm-filter" id="sm-filter-form">
         <label class="sm-wide">Zoeken<input name="q" type="search" value="{{ $search }}" placeholder="Naam of e-mailadres"></label>
         <label>Schoolrol<select name="role"><option value="">Alle rollen</option>@foreach($roles as $role)<option value="{{ $role->slug }}" @selected($roleFilter===$role->slug)>{{ $role->name }}</option>@endforeach</select></label>
-        <label>Schoolstatus<select name="status"><option value="all" @selected($status==='all')>Alle statussen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option></select></label>
+        <label>Schoolstatus<select name="status"><option value="current" @selected($status==='current')>Huidige personeelsleden</option><option value="all" @selected($status==='all')>Alle statussen</option><option value="active" @selected($status==='active')>Actief</option><option value="inactive" @selected($status==='inactive')>Inactief</option></select></label>
         <label>Wachtwoord<select name="password"><option value="all" @selected($passwordFilter==='all')>Alle wachtwoordstatussen</option><option value="not_set" @selected($passwordFilter==='not_set')>Nog in te stellen</option><option value="set" @selected($passwordFilter==='set')>Ingesteld</option><option value="unknown" @selected($passwordFilter==='unknown')>Onbekend</option></select></label>
         <label>Aantal per pagina<select name="per_page"><option value="20" @selected($perPage===20)>20</option><option value="50" @selected($perPage===50)>50</option><option value="100" @selected($perPage===100)>100</option></select></label>
         <input type="hidden" name="sort" value="{{ $sort }}">
@@ -68,7 +68,7 @@
             <td>
                 <div class="sm-person">
                     <span class="sm-avatar">{{ mb_strtoupper(mb_substr($member->first_name ?: $member->name ?: 'G',0,1)) }}</span>
-                    <div><strong>{{ $member->full_name ?: $member->name }}</strong><small>{{ $member->email }}</small>@if($isFormerDko3)<small class="sm-exited">Niet meer in DKO3 (gearchiveerd)</small>@endif
+                    <div><strong>{{ $member->full_name ?: $member->name }}</strong><small>{{ $member->email }}</small>@if($isFormerDko3)<small class="sm-exited">{{ $member->pivot->staff_manually_archived_at?'Manueel verwijderd (gearchiveerd)':'Niet meer in DKO3 (gearchiveerd)' }}</small>@endif
                         @if(\App\Support\SchoolAccess::allows(auth()->user(),$school,'students.manage') && (\App\Support\SchoolAccess::allows(auth()->user(),$school,'groups.manage') || \App\Support\SchoolAccess::allows(auth()->user(),$school,'school.settings')))
                             <a class="sm-link" style="display:inline-block;margin-top:4px;text-decoration:none" href="{{ route('school.staff-teaching.show',['user'=>$member->id]) }}">Lesopdracht</a>
                         @endif
@@ -112,6 +112,9 @@
                     @else
                     <span class="sm-pill sm-off" title="Wordt bij een volgende DKO3-import opnieuw geactiveerd als de medewerker terug in het bestand staat.">Gearchiveerd</span>
                     @endunless
+                    @if(!$member->is(auth()->user()) && !$member->is_platform_admin)
+                        @include('partials.staff-archive-action',['person'=>$member,'academy'=>$school,'archived'=>$isFormerDko3,'platformArchive'=>false])
+                    @endif
                     <form method="POST" action="{{ route('school.members.setup-link',$member) }}" onsubmit="return confirm('Een beveiligde wachtwoordlink naar het e-mailadres van dit personeelslid sturen?');">
                         @csrf
                         <button class="sm-link" type="submit" @disabled(! $isAllowedToSend) title="{{ $isAllowedToSend ? 'Verstuur een beveiligde wachtwoordinstel- of resetlink' : 'Account of schoolkoppeling is inactief' }}">
@@ -241,7 +244,7 @@ results.addEventListener('change',event=>{
 });
 window.addEventListener('popstate',()=>{
   const params=new URLSearchParams(location.search);
-  const defaults={q:'',role:'',status:'all',password:'all',per_page:'20',sort:'name',direction:'asc'};
+  const defaults={q:'',role:'',status:'current',password:'all',per_page:'20',sort:'name',direction:'asc'};
   for(const [name,value] of Object.entries(defaults)){
     const field=filter.elements.namedItem(name);
     if(field)field.value=params.get(name)??value;

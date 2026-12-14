@@ -211,6 +211,7 @@ class Dko3TeacherImportController extends Controller
                         ->update([
                             'is_active' => true,
                             'dko3_hidden_at' => null,
+                            'staff_manually_archived_at'=>null,
                             'dko3_managed' => true,
                             'dko3_synced_at' => now(),
                             'updated_at' => now(),
@@ -222,6 +223,7 @@ class Dko3TeacherImportController extends Controller
                         'role' => $newSchoolRole,
                         'is_active' => true,
                         'dko3_hidden_at' => null,
+                            'staff_manually_archived_at'=>null,
                         'dko3_managed' => true,
                         'dko3_synced_at' => now(),
                         'created_at' => now(),

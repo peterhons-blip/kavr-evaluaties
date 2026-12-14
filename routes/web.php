@@ -193,6 +193,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->name('school.members.setup-link');
         Route::get('/school/gebruikers/{user}/bewerken', [MemberController::class, 'edit'])
             ->name('school.members.edit');
+        Route::post('/school/gebruikers/{user}/archiveren',[\App\Http\Controllers\StaffArchiveController::class,'archive'])->name('school.members.archive');
+        Route::post('/school/gebruikers/{user}/herstellen',[\App\Http\Controllers\StaffArchiveController::class,'restore'])->name('school.members.restore');
         Route::put('/school/gebruikers/{user}/gegevens', [MemberController::class, 'updateDetails'])
             ->name('school.members.details.update');
         Route::put('/school/gebruikers/{user}', [MemberController::class, 'update'])
@@ -344,6 +346,8 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::post('/users/{user}/archive',[\App\Http\Controllers\StaffArchiveController::class,'archive'])->name('users.archive');
+        Route::post('/users/{user}/restore',[\App\Http\Controllers\StaffArchiveController::class,'restore'])->name('users.restore');
         Route::post('/users/{user}/setup-link', [UserController::class, 'sendSetupLink'])->middleware('throttle:3,1')->name('users.setup-link');
 
         Route::get('/schools/{school}/users', [SchoolMemberController::class, 'index'])->name('schools.users.index');

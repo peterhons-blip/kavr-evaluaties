@@ -41,7 +41,7 @@ class MemberController extends Controller
         $filters = $request->validate([
             'q' => ['nullable','string','max:120'],
             'role' => ['nullable','string','max:30'],
-            'status' => ['nullable',Rule::in(['all','active','inactive'])],
+            'status' => ['nullable',Rule::in(['current','all','active','inactive'])],
             'password' => ['nullable',Rule::in(['all','not_set','set','unknown'])],
             'per_page' => ['nullable',Rule::in(['20','50','100'])],
             'sort' => ['nullable',Rule::in(['name','email','role','status','account','password'])],
@@ -49,7 +49,7 @@ class MemberController extends Controller
         ]);
         $search = trim($filters['q'] ?? '');
         $roleFilter = $filters['role'] ?? '';
-        $status = $filters['status'] ?? 'all';
+        $status = $filters['status'] ?? 'current';
         $passwordFilter = $filters['password'] ?? 'all';
         $perPage = (int) ($filters['per_page'] ?? 20);
         $sort = $filters['sort'] ?? 'name';
@@ -71,7 +71,9 @@ class MemberController extends Controller
                 });
             })
             ->when($roleFilter !== '', fn ($query) => $query->where('school_user.role', $roleFilter))
-            ->when($status !== 'all', fn ($query) => $query->where('school_user.is_active', $status === 'active'))
+            ->when($status === 'current',fn($query)=>$query->whereNull('school_user.dko3_hidden_at'))
+            ->when(in_array($status,['active','inactive'],true), fn ($query) => $query->where('school_user.is_active', $status === 'active'))
+            ->when($status==='active',fn($query)=>$query->whereNull('school_user.dko3_hidden_at'))
             ->when($passwordFilter === 'not_set', fn ($query) => $query->where('users.must_change_password', true))
             ->when($passwordFilter === 'set', fn ($query) => $query->whereNotNull('users.password_set_at')->where('users.must_change_password', false))
             ->when($passwordFilter === 'unknown', fn ($query) => $query->whereNull('users.password_set_at')->where('users.must_change_password', false))
@@ -349,7 +351,7 @@ class MemberController extends Controller
     public function update(Request $request, User $user): RedirectResponse
     {
         $school = $this->authorizeSchool($request, 'users.manage');
-        abort_unless($school->users()->where('users.id', $user->id)->exists(), 404);
+        abort_unless($school->users()->where('users.id', $user->id)->wherePivotNull('dko3_hidden_at')->exists(), 404);
 
         $data = $request->validate([
             'role' => ['required','string','max:30'],
