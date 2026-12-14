@@ -79,7 +79,9 @@ class LearningGoalController extends Controller
             ->orderBy('core_competency_id')
             ->orderByRaw("CASE grade_code WHEN '1' THEN 1 WHEN '2' THEN 2 WHEN '3' THEN 3 WHEN '4' THEN 4 WHEN 'S' THEN 5 WHEN 'C' THEN 6 ELSE 7 END")
             ->orderBy('sort_order')->orderBy('id')->paginate(50)->withQueryString();
+        $legacyReset=$this->canReset($request,$school)?$this->legacySnapshot($school):null;
         return view('education.goals', [
+            'legacyReset'=>$legacyReset,
             'layout'=>$this->isPlatform($request) ? 'layouts.platform' : 'layouts.school',
             'platform'=>$this->isPlatform($request),'school'=>$school,
             'competencies'=>$competencies,'domains'=>$domains,'subjects'=>$subjects,
@@ -95,6 +97,48 @@ class LearningGoalController extends Controller
                 ->when($filters['status'] !== 'all', fn ($q) => $q->where('is_active', $filters['status'] === 'active'))
                 ->selectRaw('education_domain_id, COUNT(*) AS total')->groupBy('education_domain_id')->get()->mapWithKeys(fn ($row) => [$row->education_domain_id ?? 'general' => (int)$row->total]),
         ]);
+    }
+
+    private function canReset(Request $request,School $school): bool
+    {
+        return $school->is_active && ($this->isPlatform($request)
+            || SchoolAccess::allows($request->user(),$school,'school.settings'));
+    }
+
+    private function legacySnapshot(School $school,bool $lock=false): array
+    {
+        $query=DB::table('learning_goals')->where('school_id',$school->id)->orderBy('id');
+        $rows=($lock?$query->lockForUpdate():$query)->get();
+        return ['count'=>$rows->count(),'hash'=>hash('sha256',json_encode([$school->id,$rows->all()],JSON_THROW_ON_ERROR)),'ids'=>$rows->pluck('id')->all()];
+    }
+
+    public function resetLegacy(Request $request): RedirectResponse
+    {
+        if($this->isPlatform($request))$request->validate(['school_id'=>['required','integer','min:1']]);
+        $school=$this->school($request,true);
+        abort_unless($this->canReset($request,$school),403);
+        $data=$request->validate(['confirm'=>['required','accepted'],'reset_hash'=>['required','string','size:64']]);
+        $removed=DB::transaction(function()use($request,$school,$data){
+            $locked=School::whereKey($school->id)->lockForUpdate()->firstOrFail();
+            abort_unless($this->canReset($request,$locked),403);
+            $snapshot=$this->legacySnapshot($locked,true);
+            if(!hash_equals($snapshot['hash'],$data['reset_hash']))throw ValidationException::withMessages(['reset'=>'De oude doelen zijn ondertussen gewijzigd. Vernieuw de pagina en controleer opnieuw.']);
+            // Only allowed for the current pre-evaluation data model. Never cascade into reports.
+            $schema=DB::connection()->getSchemaBuilder();
+            foreach($schema->getTables() as $table){
+                $name=$table['name'];
+                if($name!=='evaluation_periods' && preg_match('/(?:^|_)(evaluations|evaluation_results|assessment_results|assessments|reports|report_cards)(?:_|$)/i',$name))
+                    throw ValidationException::withMessages(['reset'=>'Er is een evaluatie- of rapportmodule aanwezig. Laat deze reset eerst technisch controleren.']);
+                foreach($schema->getForeignKeys($name) as $key){
+                    if(strtolower($key['foreign_table'])==='learning_goals')
+                        throw ValidationException::withMessages(['reset'=>'Er zijn relaties naar de oude leerdoelen. Laat deze reset eerst technisch controleren.']);
+                }
+            }
+            $removed=DB::table('learning_goals')->where('school_id',$locked->id)->whereIn('id',$snapshot['ids'])->delete();
+            AccessAudit::record('education.legacy_goals.reset',$locked,null,['deleted'=>$removed]);
+            return $removed;
+        });
+        return $this->back($request,$school)->with('success',$removed.' oude leerdoelen definitief verwijderd. Kerncompetenties en nieuwe gekoppelde doelen zijn behouden.');
     }
 
     public function storeCompetency(Request $request): RedirectResponse

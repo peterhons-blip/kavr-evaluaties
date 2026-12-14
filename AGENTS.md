@@ -192,3 +192,5 @@ KA-VR verplicht schooldomein ka-vr.be; andere scholen optioneel eigen voorkeursd
 Gebruik curriculum_versions/tracks/objectives/sentences/pivot, schoolgebonden. Doelnummer uniek per traject; rapportzinnummer per competentie/traject. CM/VM is een leerplantraject, niet muziekstijl. Gepubliceerde inhoud en vastgelegde schooljaarkoppelingen nooit overschrijven; nieuwe versie maken. Leerlinggebonden doelopvolging en keuze van traject nog niet geïmplementeerd; toekomstige evaluaties moeten de juiste gepubliceerde versie/traject expliciet vastleggen en afzonderlijk aangeboden/bereikt registreren. Legacy learning_goals intact.
 
 Leerdoelen-UX: één pagina, domein/graad/traject selecteren, officiële doelen en evaluatiezinnen in één formulier per kerncompetentie. Eerste invoer creëert versie/traject in dezelfde transactie. Geen aparte leerplankaderpagina of specifieke toekomstige leerplanleverancier in UI. Versiebeheer blijft optioneel zichtbaar.
+
+Reset oude leerdoelen: uitsluitend expliciete actie resetLegacy, schoolgebonden, bevestiging en snapshot-hash; nooit curriculum-tabellen of competenties verwijderen. Herbeoordelen wanneer evaluatiemodule verschijnt.

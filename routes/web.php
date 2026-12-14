@@ -107,6 +107,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/school/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'storeGoal'])->name('school.education.goals.store');
         Route::put('/school/onderwijsaanbod/leerdoelen/{goal}', [LearningGoalController::class, 'updateGoal'])->name('school.education.goals.update');
         Route::post('/school/onderwijsaanbod/leerdoelen/import', [LearningGoalController::class, 'import'])->name('school.education.goals.import');
+        Route::post('/school/onderwijsaanbod/leerdoelen/reset-oude-doelen', [LearningGoalController::class, 'resetLegacy'])->name('school.education.goals.reset-legacy');
         Route::get('/school/onderwijsaanbod', [EducationCatalogController::class, 'index'])->name('school.education.index');
         Route::post('/school/onderwijsaanbod/domeinen', [EducationCatalogController::class, 'storeDomain'])->name('school.education.domains.store');
         Route::put('/school/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'updateDomain'])->name('school.education.domains.update');
@@ -253,6 +254,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         Route::post('/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'storeGoal'])->name('education.goals.store');
         Route::put('/onderwijsaanbod/leerdoelen/{goal}', [LearningGoalController::class, 'updateGoal'])->name('education.goals.update');
         Route::post('/onderwijsaanbod/leerdoelen/import', [LearningGoalController::class, 'import'])->name('education.goals.import');
+        Route::post('/onderwijsaanbod/leerdoelen/reset-oude-doelen', [LearningGoalController::class, 'resetLegacy'])->name('education.goals.reset-legacy');
         Route::get('/onderwijsaanbod', [EducationCatalogController::class, 'index'])->name('education.index');
         Route::post('/onderwijsaanbod/domeinen', [EducationCatalogController::class, 'storeDomain'])->name('education.domains.store');
         Route::put('/onderwijsaanbod/domeinen/{domain}', [EducationCatalogController::class, 'updateDomain'])->name('education.domains.update');

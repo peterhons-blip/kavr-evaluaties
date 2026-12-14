@@ -260,4 +260,36 @@ class LearningGoalsAdministrationTest extends TestCase
         $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
         $this->actingAs($platform)->get(route('platform.education.goals',['school_id'=>$school->id,'domain'=>$domain->id,'grade'=>'4']))->assertOk()->assertSee('Doelen: 1, 2');
     }
+
+    public function test_reset_legacy_goals_preserves_competencies_new_curriculum_and_other_academies(): void
+    {
+        $school=$this->academy('RESET-GOALS');$other=$this->academy('RESET-GOALS-B');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $comp=CoreCompetency::create(['school_id'=>$school->id,'code'=>'1.0','name'=>'Gedrevenheid','is_active'=>true]);
+        $foreign=CoreCompetency::create(['school_id'=>$other->id,'code'=>'1.0','name'=>'Andere','is_active'=>true]);
+        $first=LearningGoal::create(['school_id'=>$school->id,'core_competency_id'=>$comp->id,'description'=>'Oud doel','is_active'=>true]);
+        LearningGoal::create(['school_id'=>$school->id,'core_competency_id'=>$comp->id,'description'=>'Oud inactief doel','is_active'=>false]);
+        $keep=LearningGoal::create(['school_id'=>$other->id,'core_competency_id'=>$foreign->id,'description'=>'Andere school']);
+        $this->actingAs($this->administrator($school))->withSession(['active_school_id'=>$school->id]);
+        $this->post(route('school.education.goals.curriculum.inline'),['education_domain_id'=>$domain->id,'grade_code'=>'2','track_name'=>'Algemeen','core_competency_id'=>$comp->id,'objectives'=>'1 toont inzet.','sentences'=>'1. Je toont inzet. (1)'])->assertSessionHasNoErrors();
+        $page=route('school.education.goals');$reset=route('school.education.goals.reset-legacy');
+        $preview=$this->get($page)->assertOk()->assertSee('Oude leerdoelen wissen')->viewData('legacyReset');
+        $this->assertSame(2,$preview['count']);
+        $this->post($reset,['reset_hash'=>$preview['hash']])->assertSessionHasErrors('confirm');
+        $first->update(['description'=>'Gewijzigd oud doel']);
+        $this->post($reset,['reset_hash'=>$preview['hash'],'confirm'=>1])->assertSessionHasErrors('reset');
+        $this->assertDatabaseCount('learning_goals',3);
+        $preview=$this->get($page)->assertOk()->viewData('legacyReset');
+        $teacher=User::factory()->create(['is_active'=>true,'is_platform_admin'=>false]);
+        $teacher->schools()->attach($school->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($teacher)->post($reset,['reset_hash'=>$preview['hash'],'confirm'=>1])->assertForbidden();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->post(route('platform.education.goals.reset-legacy',['school_id'=>$school->id]),['reset_hash'=>$preview['hash'],'confirm'=>1])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('learning_goals',1);
+        $this->assertDatabaseHas('learning_goals',['id'=>$keep->id]);
+        $this->assertDatabaseHas('core_competencies',['id'=>$comp->id]);
+        $this->assertDatabaseCount('curriculum_objectives',1);
+        $this->assertDatabaseCount('curriculum_sentences',1);
+        $this->assertDatabaseCount('curriculum_sentence_objectives',1);
+    }
 }

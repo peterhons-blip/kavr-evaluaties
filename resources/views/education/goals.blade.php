@@ -214,6 +214,20 @@
         <p class="lg-empty">Nog geen leerdoelen gevonden.</p>
     @endforelse
     <div class="lg-pagination">{{ $goals->links() }}</div>
+    @if($legacyReset && $legacyReset['count']>0)
+    <details style="margin-top:16px;border:1px solid #e7c9cb;border-radius:8px;padding:12px">
+        <summary style="cursor:pointer;color:#a63d43;font-weight:650">Oude leerdoelen wissen</summary>
+        <p>Verwijder alle {{ $legacyReset['count'] }} oude, losse leerdoelen van {{ $school->name }}, ongeacht de gekozen filters. Kerncompetenties, officiële doelen en gekoppelde evaluatiezinnen blijven behouden. Dit kan niet ongedaan worden gemaakt zonder back-up.</p>
+        <form method="POST" action="{{ route($platform?'platform.education.goals.reset-legacy':'school.education.goals.reset-legacy',$platform?['school_id'=>$school->id]:[]) }}" onsubmit="return confirm('Alle {{ $legacyReset['count'] }} oude leerdoelen van deze academie definitief wissen?')" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+            @csrf
+            <input type="hidden" name="reset_hash" value="{{ $legacyReset['hash'] }}">
+            <input type="hidden" name="return_domain" value="{{ $filters['domain']??'' }}">
+            <input type="hidden" name="return_grade" value="{{ $filters['grade']??'' }}">
+            <label style="font-size:12px"><input type="checkbox" name="confirm" value="1" required> Ik bevestig de definitieve verwijdering.</label>
+            <button type="submit" class="btn btn-secondary" style="color:#a63d43;border-color:#e7c9cb">Oude leerdoelen wissen</button>
+        </form>
+    </details>
+    @endif
     </details>
 </div>
 
