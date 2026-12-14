@@ -325,10 +325,10 @@ class Dko3TeacherImportTest extends TestCase
 
     public function test_transactional_email_prefers_school_domain_then_gmail(): void
     {
-        $school = $this->school('A');
+        $school = $this->school('KA-VR');
         $admin = User::factory()->create(['is_platform_admin' => true, 'is_active' => true]);
         $csv = "naam;e-mailadres account;e-mailadressen transactioneel\n"
-            ."Simenon, Colette;;\"random@elsewhere.test,colette.simenon@gmail.com,colette.simenon@ka-vr.be\"\n"
+            ."Simenon, Colette;colette.simenon@gmail.com;\"random@elsewhere.test,colette.simenon@gmail.com,colette.simenon@ka-vr.be\"\n"
             ."Test, Lotte;;\"lotte.test@gmail.com,random@elsewhere.test\"\n";
 
         $this->actingAs($admin)->post(route('platform.users.import.preview'), [
@@ -340,8 +340,8 @@ class Dko3TeacherImportTest extends TestCase
 
         $this->post(route('platform.users.import.commit'), [
             'token' => session('dko3_import_token'),
-            'confirm' => '1',
-        ])->assertRedirect();
+            'confirm' => '1','email_choices'=>[1=>'lotte.test@gmail.com'],'reviewed'=>[1=>'1'],
+        ])->assertRedirect(route('platform.users.index',['school_id'=>$school->id]));
 
         $this->assertDatabaseHas('users', [
             'first_name' => 'Colette',
@@ -355,20 +355,56 @@ class Dko3TeacherImportTest extends TestCase
         ]);
     }
 
-    public function test_multiple_school_domain_addresses_without_name_match_are_rejected(): void
+    public function test_ambiguous_school_addresses_require_explicit_choice(): void
     {
-        $school = $this->school('A');
-        $admin = User::factory()->create(['is_platform_admin' => true, 'is_active' => true]);
-        $csv = "naam;e-mailadres account;e-mailadressen transactioneel\n"
-            ."Simenon, Colette;;\"info@ka-vr.be,administratie@ka-vr.be,colette.simenon@gmail.com\"\n";
+        $school=$this->school('KA-VR');$admin=User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);
+        $csv="naam;e-mailadres account;e-mailadressen transactioneel\nVoorbeeld, Noor;;\"noor1@ka-vr.be,noor2@ka-vr.be\"\n";
+        $this->actingAs($admin)->post(route('platform.users.import.preview'),['school_id'=>$school->id,'mode'=>'update_only','file'=>UploadedFile::fake()->createWithContent('dko3.csv',$csv)])
+            ->assertOk()->assertSee('Meerdere schooladressen');
+        $token=session('dko3_import_token');
+        $this->post(route('platform.users.import.commit'),['token'=>$token,'confirm'=>1])->assertSessionHasErrors('file');
+        $this->post(route('platform.users.import.commit'),['token'=>$token,'confirm'=>1,'email_choices'=>[0=>'noor2@ka-vr.be'],'reviewed'=>[0=>1]])
+            ->assertRedirect(route('platform.users.index',['school_id'=>$school->id]));
+        $this->assertDatabaseHas('users',['email'=>'noor2@ka-vr.be']);
+    }
 
-        $this->actingAs($admin)->from(route('platform.users.import'))->post(
-            route('platform.users.import.preview'), [
-                'school_id' => $school->id,
-                'mode' => 'update_only',
-                'file' => UploadedFile::fake()->createWithContent('dko3.csv', $csv),
-            ]
-        )->assertSessionHasErrors('file');
+    public function test_kavr_import_corrects_existing_account_and_requires_review_for_proposed_mailbox(): void
+    {
+        $school=$this->school('KA-VR');$admin=User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);
+        $existing=User::factory()->create(['first_name'=>'Noor','last_name'=>'Voorbeeld','email'=>'noor@example.test','is_active'=>true]);
+        $existing->schools()->attach($school->id,['role'=>'teacher','is_active'=>true]);
+        $password=$existing->getRawOriginal('password');
+        $csv="naam;e-mailadres account;e-mailadressen transactioneel (gescheiden door komma);e-mailadressen transactioneel (gescheiden door puntkomma);e-mailadressen marketing (gescheiden door komma);stamboeknummer\n"
+            ."Voorbeeld, Noor;noor@example.test;noor@example.test;;noor.voorbeeld@ka-vr.be;000123\n"
+            ."Test, Alex;alex@example.test;;;;000124\n";
+        $this->actingAs($admin)->post(route('platform.users.import.preview'),['school_id'=>$school->id,'mode'=>'full','file'=>UploadedFile::fake()->createWithContent('dko3.csv',$csv)])
+            ->assertOk()->assertSee('noor.voorbeeld@ka-vr.be')->assertSee('alex.test@ka-vr.be')->assertSee('Geen schooladres in DKO3')->assertViewHas('stats',fn($s)=>$s['deactivate']===0&&$s['existing']===1);
+        $token=session('dko3_import_token');
+        $this->post(route('platform.users.import.commit'),['token'=>$token,'confirm'=>1])->assertSessionHasErrors('file');
+        $this->assertSame('noor@example.test',$existing->fresh()->email);
+        $this->post(route('platform.users.import.commit'),['token'=>$token,'confirm'=>1,'email_choices'=>[0=>'noor.voorbeeld@ka-vr.be',1=>'alex.test@ka-vr.be'],'reviewed'=>[0=>1,1=>1]])
+            ->assertRedirect(route('platform.users.index',['school_id'=>$school->id]));
+        $this->assertSame('noor.voorbeeld@ka-vr.be',$existing->fresh()->email);
+        $this->assertSame($password,$existing->fresh()->getRawOriginal('password'));
+        $this->assertDatabaseHas('school_user',['school_id'=>$school->id,'user_id'=>$existing->id,'dko3_staff_number'=>'000123','is_active'=>true]);
+        $this->assertDatabaseHas('users',['email'=>'alex.test@ka-vr.be']);
+        // Re-import with a changed source email recognizes the same stable staff identifier.
+        $this->post(route('platform.users.import.preview'),['school_id'=>$school->id,'mode'=>'update_only','file'=>UploadedFile::fake()->createWithContent('dko3.csv',"naam;e-mailadres account;stamboeknummer\nVoorbeeld, Noor;noor.nieuw@ka-vr.be;000123\n")])
+            ->assertOk()->assertViewHas('stats',fn($s)=>$s['existing']===1&&$s['new']===0);
+        $this->post(route('platform.users.import.commit'),['token'=>session('dko3_import_token'),'confirm'=>1,'reviewed'=>[0=>1]])
+            ->assertRedirect(route('platform.users.index',['school_id'=>$school->id]));
+        $this->assertSame('noor.nieuw@ka-vr.be',$existing->fresh()->email);
+    }
+
+    public function test_preferred_domain_does_not_change_shared_global_account_or_create_duplicate(): void
+    {
+        $school=$this->school('KA-VR');$other=$this->school('OTHER');$admin=User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);
+        $existing=User::factory()->create(['first_name'=>'Noor','last_name'=>'Voorbeeld','email'=>'noor@example.test']);
+        foreach([$school,$other] as $s)$existing->schools()->attach($s->id,['role'=>'teacher','is_active'=>true]);
+        $this->actingAs($admin)->from(route('platform.users.import'))->post(route('platform.users.import.preview'),['school_id'=>$school->id,'mode'=>'full','file'=>UploadedFile::fake()->createWithContent('dko3.csv',"naam;e-mailadres account;e-mailadressen transactioneel\nVoorbeeld, Noor;noor@example.test;noor.voorbeeld@ka-vr.be\n")])
+            ->assertSessionHasErrors('file');
+        $this->assertSame('noor@example.test',$existing->fresh()->email);
+        $this->assertDatabaseMissing('users',['email'=>'noor.voorbeeld@ka-vr.be']);
     }
 
     public function test_bulk_deactivation_will_not_disable_the_current_administrator(): void

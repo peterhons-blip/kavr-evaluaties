@@ -12,14 +12,14 @@ final class Dko3TeacherSpreadsheet
      * Lees de eerste werkbladexport uit Excel (XLSX) of een CSV.
      * Geen extern Composer-package nodig. Formules worden nooit uitgevoerd.
      */
-    public static function read(string $path, string $extension): array
+    public static function read(string $path, string $extension, ?string $preferredDomain = null): array
     {
         $rows = match (strtolower($extension)) {
             'csv' => self::csv($path),
             'xlsx' => self::xlsx($path),
             default => throw ValidationException::withMessages(['file' => 'Enkel XLSX- en CSV-bestanden zijn toegestaan.']),
         };
-        return self::normalize($rows);
+        return self::normalize($rows, $preferredDomain);
     }
 
     private static function csv(string $path): array
@@ -30,6 +30,7 @@ final class Dko3TeacherSpreadsheet
             $first = fgets($handle);
             rewind($handle);
             $separator = substr_count((string) $first, ';') >= substr_count((string) $first, ',') ? ';' : ',';
+            if(substr_count((string)$first,"\t") > substr_count((string)$first,$separator)) $separator="\t";
             $rows = [];
             while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
                 $rows[] = array_map(static fn ($value) => is_string($value) ? trim(mb_convert_encoding($value, 'UTF-8', 'UTF-8,Windows-1252,ISO-8859-1')) : '', $row);
@@ -114,10 +115,10 @@ final class Dko3TeacherSpreadsheet
      */
     private static function chooseTransactionalEmail(array $candidates, string $first, string $last): string
     {
-        // DKO3: een academieadres heeft voorrang, daarna Gmail.
+        // Generic fallback without a configured academy domain: Gmail.
         // Een uniek adres van het voorkeursdomein is voldoende; bij meerdere
         // adressen op hetzelfde domein eisen we een ondubbelzinnige naamsmatch.
-        foreach (['ka-vr.be', 'gmail.com'] as $domain) {
+        foreach (['gmail.com'] as $domain) {
             $preferred = array_values(array_filter(
                 $candidates,
                 static fn (string $candidate) => str_ends_with($candidate, '@'.$domain)
@@ -163,7 +164,7 @@ final class Dko3TeacherSpreadsheet
         return count($matches) === 1 ? $matches[0] : '';
     }
 
-    private static function normalize(array $rows): array
+    private static function normalize(array $rows, ?string $preferredDomain): array
     {
         $aliases = [
             'full_name' => ['naam', 'volledige naam'],
@@ -176,6 +177,7 @@ final class Dko3TeacherSpreadsheet
                 'e-mailadressen transactioneel',
             ],
             'phone' => ['telefoonnummers', 'telefoonnummer', 'telefoon'],
+            'staff_number' => ['stamboeknummer'],
             'dko3_roles' => ['rol(len)', 'rollen'],
             'dko3_active_assignments' => ['actieve opdrachten'],
             'dko3_subject_groups' => ['vakgroepen'],
@@ -212,8 +214,15 @@ final class Dko3TeacherSpreadsheet
         }
 
         $out = [];
+        $details = [];
         $errors = [];
         $seen = [];
+        $seenNumbers = [];
+        $emailColumns=[];
+        foreach($rows[$headerLine] as $column=>$header){
+            $key=self::key((string)$header);
+            if(str_starts_with($key,'email') || in_array($key,['mail','mailadres'],true))$emailColumns[]=$column;
+        }
         foreach (array_slice($rows, $headerLine + 1, null, true) as $i => $row) {
             $value = static fn (string $field) => isset($headers[$field])
                 ? trim((string) ($row[$headers[$field]] ?? ''))
@@ -233,30 +242,58 @@ final class Dko3TeacherSpreadsheet
             }
 
             $email = mb_strtolower($value('email'));
-            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $transactional = $value('transactional_emails');
-                $candidates = array_values(array_unique(array_filter(
-                    array_map(
-                        static fn (string $candidate) => mb_strtolower(trim($candidate)),
-                        preg_split('/[,;\\s]+/', $transactional) ?: []
-                    ),
-                    static fn (string $candidate) => (bool) filter_var($candidate, FILTER_VALIDATE_EMAIL)
-                )));
-                $email = self::chooseTransactionalEmail($candidates, $first, $last);
+            $sourceEmails=[];
+            foreach($emailColumns as $column){
+                foreach(preg_split('/[,;\s]+/',mb_strtolower(trim((string)($row[$column]??''))),-1,PREG_SPLIT_NO_EMPTY) as $candidate){
+                    if(strlen($candidate)<=255 && filter_var($candidate,FILTER_VALIDATE_EMAIL))$sourceEmails[$candidate]=true;
+                }
             }
-            if ($first === '' && $last === '' && $email === '') {
-                continue;
+            $sourceEmails=array_keys($sourceEmails);
+            $number=$value('staff_number');
+            if ($first === '' && $last === '' && $full==='' && !$sourceEmails && $number==='') continue;
+            if($first==='' || $last===''){
+                $errors[]='Rij '.($i+1).': voornaam of familienaam ontbreekt.';continue;
             }
-            if ($first === '' || $last === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $errors[] = 'Rij '.($i + 1).': naam of geldig e-mailadres ontbreekt; controleer accountadres en transactionele adressen (bij meerdere adressen is een duidelijke naamsmatch vereist).';
-                continue;
+            if($number!=='' && (!preg_match('/^\d{1,32}$/D',$number) || isset($seenNumbers[$number]))){
+                $errors[]='Rij '.($i+1).': ongeldig of dubbel stamboeknummer. Controleer het bronbestand.';continue;
             }
-            if (isset($seen[$email])) {
-                $errors[] = 'Rij '.($i + 1).': dubbel account-e-mailadres '.$email.'.';
-                continue;
-            }
+            if($number!=='')$seenNumbers[$number]=true;
 
-            $seen[$email] = true;
+            $suggested=null;$options=[];$review=false;$notice='';
+            if($preferredDomain){
+                $preferred=array_values(array_filter($sourceEmails,fn($candidate)=>str_ends_with($candidate,'@'.$preferredDomain)));
+                if($preferred){
+                    $options=$preferred;
+                    $email=count($preferred)===1?$preferred[0]:self::matchEmailByName($preferred,$first,$last);
+                    if($email===''){$review=true;$notice='Meerdere schooladressen: kies het juiste persoonlijke adres.';}
+                }else{
+                    $options=$sourceEmails;
+                    $given=preg_replace('/[^a-z0-9]/','',mb_strtolower(\Illuminate\Support\Str::ascii($first)));
+                    $family=preg_replace('/[^a-z0-9]/','',mb_strtolower(\Illuminate\Support\Str::ascii($last)));
+                    if($given!=='' && $family!==''){
+                        $candidate=$given.'.'.$family.'@'.$preferredDomain;
+                        if(strlen($candidate)<=255 && filter_var($candidate,FILTER_VALIDATE_EMAIL)){$suggested=$candidate;$options[]=$candidate;}
+                    }
+                    $options=array_values(array_unique($options));
+                    if(!in_array($email,$sourceEmails,true))$email=self::chooseTransactionalEmail($sourceEmails,$first,$last);
+                    $review=true;$notice='Geen schooladres in DKO3. Kies een bronadres of bevestig het voorgestelde adres pas nadat de mailbox gecontroleerd is.';
+                    if(!$options){$errors[]='Rij '.($i+1).': geen geldig e-mailadres of voorstel mogelijk.';continue;}
+                }
+            }else{
+                if(!filter_var($email,FILTER_VALIDATE_EMAIL)){
+                    $transactional=$value('transactional_emails');
+                    $candidates=array_values(array_unique(array_filter(
+                        array_map(fn($candidate)=>mb_strtolower(trim($candidate)),preg_split('/[,;\s]+/',$transactional)?:[]),
+                        fn($candidate)=>strlen($candidate)<=255 && filter_var($candidate,FILTER_VALIDATE_EMAIL))));
+                    $email=self::chooseTransactionalEmail($candidates,$first,$last);
+                }
+                if(!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>255){
+                    $errors[]='Rij '.($i+1).': geldig e-mailadres ontbreekt of adressen zijn dubbelzinnig.';continue;
+                }
+                if(isset($seen[$email])){$errors[]='Rij '.($i+1).': dubbel account-e-mailadres '.$email.'.';continue;}
+                $seen[$email]=true;$options=[$email];
+            }
+            $details[]=['line'=>$i+1,'staff_number'=>$number?:null,'source_emails'=>$sourceEmails,'email_options'=>$options,'suggested_email'=>$suggested,'email_review'=>$review,'notice'=>$notice];
             $out[] = [
                 'first_name' => mb_substr($first, 0, 100),
                 'last_name' => mb_substr($last, 0, 100),
@@ -273,6 +310,6 @@ final class Dko3TeacherSpreadsheet
             $errors[] = 'Geen geldige leerkrachten gevonden.';
         }
 
-        return ['rows' => $out, 'errors' => array_slice($errors, 0, 60), 'total_errors' => count($errors)];
+        return ['rows' => $out, 'details'=>$details, 'errors' => array_slice($errors, 0, 60), 'total_errors' => count($errors)];
     }
 }

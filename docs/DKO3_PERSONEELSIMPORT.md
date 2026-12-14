@@ -52,3 +52,7 @@ Voor het lezen van XLSX is de PHP-extensie **zip** nodig. Controleer met `C:\php
 De precieze exportkolommen en eventuele bijzondere rijen moeten nog met een echt DKO3-bestand worden gevalideerd. Pas de aliasmapping in `app/Support/Dko3TeacherSpreadsheet.php` aan voordat je voor het eerst een volledige live-sync bevestigt als de export afwijkt.
 
 Importeren vanuit DKO3 heeft geen invloed op leerlingaccounts: die functionaliteit volgt in een afzonderlijke module.
+
+## E-mailcontrole en stamboeknummer
+
+Voor schoolcode KA-VR wordt altijd @ka-vr.be gezocht in alle aanwezige e-mailkolommen (ook als accountadres geldig is). Voor andere academies optioneel voorkeursdomein per import. Zonder schooladres kies en bevestig expliciet een bestaand bronadres of een voorstel voornaam.achternaam@domein; controleer of die mailbox echt bestaat. Meerdere onduidelijke schooladressen vragen keuze. Uniek schoolgebonden stamboeknummer wordt als tekst bewaard, inclusief voorloopnullen. Bestaande account-ID, wachtwoord en leskoppelingen blijven behouden bij bevestigde adreswijziging; e-mailverificatie en reset-/remembertokens worden ingetrokken. Bij conflicten of globale adreswijziging van multischoolaccounts of platformadmins: eerst handmatige controle. Geen mails, geen private adres-/bank-/rijksregistergegevens. Preview is versleuteld en verloopt na een uur.

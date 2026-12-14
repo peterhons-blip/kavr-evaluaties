@@ -182,3 +182,7 @@ Zie PROJECT_CONTEXT.md > DKO3-werklijsten. Twee exports na personeelsimport; nie
 ## Persoonlijk leerlingdossier en groepsadministratie (10 december 2026)
 
 Expliciete nieuwe functionele regel: een leerkracht met students.view en minstens één geldige persoonlijke actieve toewijzing voor een leerling/schooljaar mag alle onderwijsgegevens van die leerling in dat schooljaar lezen, niet schoolbreed zoeken of bewerken. Gebruik TeachingDelegations::personalAssignments en hercontroleer elk gekozen jaar, ook preview. Geen automatische evaluatierechten. Leerling toevoegen vanuit groepsdetail alleen met bestaande groepsbeheerrechten; gebruik SubjectAssignmentManager voor nieuwe toewijzingen, actieve inschrijving, schoollock en expliciete bevestiging bij verplaatsing. Geen bronroosters of secundaire co-teachingrechten impliciet aanpassen.
+
+## DKO3-personeelsidentiteit
+
+KA-VR verplicht schooldomein ka-vr.be; andere scholen optioneel eigen voorkeursdomein. Raadpleeg alle e-mailkolommen, kies bij twijfel expliciet. Bewaar alleen gekozen loginadres en schoolgebonden stamboeknummer (nooit rijksregisternummer), geen privé-adressen/bankgegevens. Gebruik Dko3TeacherIdentityPlan voor preview en commit onder schoollock, behoud account-ID, blokkeer dubbelzinnige identiteit en globale adreswijzigingen bij meerdere scholen/platformadmin. Gegenereerde mailbox nooit als geverifieerd beschouwen.
