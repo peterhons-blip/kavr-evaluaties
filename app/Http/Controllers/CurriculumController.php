@@ -44,34 +44,62 @@ class CurriculumController extends Controller
         $locked=School::whereKey($school->id)->lockForUpdate()->firstOrFail();abort_unless($this->canWrite($r,$locked),403);
     }
     private function back(Request $r,School $school,int $version,?int $track=null,?int $competency=null): RedirectResponse {
-        $params=($this->platform($r)?['school_id'=>$school->id]:[])+['version_id'=>$version];
-        if($track)$params['track_id']=$track;if($competency)$params['competency']=$competency;
-        return redirect()->route(($this->platform($r)?'platform':'school').'.education.goals.curriculum',$params);
+        $v=$this->version($school,$version);
+        $params=($this->platform($r)?['school_id'=>$school->id]:[])+['domain'=>$v->education_domain_id,'version_id'=>$version];
+        $tr=$track?$this->track($school,$version,$track):$this->table($school,'curriculum_tracks')->where('curriculum_version_id',$version)->orderBy('id')->first();
+        if($tr)$params+=['grade'=>$tr->grade_code,'track_name'=>$tr->name];
+        elseif(in_array($r->input('return_grade'),array_keys(self::GRADES)))$params['grade']=$r->input('return_grade');
+        if($competency)$params['open_competency']=$competency;
+        return redirect()->route(($this->platform($r)?'platform':'school').'.education.goals',$params);
     }
     public function index(Request $r) {
-        $school=$this->school($r);$platform=$this->platform($r);$canWrite=$this->canWrite($r,$school);
+        $school=$this->school($r);
         $f=$r->validate(['version_id'=>['nullable','integer','min:1'],'track_id'=>['nullable','integer','min:1'],'competency'=>['nullable','integer','min:1']]);
-        $domains=EducationDomain::where('school_id',$school->id)->orderBy('name')->get();
-        $competencies=CoreCompetency::where('school_id',$school->id)->orderBy('sort_order')->orderBy('id')->get();
-        $versions=$this->table($school,'curriculum_versions')->orderByDesc('id')->get();
-        $version=isset($f['version_id'])?$this->version($school,$f['version_id']):$versions->first();
-        $tracks=collect();$track=null;$objectives=collect();$sentences=collect();$links=collect();$years=collect();$counts=collect();
-        if($version){
-            $tracks=$this->table($school,'curriculum_tracks')->where('curriculum_version_id',$version->id)->orderByRaw("CASE grade_code WHEN 'S' THEN 5 WHEN 'C' THEN 6 ELSE grade_code END")->orderBy('name')->get();
-            $track=isset($f['track_id'])?$this->track($school,$version->id,$f['track_id']):$tracks->first();
-            $years=$this->table($school,'curriculum_school_years')->where('curriculum_version_id',$version->id)->orderByDesc('school_year')->get();
-            $counts=$this->table($school,'curriculum_objectives')->whereIn('curriculum_track_id',$tracks->pluck('id'))->selectRaw('curriculum_track_id,COUNT(*) AS total')->groupBy('curriculum_track_id')->pluck('total','curriculum_track_id');
-        }elseif(isset($f['track_id']))abort(404);
-        $competency=isset($f['competency'])?$competencies->firstWhere('id',(int)$f['competency']):null;
-        if(isset($f['competency']))abort_unless($competency,404);
-        if($track){
-            $objectives=$this->table($school,'curriculum_objectives')->where('curriculum_track_id',$track->id)->orderBy('number')->get();
-            $sentences=$this->table($school,'curriculum_sentences')->where('curriculum_track_id',$track->id)->orderBy('core_competency_id')->orderBy('number')->get();
-            $links=$this->table($school,'curriculum_sentence_objectives')->whereIn('curriculum_sentence_id',$sentences->pluck('id'))->get()->groupBy('curriculum_sentence_id');
-        }
-        $layout=$platform?'layouts.platform':'layouts.school';$gradeLabels=self::GRADES;
-        return response()->view('education.curriculum',compact('school','platform','canWrite','layout','gradeLabels','domains','competencies','versions','version','tracks','track','years','counts','objectives','sentences','links','competency'))->header('Cache-Control','private, no-store');
+        $v=isset($f['version_id'])?$this->version($school,$f['version_id']):$this->table($school,'curriculum_versions')->orderByDesc('id')->first();
+        if($v)return $this->back($r,$school,$v->id,$f['track_id']??null,$f['competency']??null);
+        abort_if(isset($f['track_id']),404);
+        return redirect()->route(($this->platform($r)?'platform':'school').'.education.goals',$this->platform($r)?['school_id'=>$school->id]:[]);
     }
+    private function defaultTracks(School $school,EducationDomain $domain,string $grade): array {
+        return mb_strtolower($domain->name)==='muziek' && $grade==='4'
+            ? ['Creërend Muzikant','Vertolkend Muzikant'] : ['Algemeen'];
+    }
+    private function defaultFramework(School $school): string {
+        return preg_replace('/[^a-z0-9]/','',strtolower($school->code??''))==='kavr'?'GO!':'Leerplan';
+    }
+    private function defaultLabel(): string {return '2026';}
+    public function pageData(Request $r,School $school,array $filters): array {
+        $f=$r->validate(['version_id'=>['nullable','integer','min:1'],'track_name'=>['nullable','string','max:120'],'open_competency'=>['nullable','integer','min:1']]);
+        $canWrite=$this->canWrite($r,$school);
+        $domain=null;$version=null;$versions=collect();$track=null;$trackNames=[];$trackName=null;$objects=collect();$reports=collect();$links=collect();$years=collect();
+        $grade=(string)($filters['grade']??'');
+        if(!empty($filters['domain']) && $filters['domain']!=='general')$domain=EducationDomain::where('school_id',$school->id)->findOrFail($filters['domain']);
+        if(isset($f['version_id'])){
+            $version=$this->version($school,$f['version_id']);
+            abort_unless($domain && (int)$version->education_domain_id===$domain->id,404);
+        }
+        if($domain){
+            $versions=$this->table($school,'curriculum_versions')->where('education_domain_id',$domain->id)->orderByDesc('id')->get();
+            $version=$version??$versions->first();
+            if($version)$years=$this->table($school,'curriculum_school_years')->where('curriculum_version_id',$version->id)->orderByDesc('school_year')->get();
+        }
+        if($domain && isset(self::GRADES[$grade])){
+            $tracks=$version?$this->table($school,'curriculum_tracks')->where('curriculum_version_id',$version->id)->where('grade_code',$grade)->orderBy('name')->get():collect();
+            $trackNames=array_values(array_unique(array_merge($this->defaultTracks($school,$domain,$grade),$tracks->pluck('name')->all())));
+            $trackName=$f['track_name']??$trackNames[0];
+            abort_unless(in_array($trackName,$trackNames,true),404);
+            $track=$tracks->firstWhere('name',$trackName);
+            if($track){
+                $objects=$this->table($school,'curriculum_objectives')->where('curriculum_track_id',$track->id)->orderBy('number')->get();
+                $reports=$this->table($school,'curriculum_sentences')->where('curriculum_track_id',$track->id)->orderBy('number')->get();
+                $links=$this->table($school,'curriculum_sentence_objectives')->whereIn('curriculum_sentence_id',$reports->pluck('id'))->get()->groupBy('curriculum_sentence_id');
+            }
+        }
+        $framework=$this->defaultFramework($school);$label=$this->defaultLabel();
+        $openCompetency=$f['open_competency']??null;
+        return compact('canWrite','domain','grade','version','versions','track','trackNames','trackName','objects','reports','links','years','framework','label','openCompetency');
+    }
+
     public function storeVersion(Request $r): RedirectResponse {
         $school=$this->school($r,true);
         $f=$r->validate(['education_domain_id'=>['required','integer'],'framework'=>['required','string','max:100'],'version_label'=>['required','string','max:80'],'source'=>['nullable','string','max:5000']]);
@@ -95,13 +123,8 @@ class CurriculumController extends Controller
         });
         return $this->back($r,$school,$version,$id)->with('success','Leerplantraject toegevoegd.');
     }
-    public function paste(Request $r,int $version,int $track): RedirectResponse {
-        $school=$this->school($r,true);
-        $f=$r->validate(['core_competency_id'=>['required','integer'],'kind'=>['required','in:objectives,sentences'],'text'=>['required','string','max:300000'],'evaluation_type'=>['nullable','in:icj,kcj']]);
-        $isSentence=$f['kind']==='sentences';$items=CurriculumPaste::parse($f['text'],$isSentence);
-        DB::transaction(function()use($r,$school,$version,$track,$f,$items,$isSentence){
-            $this->lock($r,$school);$this->version($school,$version,true);$tr=$this->track($school,$version,$track);
-            $comp=CoreCompetency::where('school_id',$school->id)->where('is_active',true)->findOrFail($f['core_competency_id']);
+    private function saveItems(School $school,object $tr,CoreCompetency $comp,array $items,bool $isSentence,?string $evaluationType=null): void {
+        $track=$tr->id;
             $objectives=$this->table($school,'curriculum_objectives')->where('curriculum_track_id',$track)->get()->keyBy('number');
             foreach($items as $item){
                 $n=$item['number'];$base=['school_id'=>$school->id,'curriculum_track_id'=>$track,'core_competency_id'=>$comp->id,'competency_label'=>$comp->name,'number'=>$n,'description'=>$item['description'],'updated_at'=>now()];
@@ -118,7 +141,7 @@ class CurriculumController extends Controller
                         if(!$obj || (int)$obj->core_competency_id!==$comp->id)$this->fail('text','Rapportzin '.$n.' verwijst naar doel '.$ref.', dat ontbreekt bij deze kerncompetentie in dit traject. Plak eerst de officiële doelen.');
                         $ids[]=$obj->id;
                     }
-                    $base['evaluation_type']=$f['evaluation_type']??null;
+                    $base['evaluation_type']=$evaluationType;
                     $existing=$this->table($school,'curriculum_sentences')->where('curriculum_track_id',$track)->where('core_competency_id',$comp->id)->where('number',$n)->first();
                     if($existing){$id=$existing->id;$this->table($school,'curriculum_sentences')->where('id',$id)->update($base);}
                     else $id=DB::table('curriculum_sentences')->insertGetId($base+['created_at'=>now()]);
@@ -126,9 +149,57 @@ class CurriculumController extends Controller
                     foreach($ids as $objId)DB::table('curriculum_sentence_objectives')->insert(['school_id'=>$school->id,'curriculum_sentence_id'=>$id,'curriculum_objective_id'=>$objId]);
                 }
             }
+    }
+    public function paste(Request $r,int $version,int $track): RedirectResponse {
+        $school=$this->school($r,true);
+        $f=$r->validate(['core_competency_id'=>['required','integer'],'kind'=>['required','in:objectives,sentences'],'text'=>['required','string','max:300000'],'evaluation_type'=>['nullable','in:icj,kcj']]);
+        $isSentence=$f['kind']==='sentences';$items=CurriculumPaste::parse($f['text'],$isSentence);
+        DB::transaction(function()use($r,$school,$version,$track,$f,$items,$isSentence){
+            $this->lock($r,$school);$this->version($school,$version,true);$tr=$this->track($school,$version,$track);
+            $comp=CoreCompetency::where('school_id',$school->id)->where('is_active',true)->findOrFail($f['core_competency_id']);
+            $this->saveItems($school,$tr,$comp,$items,$isSentence,$f['evaluation_type']??null);
             AccessAudit::record('education.curriculum.pasted',$school,null,['track_id'=>$track,'competency_id'=>$comp->id,'kind'=>$f['kind'],'count'=>count($items)]);
         });
         return $this->back($r,$school,$version,$track,$f['core_competency_id'])->with('success',count($items).' '.($isSentence?'rapportzinnen':'officiële doelen').' opgeslagen. Bestaande nummers in dit concept zijn bijgewerkt.');
+    }
+    public function saveInline(Request $r): RedirectResponse {
+        $school=$this->school($r,true);
+        $f=$r->validate([
+            'education_domain_id'=>['required','integer'],'grade_code'=>['required',Rule::in(array_keys(self::GRADES))],
+            'track_name'=>['required','string','max:120'],'version_id'=>['nullable','integer','min:1'],
+            'core_competency_id'=>['required','integer'],'objectives'=>['nullable','string','max:300000'],
+            'sentences'=>['nullable','string','max:300000'],'evaluation_type'=>['nullable','in:icj,kcj'],
+        ]);
+        if(empty($f['objectives']) && empty($f['sentences']))$this->fail('text','Plak minstens één officieel doel of rapportzin.');
+        $objects=empty($f['objectives'])?[]:CurriculumPaste::parse($f['objectives'],false);
+        $reports=empty($f['sentences'])?[]:CurriculumPaste::parse($f['sentences'],true);
+        [$version,$track]=DB::transaction(function()use($r,$school,$f,$objects,$reports){
+            $this->lock($r,$school);
+            $domain=EducationDomain::where('school_id',$school->id)->findOrFail($f['education_domain_id']);
+            $comp=CoreCompetency::where('school_id',$school->id)->where('is_active',true)->findOrFail($f['core_competency_id']);
+            if(isset($f['version_id'])){
+                $v=$this->version($school,$f['version_id'],true);
+                abort_unless((int)$v->education_domain_id===$domain->id,404);
+            }else{
+                $v=$this->table($school,'curriculum_versions')->where('education_domain_id',$domain->id)->orderByDesc('id')->first();
+                if($v)$this->fail('version','Er bestaat inmiddels een leerplanversie. Vernieuw de pagina.');
+                $id=DB::table('curriculum_versions')->insertGetId(['school_id'=>$school->id,'education_domain_id'=>$domain->id,'framework'=>$this->defaultFramework($school),'version_label'=>$this->defaultLabel(),'created_at'=>now(),'updated_at'=>now()]);
+                $v=$this->version($school,$id,true);
+                AccessAudit::record('education.curriculum.created',$school,null,['version_id'=>$id]);
+            }
+            $tr=$this->table($school,'curriculum_tracks')->where('curriculum_version_id',$v->id)->where('grade_code',$f['grade_code'])->where('name',$f['track_name'])->first();
+            if(!$tr){
+                if(!in_array($f['track_name'],$this->defaultTracks($school,$domain,$f['grade_code']),true))$this->fail('track_name','Kies een geldig graadtraject.');
+                $id=DB::table('curriculum_tracks')->insertGetId(['school_id'=>$school->id,'curriculum_version_id'=>$v->id,'grade_code'=>$f['grade_code'],'name'=>$f['track_name'],'created_at'=>now(),'updated_at'=>now()]);
+                $tr=$this->track($school,$v->id,$id);
+                AccessAudit::record('education.curriculum.track_created',$school,null,['track_id'=>$id]);
+            }
+            $this->saveItems($school,$tr,$comp,$objects,false);
+            $this->saveItems($school,$tr,$comp,$reports,true,$f['evaluation_type']??null);
+            AccessAudit::record('education.curriculum.pasted',$school,null,['track_id'=>$tr->id,'competency_id'=>$comp->id,'objectives'=>count($objects),'sentences'=>count($reports)]);
+            return [$v->id,$tr->id];
+        });
+        return $this->back($r,$school,$version,$track,$f['core_competency_id'])->with('success',count($objects).' officiële doelen en '.count($reports).' evaluatiezinnen opgeslagen.');
     }
     public function publish(Request $r,int $version): RedirectResponse {
         $school=$this->school($r,true);$r->validate(['confirm'=>['required','accepted']]);

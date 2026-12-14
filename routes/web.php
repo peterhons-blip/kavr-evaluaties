@@ -96,6 +96,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // DKO-onderwijsaanbod: domeinen en vakken binnen de actieve school.
         Route::get('/school/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'index'])->name('school.education.goals');
         Route::get('/school/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'index'])->name('school.education.goals.curriculum');
+        Route::post('/school/onderwijsaanbod/leerdoelen/gekoppeld', [\App\Http\Controllers\CurriculumController::class, 'saveInline'])->name('school.education.goals.curriculum.inline');
         Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'storeVersion'])->name('school.education.goals.curriculum.store');
         Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten', [\App\Http\Controllers\CurriculumController::class, 'storeTrack'])->whereNumber('version')->name('school.education.goals.curriculum.tracks');
         Route::post('/school/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten/{track}/plakken', [\App\Http\Controllers\CurriculumController::class, 'paste'])->whereNumber(['version','track'])->name('school.education.goals.curriculum.paste');
@@ -241,6 +242,7 @@ Route::middleware(['auth', 'auth.session', 'platform.admin'])
         // Platformbeheer: hetzelfde schoolgebonden onderwijsaanbod met academiekeuze.
         Route::get('/onderwijsaanbod/leerdoelen', [LearningGoalController::class, 'index'])->name('education.goals');
         Route::get('/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'index'])->name('education.goals.curriculum');
+        Route::post('/onderwijsaanbod/leerdoelen/gekoppeld', [\App\Http\Controllers\CurriculumController::class, 'saveInline'])->name('education.goals.curriculum.inline');
         Route::post('/onderwijsaanbod/leerdoelen/leerplannen', [\App\Http\Controllers\CurriculumController::class, 'storeVersion'])->name('education.goals.curriculum.store');
         Route::post('/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten', [\App\Http\Controllers\CurriculumController::class, 'storeTrack'])->whereNumber('version')->name('education.goals.curriculum.tracks');
         Route::post('/onderwijsaanbod/leerdoelen/leerplannen/{version}/trajecten/{track}/plakken', [\App\Http\Controllers\CurriculumController::class, 'paste'])->whereNumber(['version','track'])->name('education.goals.curriculum.paste');

@@ -31,12 +31,8 @@
 </form>
 @endif
 
-<div class="card lg-section">
-    <div class="lg-heading"><div><h2>Leerplankaders en rapportzinnen</h2><p>Beheer officiële genummerde leerplandoelen, gekoppelde rapportzinnen en versies per domein en graadtraject. Gebruik dit voor de nieuwe GO!- en OVSG-leerplannen. De bestaande losse leerdoelen blijven hieronder behouden.</p></div>
-        <a class="btn" href="{{ route($platform?'platform.education.goals.curriculum':'school.education.goals.curriculum',$platform?['school_id'=>$school->id]:[]) }}">Leerplankaders beheren</a></div>
-</div>
-
-<div class="card lg-section">
+<details class="card lg-section lg-competency-settings" @if($competencies->isEmpty()) open @endif>
+    <summary style="cursor:pointer;font-size:15px;font-weight:650">Kerncompetenties beheren ({{ $competencies->count() }})</summary>
     <div class="lg-heading">
         <div>
             <h2>Kerncompetenties</h2>
@@ -77,12 +73,12 @@
             <button type="submit" class="btn">Competentie toevoegen</button>
         </form>
     </details>
-</div>
+</details>
 
 <div class="card lg-section">
     <div class="lg-heading">
-        <div><h2>Leerdoelen per domein en graad</h2><p>Kies eerst het domein en daarna de graad. De leerdoelen staan gegroepeerd per kerncompetentie.</p></div>
-        <span>{{ $goals->total() }} gevonden</span>
+        <div><h2>Leerdoelen per domein en graad</h2><p>Kies domein en graad. Plak de officiële doelen en evaluatiezinnen per kerncompetentie.</p></div>
+        <span>{{ $goals->total() + $curriculum['reports']->count() }} evaluatiezinnen / losse doelen</span>
     </div>
 
     <div class="lg-nav-label">1. Domein <small>(aantallen over alle graden)</small></div>
@@ -103,6 +99,10 @@
         @endforeach
     </nav>
 
+    @include('education.partials.curriculum-inline')
+
+    <details class="lg-legacy" @if($goals->total() || old('_goal_create')) open @endif>
+    <summary style="cursor:pointer;font-weight:650;color:#30586a;margin:15px 0">Losse leerdoelen ({{ $goals->total() }})</summary>
     @if($competencies->isNotEmpty())
     <details class="lg-add" id="nieuw-leerdoel" @if(old('_goal_create')) open @endif>
         <summary>Nieuw leerdoel toevoegen</summary>
@@ -214,6 +214,7 @@
         <p class="lg-empty">Nog geen leerdoelen gevonden.</p>
     @endforelse
     <div class="lg-pagination">{{ $goals->links() }}</div>
+    </details>
 </div>
 
 {{-- CSV-import tijdelijk verborgen; route en importfunctionaliteit blijven beschikbaar. --}}

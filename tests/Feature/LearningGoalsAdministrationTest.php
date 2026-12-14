@@ -196,7 +196,7 @@ class LearningGoalsAdministrationTest extends TestCase
         $comp=CoreCompetency::create(['school_id'=>$school->id,'code'=>'1.0','name'=>'Gedrevenheid','is_active'=>true]);
         $admin=$this->administrator($school);$this->actingAs($admin)->withSession(['active_school_id'=>$school->id]);
         $prefix='school.education.goals.curriculum';
-        $this->get(route($prefix))->assertOk()->assertSee('Leerplankaders en rapportzinnen');
+        $this->get(route($prefix))->assertRedirect(route('school.education.goals'));
         $data=['education_domain_id'=>$domain->id,'framework'=>'GO!','version_label'=>'2026'];
         $this->post(route($prefix.'.store'),array_replace($data,['education_domain_id'=>$foreign->id]))->assertNotFound();
         $this->post(route($prefix.'.store'),$data)->assertSessionHasNoErrors();
@@ -216,7 +216,7 @@ class LearningGoalsAdministrationTest extends TestCase
         $this->assertDatabaseCount('curriculum_objectives',4);
         $this->assertDatabaseCount('curriculum_sentences',4);
         $this->assertDatabaseCount('curriculum_sentence_objectives',6);
-        $this->get(route($prefix,['version_id'=>$version,'track_id'=>$tracks[0]]))->assertOk()->assertSee('Creërend Muzikant')->assertSee('Vertolkend Muzikant')->assertSee('Doelen: 1, 2');
+        $this->get(route('school.education.goals',['domain'=>$domain->id,'grade'=>'4','version_id'=>$version,'track_name'=>'Creërend Muzikant']))->assertOk()->assertSee('Creërend Muzikant')->assertSee('Vertolkend Muzikant')->assertSee('Doelen: 1, 2');
         $this->post(route($prefix.'.year',['version'=>$version]),['school_year'=>'2026-2027','confirm'=>1])->assertSessionHasErrors('version');
         $this->post(route($prefix.'.publish',['version'=>$version]),['confirm'=>1])->assertSessionHasNoErrors();
         $this->post(route($prefix.'.paste',['version'=>$version,'track'=>$tracks[0]]),['core_competency_id'=>$comp->id,'kind'=>'objectives','text'=>'1 gewijzigd.'])->assertSessionHasErrors('version');
@@ -227,7 +227,37 @@ class LearningGoalsAdministrationTest extends TestCase
         $this->actingAs($teacher)->post(route($prefix.'.store'),$data)->assertForbidden();
         $this->actingAs($this->administrator($other))->withSession(['active_school_id'=>$other->id])->get(route($prefix,['version_id'=>$version]))->assertNotFound();
         $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
-        $this->actingAs($platform)->get(route('platform.education.goals.curriculum',['school_id'=>$school->id,'version_id'=>$version]))->assertOk()->assertSee('Gepubliceerd');
+        $this->actingAs($platform)->get(route('platform.education.goals',['school_id'=>$school->id,'domain'=>$domain->id,'grade'=>'4','version_id'=>$version]))->assertOk()->assertSee('Gepubliceerd');
         $this->get(route('platform.education.goals.curriculum',['school_id'=>$other->id,'version_id'=>$version]))->assertNotFound();
+    }
+
+    public function test_inline_paste_creates_version_and_track_atomically_and_shows_links_on_goals_page(): void
+    {
+        $school=$this->academy('KA-VR');$other=$this->academy('INLINE-B');
+        $domain=EducationDomain::create(['school_id'=>$school->id,'name'=>'Muziek','code'=>'Mu','is_active'=>true]);
+        $foreign=EducationDomain::create(['school_id'=>$other->id,'name'=>'Woord','code'=>'Wo','is_active'=>true]);
+        $comp=CoreCompetency::create(['school_id'=>$school->id,'code'=>'1.0','name'=>'Gedrevenheid','is_active'=>true]);
+        $this->actingAs($this->administrator($school))->withSession(['active_school_id'=>$school->id]);
+        $url=route('school.education.goals',['domain'=>$domain->id,'grade'=>'4']);
+        $this->get($url)->assertOk()->assertSee('Creërend Muzikant')->assertSee('Vertolkend Muzikant')->assertSee('Officiële leerplandoelen')->assertSee('Evaluatiezinnen');
+        $payload=['education_domain_id'=>$domain->id,'grade_code'=>'4','track_name'=>'Creërend Muzikant','core_competency_id'=>$comp->id,'objectives'=>"1 toont inzet.\n2 toont vertrouwen.",'sentences'=>"1. Je toont inzet en vertrouwen. (1, 2)\n2. Je gelooft in jezelf. (2)"];
+        $post=route('school.education.goals.curriculum.inline');
+        $this->post($post,array_replace($payload,['sentences'=>'1. Fout. (99)']))->assertSessionHasErrors('text');
+        $this->assertDatabaseCount('curriculum_versions',0);
+        $this->post($post,array_replace($payload,['education_domain_id'=>$foreign->id]))->assertNotFound();
+        $this->post($post,$payload)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('curriculum_versions',1);
+        $this->assertDatabaseCount('curriculum_tracks',1);
+        $this->assertDatabaseCount('curriculum_sentence_objectives',3);
+        $version=\Illuminate\Support\Facades\DB::table('curriculum_versions')->value('id');
+        $this->get($url)->assertOk()->assertSee('Je toont inzet en vertrouwen.')->assertSee('Doelen: 1, 2')->assertSee('data-cu-ref',false);
+        $this->post($post,$payload+['version_id'=>$version])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('curriculum_sentence_objectives',3);
+        $this->post($post,array_replace($payload,['version_id'=>$version,'track_name'=>'Vertolkend Muzikant']))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('curriculum_tracks',2);
+        $this->assertDatabaseCount('curriculum_sentence_objectives',6);
+        $this->get(route('school.education.goals',['domain'=>$domain->id,'grade'=>'3']))->assertOk()->assertDontSee('Je toont inzet en vertrouwen.');
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $this->actingAs($platform)->get(route('platform.education.goals',['school_id'=>$school->id,'domain'=>$domain->id,'grade'=>'4']))->assertOk()->assertSee('Doelen: 1, 2');
     }
 }

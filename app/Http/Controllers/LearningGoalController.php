@@ -84,6 +84,7 @@ class LearningGoalController extends Controller
             'platform'=>$this->isPlatform($request),'school'=>$school,
             'competencies'=>$competencies,'domains'=>$domains,'subjects'=>$subjects,
             'goals'=>$goals,'filters'=>$filters,
+            'curriculum'=>app(CurriculumController::class)->pageData($request,$school,$filters),
             'gradeLabels'=>['1'=>'1e graad','2'=>'2e graad','3'=>'3e graad','4'=>'4e graad','S'=>'Specialisatie','C'=>'Kortlopende opleiding','general'=>'Algemeen (alle graden)'],
             'gradeCounts'=>LearningGoal::where('school_id',$school->id)
                 ->when(($filters['domain'] ?? null) === 'general', fn ($q) => $q->whereNull('education_domain_id'))
