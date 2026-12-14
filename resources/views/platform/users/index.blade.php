@@ -74,7 +74,7 @@
         <label class="um-field">
             <span>Schoolstatus</span>
             <select name="school_status" id="um-school-status">
-                <option value="">Standaard (huidig per academie)</option>
+                <option value="">Standaard (huidige personeelsleden)</option>
                 <option value="current" @selected($schoolStatusFilter==='current')>Huidige personeelsleden</option>
                 <option value="all" @selected($schoolStatusFilter==='all')>Inclusief gearchiveerden</option>
                 <option value="active" @selected($schoolStatusFilter === 'active')>Actief</option>

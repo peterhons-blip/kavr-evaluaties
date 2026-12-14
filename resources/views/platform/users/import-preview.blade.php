@@ -4,9 +4,9 @@
 @section('content')
 <div class="page-header"><h1>DKO3-import controleren</h1><p>Controleer de aantallen zorgvuldig voordat je wijzigingen toepast op <strong>{{ $school->name }}</strong>.</p></div>
 @if($errors->any())<div class="di-alert" style="margin-bottom:12px"><strong>Import nog niet uitgevoerd.</strong>@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
-<div class="di-alert" style="margin-bottom:18px"><strong>Importmodus: {{ $mode === 'full' ? 'Volledige synchronisatie' : 'Toevoegen en bijwerken' }}</strong><p>{{ $mode === 'full' ? 'Ontbrekende leerkrachten worden gedeactiveerd bij bevestiging.' : 'Ontbrekende personeelsleden blijven ongewijzigd.' }} Er worden geen wachtwoordmails verstuurd.</p></div>
+<div class="di-alert" style="margin-bottom:18px"><strong>Importmodus: {{ $mode === 'full' ? 'Volledige synchronisatie' : 'Toevoegen en bijwerken' }}</strong><p>{{ $mode === 'full' ? 'Ontbrekende personeelsleden worden gedeactiveerd bij bevestiging.' : 'Ontbrekende personeelsleden blijven ongewijzigd.' }} Er worden geen wachtwoordmails verstuurd.</p></div>
 <div class="di-summary">
-    <div><strong>{{ $stats['total'] }}</strong><span>Leerkrachten in bestand</span></div>
+    <div><strong>{{ $stats['total'] }}</strong><span>Personeelsleden in bestand</span></div>
     <div><strong>{{ $stats['new'] }}</strong><span>Nieuwe accounts</span></div>
     <div><strong>{{ $stats['existing'] }}</strong><span>Bestaande accounts</span></div>
     <div class="danger"><strong>{{ $stats['deactivate'] }}</strong><span>Te archiveren en deactiveren</span></div>
@@ -49,14 +49,15 @@
 </div>
 <div class="card di-card">
     <h2>Niet meer in DKO3: {{ $stats['deactivate'] }}</h2>
-    <p style="font-size:12px;color:#728198">Deze leerkrachten blijven zichtbaar bij Personeelsleden als 'Niet meer in DKO3 (gearchiveerd)' en hun schooltoegang wordt uitgeschakeld. Hun andere schoolkoppelingen blijven bewaard.</p>
+    <p style="font-size:12px;color:#728198">Deze personeelsleden blijven zichtbaar bij Personeelsleden als 'Niet meer in DKO3 (gearchiveerd)' en hun schooltoegang wordt uitgeschakeld. Hun andere schoolkoppelingen blijven bewaard. Platformbeheerders en handmatig toegevoegde niet-personeelsaccounts buiten DKO3 worden niet automatisch gearchiveerd.</p>
     @if($missing->isNotEmpty())
-    <div style="overflow-x:auto"><table class="di-table"><thead><tr><th>E-mailadres</th></tr></thead><tbody>
-        @foreach($missing->take(50) as $person)<tr><td>{{ $person->email }}</td></tr>@endforeach
+    <div style="overflow-x:auto"><table class="di-table"><thead><tr><th>Personeelslid</th><th>E-mailadres</th><th>Schoolrol</th></tr></thead><tbody>
+        @php $departureRoles=$school->roles()->pluck('name','slug'); @endphp
+        @foreach($missing as $person)<tr><td>{{ $person->first_name }} {{ $person->last_name }}</td><td>{{ $person->email }}</td><td>{{ $departureRoles[$person->role]??$person->role }}</td></tr>@endforeach
     </tbody></table></div>
-    @else <p>Geen leerkrachten om uit te schakelen.</p> @endif
+    @else <p>Geen personeelsleden om uit te schakelen.</p> @endif
 </div>
-<div class="di-alert"><strong>Definitieve import</strong><p>Deze actie werkt bestaande personeelsgegevens bij. Alleen bij volledige synchronisatie kunnen ontbrekende leerkrachten in de geselecteerde school worden gedeactiveerd. Controleer of de export volledig is. Er worden nu nog geen e-mails verzonden.</p></div>
+<div class="di-alert"><strong>Definitieve import</strong><p>Deze actie werkt bestaande personeelsgegevens bij. Alleen bij volledige synchronisatie kunnen ontbrekende personeelsleden in de geselecteerde school worden gedeactiveerd. Controleer of de export volledig is. Er worden nu nog geen e-mails verzonden.</p></div>
 <div class="di-actions">
 <label><input type="checkbox" name="confirm" value="1" required> Ik bevestig dat dit de volledige en juiste DKO3-personeelslijst van {{ $school->name }} is.</label>
 <a class="btn btn-secondary" href="{{ route('platform.users.import') }}">Annuleren</a>

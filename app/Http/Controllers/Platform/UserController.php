@@ -35,7 +35,7 @@ class UserController extends Controller
         $schoolId = isset($filters['school_id']) ? (int) $filters['school_id'] : null;
         $roleFilter = $filters['role'] ?? '';
         $statusFilter = $filters['status'] ?? '';
-        $schoolStatusFilter = $filters['school_status'] ?? ($schoolId!==null?'current':'');
+        $schoolStatusFilter = $filters['school_status'] ?? 'current';
         $passwordFilter = $filters['password'] ?? '';
         $perPage = (int)($filters['per_page'] ?? 20);
         $sort = $filters['sort'] ?? '';
@@ -54,7 +54,13 @@ class UserController extends Controller
                         ->orWhere('email', 'like', $term);
                 });
             })
-            ->when($schoolId !== null || $roleFilter !== '' || $schoolStatusFilter !== '', function ($query) use ($schoolId, $roleFilter, $schoolStatusFilter) {
+            // Without a selected school, keep standalone accounts and platform admins visible,
+            // but exclude personnel whose school memberships are all archived by default.
+            ->when($schoolId===null && $roleFilter==='' && $schoolStatusFilter==='current',function($query){
+                $query->where(fn($q)=>$q->where('is_platform_admin',true)->orWhereDoesntHave('schools')
+                    ->orWhereHas('schools',fn($s)=>$s->whereNull('school_user.dko3_hidden_at')));
+            })
+            ->when($schoolId !== null || $roleFilter !== '' || in_array($schoolStatusFilter,['active','inactive'],true), function ($query) use ($schoolId, $roleFilter, $schoolStatusFilter) {
                 $query->whereHas('schools', function ($membership) use ($schoolId, $roleFilter, $schoolStatusFilter) {
                     if ($schoolId !== null) {
                         $membership->where('schools.id', $schoolId);

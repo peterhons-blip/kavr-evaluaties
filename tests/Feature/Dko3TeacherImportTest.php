@@ -111,6 +111,41 @@ class Dko3TeacherImportTest extends TestCase
             ->assertOk()->assertSee('gone@example.test');
     }
 
+    public function test_full_staff_sync_archives_missing_administration_and_other_staff_roles_but_preserves_manual_guest_access(): void
+    {
+        $school=$this->school('A');$other=$this->school('B');
+        $admin=User::factory()->create(['is_platform_admin'=>true,'is_active'=>true]);
+        $departures=[];
+        foreach(['administration','teacher','coordinator','director','viewer'] as $role){
+            $person=User::factory()->create(['first_name'=>'Test','last_name'=>$role,'email'=>$role.'@example.test','is_active'=>true,'is_platform_admin'=>false]);
+            $person->schools()->attach($school->id,['role'=>$role,'is_active'=>true,'dko3_managed'=>$role==='viewer']);
+            $departures[$role]=$person;
+        }
+        $departures['teacher']->schools()->attach($other->id,['role'=>'teacher','is_active'=>true]);
+        $guest=User::factory()->create(['email'=>'guest@example.test','is_active'=>true,'is_platform_admin'=>false]);
+        $guest->schools()->attach($school->id,['role'=>'jury','is_active'=>true]);
+        $csv="voornaam;familienaam;e-mailadres\nNoor;Nieuwe;noor@example.test\n";
+        $this->actingAs($admin)->post(route('platform.users.import.preview'),['school_id'=>$school->id,'mode'=>'update_only','file'=>UploadedFile::fake()->createWithContent('staff.csv',$csv)])
+            ->assertOk()->assertViewHas('stats',fn($s)=>$s['deactivate']===0);
+        $this->post(route('platform.users.import.commit'),['token'=>session('dko3_import_token'),'confirm'=>1])->assertRedirect(route('platform.users.index',['school_id'=>$school->id]));
+        $this->assertDatabaseHas('school_user',['school_id'=>$school->id,'user_id'=>$departures['administration']->id,'is_active'=>true]);
+        $this->post(route('platform.users.import.preview'),['school_id'=>$school->id,'mode'=>'full','file'=>UploadedFile::fake()->createWithContent('staff.csv',$csv)])
+            ->assertOk()->assertSee('administration@example.test')->assertSee('Administratie')->assertDontSee('guest@example.test')
+            ->assertViewHas('stats',fn($s)=>$s['deactivate']===5);
+        $this->post(route('platform.users.import.commit'),['token'=>session('dko3_import_token'),'confirm'=>1])->assertRedirect(route('platform.users.index',['school_id'=>$school->id]));
+        foreach($departures as $person){
+            $this->assertDatabaseHas('school_user',['school_id'=>$school->id,'user_id'=>$person->id,'is_active'=>false]);
+            $this->assertNotNull(\Illuminate\Support\Facades\DB::table('school_user')->where('school_id',$school->id)->where('user_id',$person->id)->value('dko3_hidden_at'));
+            $this->assertTrue($person->fresh()->is_active);
+        }
+        $this->assertDatabaseHas('school_user',['school_id'=>$other->id,'user_id'=>$departures['teacher']->id,'is_active'=>true]);
+        $this->assertDatabaseHas('school_user',['school_id'=>$school->id,'user_id'=>$guest->id,'is_active'=>true]);
+        $this->get(route('platform.users.index'))->assertOk()->assertDontSee('administration@example.test')->assertSee('teacher@example.test');
+        $this->get(route('platform.users.index',['school_id'=>$school->id]))->assertOk()->assertDontSee('administration@example.test');
+        $this->get(route('platform.users.index',['school_status'=>'all','q'=>'administration@example.test']))->assertOk()->assertSee('administration@example.test')->assertSee('Niet meer in DKO3 (gearchiveerd)');
+        $this->get(route('platform.users.index',['school_id'=>$school->id,'school_status'=>'inactive']))->assertOk()->assertSee('administration@example.test');
+    }
+
     public function test_full_import_never_deactivates_or_hides_platform_administrators(): void
     {
         $school = $this->school('A');

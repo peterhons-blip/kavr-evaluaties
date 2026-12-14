@@ -19,7 +19,7 @@ Importeer personeelsleden uit een **volledige** DKO3-export in één gekozen sch
 
 - **Nieuw e-mailadres**: nieuw account met een onbekend willekeurig wachtwoord, `must_change_password=true`, en een leerkrachtkoppeling met de geselecteerde school.
 - **Bestaand e-mailadres**: voornaam en familienaam bijwerken, maar huidig wachtwoord, accountstatus en toegang tot andere scholen ongemoeid laten. Bestaande rol in dezelfde school blijft intact (bijvoorbeeld directeur).
-- **Bestaande leerkracht ontbreekt**: in de gekozen school wordt de teacher-koppeling gedeactiveerd en met `dko3_hidden_at` verborgen. De persoon verschijnt ook bij filter *Inactief* niet meer. Een tweede schoolkoppeling blijft geldig. Historiek blijft bewaard.
+- **Bestaand personeelslid ontbreekt**: bij volledige synchronisatie wordt de schoolkoppeling van leerkracht, administratie, coördinator, directie of eerder DKO3-beheerde medewerker gedeactiveerd en met `dko3_hidden_at` gearchiveerd. Via filter *Inactief* blijft de persoon vindbaar. Platformbeheerders en handmatig toegevoegde niet-personeelsaccounts blijven beschermd. Een tweede schoolkoppeling blijft geldig. Historiek blijft bewaard.
 - **Komt terug in een volgende DKO3-import**: verborgen schoolkoppeling wordt terug geactiveerd en zichtbaar.
 - Foutieve of dubbele e-mailadressen blokkeren de hele import; geen halve synchronisaties.
 - De import vindt plaats in een databanktransactie en schrijft een auditgebeurtenis met aantallen.

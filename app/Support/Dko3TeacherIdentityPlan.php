@@ -82,9 +82,13 @@ final class Dko3TeacherIdentityPlan
             $plan[]=$row+['account_id'=>$candidate?->id,'old_email'=>$old,'account_reason'=>$reason,'review_required'=>(bool)$review,
                 'available_emails'=>$options,'unavailable_emails'=>$unavailable,'default_email'=>$default,'other_schools'=>$otherSchools];
         }
+        // DKO3 staff includes administration, teaching, coordination and school leadership.
+        // Previously imported memberships remain in scope even after a manual role change.
+        // Protect platform administrators and manually added non-staff accounts (e.g. jury/viewer).
         $current=DB::table('school_user as su')->join('users as u','u.id','=','su.user_id')
-            ->where('su.school_id',$school->id)->where('su.role','teacher')->where('u.is_platform_admin',false)
-            ->whereNull('su.dko3_hidden_at')->orderBy('su.user_id')->get(['su.user_id','u.email']);
+            ->where('su.school_id',$school->id)->where('u.is_platform_admin',false)
+            ->where(fn($q)=>$q->whereIn('su.role',['teacher','administration','coordinator','director'])->orWhere('su.dko3_managed',true))
+            ->whereNull('su.dko3_hidden_at')->orderBy('su.user_id')->get(['su.user_id','u.email','u.first_name','u.last_name','su.role','su.dko3_managed']);
         $missing=$mode==='full'?$current->reject(fn($user)=>isset($used[$user->user_id]))->values():collect();
         $stats=['total'=>count($plan),'new'=>count($plan)-count($used),'existing'=>count($used),'deactivate'=>$missing->count(),
             'review'=>count(array_filter($plan,fn($row)=>$row['review_required']))];

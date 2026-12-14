@@ -232,20 +232,19 @@ class Dko3TeacherImportController extends Controller
                 }
             }
 
-            // Afwezig in DKO3 => alleen leraar-koppelingen in GEKOZEN school.
-            // Geen wijziging aan andere scholen, account, directie of platformadmins.
-            $query = DB::table('school_user')
-                ->where('school_id',$school->id)
-                ->where('role','teacher')
-                ->whereNotIn('user_id', User::query()->where('is_platform_admin', true)->select('id'))
-                ->whereNull('dko3_hidden_at')
-                ->whereNotIn('user_id', $present);
-            $deactivated = $mode === 'full' ? (clone $query)->count() : 0;
-            if ($mode === 'full') $query->update([
-                'is_active' => false,
-                'dko3_hidden_at' => now(),
-                'updated_at' => now(),
-            ]);
+            // Apply exactly the departures shown in the reviewed preview, never a separate role filter.
+            $missingIds=$preview['missing']->pluck('user_id')->all();
+            $deactivated=0;
+            if($mode==='full' && $missingIds){
+                $deactivated=DB::table('school_user')
+                    ->where('school_id',$school->id)->whereIn('user_id',$missingIds)
+                    ->whereNotIn('user_id',$present)
+                    ->whereNotIn('user_id',User::query()->where('is_platform_admin',true)->select('id'))
+                    ->whereNull('dko3_hidden_at')->update([
+                        'is_active'=>false,'dko3_hidden_at'=>now(),'updated_at'=>now(),
+                    ]);
+                if($deactivated!==count($missingIds))throw ValidationException::withMessages(['file'=>'De uitstroomlijst is ondertussen gewijzigd. Controleer de import opnieuw.']);
+            }
 
             AccessAudit::record('dko3.teachers.imported', $school, null, [
                 'created' => $created,
