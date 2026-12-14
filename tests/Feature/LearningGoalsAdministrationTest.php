@@ -292,4 +292,21 @@ class LearningGoalsAdministrationTest extends TestCase
         $this->assertDatabaseCount('curriculum_sentences',1);
         $this->assertDatabaseCount('curriculum_sentence_objectives',1);
     }
+
+    public function test_goal_library_navigation_is_under_student_tracking_in_both_admins(): void
+    {
+        $school=$this->academy('NAV-LVS');
+        $this->actingAs($this->administrator($school))->withSession(['active_school_id'=>$school->id]);
+        $schoolPage=$this->get(route('school.education.goals'))->assertOk();
+        $platform=User::factory()->create(['is_active'=>true,'is_platform_admin'=>true]);
+        $platformPage=$this->actingAs($platform)->get(route('platform.education.goals',['school_id'=>$school->id]))->assertOk();
+        foreach([$schoolPage,$platformPage] as $page){
+            $page->assertSee('Leerlingvolgsysteem')->assertSee('Leerdoelopvolging')->assertSee('Evaluatierapporten')->assertSee('Evaluatieperiodes');
+            $html=$page->getContent();
+            $this->assertMatchesRegularExpression('/<details\b[^>]*data-nav-section="evaluations"[^>]*\sopen(?:\s|=|>)/',$html);
+            $this->assertMatchesRegularExpression('/data-nav-section="evaluations"[^>]*>.*?Instellingen.*?Kerncompetenties en leerdoelen.*?<\/details>/s',$html);
+            $this->assertDoesNotMatchRegularExpression('/data-nav-section="education"[^>]*>(?:(?!<\/details>).)*Kerncompetenties en leerdoelen/s',$html);
+            $page->assertDontSee('Individuele evaluaties (ICJ)')->assertDontSee('Klassikale evaluaties (KCJ)');
+        }
+    }
 }

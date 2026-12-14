@@ -631,7 +631,7 @@
         </a>
 
         </x-nav-section>
-        <x-nav-section label="Onderwijsaanbod" icon="◇" section="education" :active="request()->routeIs('platform.education.index','platform.education.programs','platform.education.goals*','platform.education.competencies.*')">
+        <x-nav-section label="Onderwijsaanbod" icon="◇" section="education" :active="request()->routeIs('platform.education.index','platform.education.programs')">
         @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
         <a href="{{ route('platform.education.index', ['school_id'=>request('school_id'),'view'=>$catalogKey]) }}"
            class="nav-item {{ request()->routeIs('platform.education.index') && request('view','all')===$catalogKey ? 'active' : '' }}"
@@ -651,11 +651,6 @@
         </a>
         @endforeach
 
-        <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
-        <a href="{{ route('platform.education.goals', ['school_id'=>request('school_id')]) }}"
-           class="nav-item {{ request()->routeIs('platform.education.goals*') || request()->routeIs('platform.education.competencies.*') ? 'active' : '' }}">
-            <span class="nav-icon">◎</span><span class="nav-text">Kerncompetenties en leerdoelen</span>
-        </a>
         <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
         @foreach(['programs'=>['Studierichtingen (optioneel)','♧'],'years'=>['Leerjaren per studierichting','▤']] as $key=>$nav)
         <a href="{{ route('platform.education.programs', ['school_id'=>request('school_id'),'section'=>$key]) }}"

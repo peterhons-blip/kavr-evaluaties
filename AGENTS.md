@@ -194,3 +194,5 @@ Gebruik curriculum_versions/tracks/objectives/sentences/pivot, schoolgebonden. D
 Leerdoelen-UX: één pagina, domein/graad/traject selecteren, officiële doelen en evaluatiezinnen in één formulier per kerncompetentie. Eerste invoer creëert versie/traject in dezelfde transactie. Geen aparte leerplankaderpagina of specifieke toekomstige leerplanleverancier in UI. Versiebeheer blijft optioneel zichtbaar.
 
 Reset oude leerdoelen: uitsluitend expliciete actie resetLegacy, schoolgebonden, bevestiging en snapshot-hash; nooit curriculum-tabellen of competenties verwijderen. Herbeoordelen wanneer evaluatiemodule verschijnt.
+
+Navigatie: Kerncompetenties en leerdoelen onder Leerlingvolgsysteem > Instellingen in beide beheermodi, bestaande routes en leesrechten behouden. Evaluaties/ICJ/KCJ en leerdoelopvolging nog placeholders, geen nieuwe toegang tot leerlinggegevens. Mijn onderwijs toont geen beheerlink.

@@ -210,7 +210,7 @@
             @endif
             @if (\App\Support\SchoolAccess::allows(auth()->user(), $school, 'groups.view')
                 || \App\Support\SchoolAccess::allows(auth()->user(), $school, 'school.settings'))
-                <x-nav-section label="Onderwijsaanbod" icon="◇" section="education" :active="request()->routeIs('school.education.index','school.education.programs','school.education.goals*','school.education.competencies.*')">
+                <x-nav-section label="Onderwijsaanbod" icon="◇" section="education" :active="request()->routeIs('school.education.index','school.education.programs')">
                 @foreach(['domains'=>['Domeinen','◇'],'subjects'=>['Vakken','♫']] as $catalogKey=>$catalogNav)
                     <a class="nav-link {{ request()->routeIs('school.education.index') && request('view','all')===$catalogKey ? 'active' : '' }}"
                        href="{{ route('school.education.index', ['view'=>$catalogKey]) }}"
@@ -229,9 +229,6 @@
                        <span class="nav-icon">{{ $nav[1] }}</span> {{ $nav[0] }}
                     </a>
                 @endforeach
-                <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
-                <a class="nav-link {{ request()->routeIs('school.education.goals*') || request()->routeIs('school.education.competencies.*') ? 'active' : '' }}"
-                   href="{{ route('school.education.goals') }}"><span class="nav-icon">◎</span> Kerncompetenties en leerdoelen</a>
                 <div aria-hidden="true" style="border-top:1px solid rgba(255,255,255,.18);margin:8px 12px 4px;"></div>
                 @foreach(['programs'=>['Studierichtingen (optioneel)','♧'],'years'=>['Leerjaren per studierichting','▤']] as $key=>$nav)
                     <a class="nav-link {{ request()->routeIs('school.education.programs') && request('section','all')===$key ? 'active' : '' }}"

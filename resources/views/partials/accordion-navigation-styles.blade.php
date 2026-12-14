@@ -14,6 +14,7 @@
 .nav-section-links>.nav-link,.nav-section-links>.nav-item,.nav-section-links>.nav-disabled{padding:7px 8px;gap:8px;font-size:12px;line-height:1.4;min-height:32px;white-space:normal}
 .nav-section-links>.nav-link>.nav-icon,.nav-section-links>.nav-item>.nav-icon,.nav-section-links>.nav-disabled>.nav-icon{font-size:15px;width:19px;flex-shrink:0}
 .nav-section-links>.nav-disabled{opacity:.55}
+.nav-subheading{border-top:1px solid #ffffff20;margin:8px 8px 3px;padding:8px 0 2px;color:#a6bbce;font-size:10px;font-weight:600;letter-spacing:0;text-transform:none}
 @media(prefers-reduced-motion:reduce){.nav-section-chevron{transition:none}}
 @media(min-width:651px) and (max-width:1000px){
     body:has(.sidebar-menu){grid-template-columns:215px minmax(0,1fr);background:linear-gradient(to right,#142b45 0 215px,#f1f5f9 215px 100%)}
